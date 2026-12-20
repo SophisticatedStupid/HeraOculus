@@ -21,9 +21,7 @@ import type {
   VariableId,
 } from './types';
 import { regionalCoverage } from './types';
-
-const GRIDDED_API_BASE =
-  import.meta.env.VITE_API_BASE || '/api/v1';
+import { getBackendBaseUrl } from '../phase2Api';
 
 export interface GriddedSeriesResponse {
   status: 'available' | 'unavailable';
@@ -117,11 +115,11 @@ export const smapConnector: EarthDataConnector = {
     }
 
     try {
-      const response = await fetch(`${GRIDDED_API_BASE}/gridded/smap`, {
+      const response = await fetch(`${getBackendBaseUrl()}/api/v1/gridded/smap`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          variable: 'precip',
+          variable: 'soil_moist_root',
           start_date: `${startYear}-01`,
           end_date: `${endYear}-12`,
           lat,

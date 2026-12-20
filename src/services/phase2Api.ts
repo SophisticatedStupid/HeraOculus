@@ -578,17 +578,55 @@ export function setBackendBaseUrl(url: string): void {
   }
 }
 
+/**
+ * Upload size limits.  In production every request goes through the Vercel
+ * proxy, whose platform cap on function request bodies is ~4.5 MB.  In dev the
+ * browser talks to FastAPI directly, which accepts up to 35 MB per file.
+ */
+export const HOSTED_UPLOAD_LIMIT_BYTES = Math.floor(4.5 * 1024 * 1024);
+export const BACKEND_UPLOAD_LIMIT_BYTES = 35 * 1024 * 1024;
+
+export function getUploadLimitBytes(): number {
+  return import.meta.env.DEV ? BACKEND_UPLOAD_LIMIT_BYTES : HOSTED_UPLOAD_LIMIT_BYTES;
+}
+
+/** Throw a clear error before sending a body that would be rejected for size. */
+export function assertUploadWithinLimit(body: FormData | string): void {
+  let total = 0;
+  if (typeof body === 'string') {
+    total = new Blob([body]).size;
+  } else {
+    body.forEach((value) => {
+      total += typeof value === 'string' ? value.length : value.size;
+    });
+  }
+  const limit = getUploadLimitBytes();
+  if (total > limit) {
+    const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
+    throw new Error(
+      `Upload is ${mb(total)} MB, which exceeds the ${mb(limit)} MB limit` +
+        (import.meta.env.DEV
+          ? '.'
+          : ' for the hosted app. Crop or compress the raster, or run the backend locally for larger files.')
+    );
+  }
+}
+
 async function requestApi<T>(
   path: string,
   options: RequestInit = {},
   timeoutMs = 30000
 ): Promise<T> {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (isFormData) {
+    assertUploadWithinLimit(options.body as FormData);
+  }
+
   const baseUrl = getBackendBaseUrl();
   const url = `${baseUrl}${path}`;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
-  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = isFormData
     ? {}
     : { 'Content-Type': 'application/json' };

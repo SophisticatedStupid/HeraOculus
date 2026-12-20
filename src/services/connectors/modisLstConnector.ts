@@ -21,9 +21,7 @@ import type {
   VariableId,
 } from './types';
 import { globalCoverage } from './types';
-
-const GRIDDED_API_BASE =
-  import.meta.env.VITE_API_BASE || '/api/v1';
+import { getBackendBaseUrl } from '../phase2Api';
 
 export interface GriddedSeriesResponse {
   status: 'available' | 'unavailable';
@@ -116,11 +114,11 @@ export const modisLstConnector: EarthDataConnector = {
     }
 
     try {
-      const response = await fetch(`${GRIDDED_API_BASE}/gridded/modis-lst-night`, {
+      const response = await fetch(`${getBackendBaseUrl()}/api/v1/gridded/modis-lst-night`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          variable: 'precip',
+          variable: 'lst_night',
           start_date: `${startYear}-01`,
           end_date: `${endYear}-12`,
           lat,

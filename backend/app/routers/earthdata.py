@@ -92,8 +92,8 @@ def trace_gases(request: Request, payload: TraceGasRequest) -> dict:
 @limiter.limit(LIMIT_HEAVY)
 async def inspect_netcdf(request: Request, file: UploadFile = File(...)) -> dict:
     path, filename = await read_checked_upload(file)
-    validate_upload_signature(path, "netcdf_hdf5")
     try:
+        validate_upload_signature(path, "netcdf_hdf5")
         return await run_heavy_task(
             inspect_netcdf_file,
             (path, filename),
@@ -116,8 +116,8 @@ async def extract_netcdf(
     spatial_mean: bool = Form(default=False),
 ) -> dict:
     path, filename = await read_checked_upload(file)
-    validate_upload_signature(path, "netcdf_hdf5")
     try:
+        validate_upload_signature(path, "netcdf_hdf5")
         return await run_heavy_task(
             extract_netcdf_subset,
             (path, filename),

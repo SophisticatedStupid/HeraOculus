@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Literal, Optional
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ProvenanceTier = Literal[
     "satellite_observation",
@@ -62,6 +62,8 @@ class SarimaRequest(BaseModel):
 
 
 class BayesianMcmcRequest(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     dates: list[str] = Field(min_length=12, max_length=100_000)
     values: list[Optional[float]] = Field(min_length=12, max_length=100_000)
     model_type: Literal["robust_ar1", "changepoint"] = "robust_ar1"
@@ -142,6 +144,12 @@ class VerticalProfileRequest(BaseModel):
     end_year: int = Field(default=2024, ge=1981, le=2026)
     product: Literal["AIRS3STM", "MERRA2_M2IMNPASM"] = "AIRS3STM"
 
+    @model_validator(mode="after")
+    def _validate_year_range(self) -> "VerticalProfileRequest":
+        if self.end_year <= self.start_year:
+            raise ValueError("end_year must be strictly greater than start_year (at least 2 years required).")
+        return self
+
 
 class TraceGasRequest(BaseModel):
     gas: Literal["NO2", "CH4", "CO", "SO2"] = "NO2"
@@ -150,6 +158,12 @@ class TraceGasRequest(BaseModel):
     region_label: Optional[str] = "Yangtze River Delta Industrial Corridor"
     start_year: int = Field(default=2018, ge=2004, le=2025)
     end_year: int = Field(default=2025, ge=2005, le=2026)
+
+    @model_validator(mode="after")
+    def _validate_year_range(self) -> "TraceGasRequest":
+        if self.end_year < self.start_year:
+            raise ValueError("end_year must be >= start_year.")
+        return self
 
 
 class EarthdataGranuleRequest(BaseModel):
@@ -613,21 +627,33 @@ def _parse_iso_datetime(value: str) -> datetime:
 # ---------------------------------------------------------------------------
 
 GRIDDED_ALLOWED_DATASETS: list[str] = ["chirps", "imerg", "era5-land", "smap", "modis-lst-night"]
-GRIDDED_ALLOWED_VARIABLES: list[str] = ["precip"]
+GRIDDED_ALLOWED_VARIABLES: list[str] = [
+    "precip",
+    "soil_moist_root",
+    "sm_rootzone",
+    "sm_surface",
+    "lst_night",
+]
 GRIDDED_MAX_BBOX_AREA_SQ_DEG = 100.0
 GRIDDED_MAX_DATE_SPAN_MONTHS = 40 * 12
 
 
 class GriddedSeriesRequest(BaseModel):
-    """Request a normalized monthly precipitation series from a gridded product.
+    """Request a normalized monthly series from a gridded product.
 
     Exactly one of ``lat``/``lon`` (point, nearest cell) or ``bbox`` (area
     mean) must be provided.  ``area_mean`` requires ``bbox``.
     """
 
-    variable: Literal["precip"] = Field(
+    variable: Literal[
+        "precip",
+        "soil_moist_root",
+        "sm_rootzone",
+        "sm_surface",
+        "lst_night",
+    ] = Field(
         default="precip",
-        description="Variable to retrieve (only 'precip' is supported).",
+        description="Variable to retrieve (precip, soil_moist_root/sm_rootzone/sm_surface, or lst_night).",
     )
     start_date: str = Field(
         description="Start month, inclusive, 'YYYY-MM'."

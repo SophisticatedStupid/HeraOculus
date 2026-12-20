@@ -1,7 +1,12 @@
 import { CompatibleMethod, InterpolationRasterType } from '../../types/earthScience';
+import { assertUploadWithinLimit, getBackendBaseUrl } from '../../services/phase2Api';
 import { fromArrayBuffer } from 'geotiff';
 
-const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1/rasters';
+function getRasterApiBase(): string {
+  return `${getBackendBaseUrl()}/api/v1/rasters`;
+}
+
+const API_BASE = getRasterApiBase();
 
 export interface RasterFile {
   data: number[][];
@@ -68,10 +73,12 @@ export async function readRasterFile(file: File): Promise<RasterFile> {
 }
 
 async function apiPost(path: string, body: unknown): Promise<any> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const payload = JSON.stringify(body);
+  assertUploadWithinLimit(payload);
+  const res = await fetch(`${getRasterApiBase()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: payload,
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
@@ -88,7 +95,8 @@ async function apiPost(path: string, body: unknown): Promise<any> {
  * contain the file part plus any string fields (band_index, user_confirmed_type).
  */
 async function apiPostForm(path: string, formData: FormData): Promise<any> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  assertUploadWithinLimit(formData);
+  const res = await fetch(`${getRasterApiBase()}${path}`, {
     method: 'POST',
     body: formData,
   });
@@ -100,7 +108,7 @@ async function apiPostForm(path: string, formData: FormData): Promise<any> {
 }
 
 async function apiGet(path: string): Promise<any> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getRasterApiBase()}${path}`, {
     method: 'GET',
     headers: { 'Content-Type': 'application/json' },
   });
@@ -111,5 +119,5 @@ async function apiGet(path: string): Promise<any> {
   return res.json();
 }
 
-export { API_BASE, apiPost, apiPostForm, apiGet };
+export { API_BASE, getRasterApiBase, apiPost, apiPostForm, apiGet };
 export type { CompatibleMethod, InterpolationRasterType };

@@ -3,10 +3,10 @@ NASA ASF, and Raster Interpolation & Gap-Filling routes."""
 
 from __future__ import annotations
 
-import asyncio
 import os
 import tempfile
 import uuid
+from typing import Optional
 
 import numpy as np
 import rasterio
@@ -48,7 +48,7 @@ from ..services.raster_interpolation_service import (
 )
 from ..services.raster_inspection_service import (
     RasterInspectionResult,
-    inspect_raster_from_bytes,
+    inspect_raster_from_file,
 )
 from ..services.raster_service import (
     compute_dem_differencing,
@@ -129,17 +129,21 @@ async def inspect_raster(
     Returns dimensions, CRS, transform, valid/missing counts, per-band stats,
     connected missing-region analysis, and distance-to-valid statistics.
     """
-    path, name = await read_checked_upload(file)
-    validate_upload_signature(path, "geotiff")
+    path, _name = await read_checked_upload(file)
     try:
-        result: RasterInspectionResult = await asyncio.to_thread(
-            inspect_raster_from_bytes,
-            raw_bytes=open(path, "rb").read(),
-            filename=name,
-            band_index=band_index,
-            user_confirmed_type=user_confirmed_type if user_confirmed_type else None,
+        validate_upload_signature(path, "geotiff")
+        result: RasterInspectionResult = await run_heavy_task(
+            inspect_raster_from_file,
+            kwargs={
+                "file_path": path,
+                "band_index": band_index,
+                "user_confirmed_type": user_confirmed_type if user_confirmed_type else None,
+            },
+            timeout=RASTER_PROCESS_TIMEOUT,
         )
         return _inspection_result_to_dict(result)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Failed to inspect raster: {exc}") from exc
     finally:
@@ -520,7 +524,11 @@ def _interpolation_result_to_dict(result: InterpolationResult) -> dict:
         "reconstructed": to_list(result.reconstructed),
         "quality_mask": to_list(result.quality_mask),
         "distance_to_observation": to_list(result.distance_to_observation),
-        "kriging_variance": to_list(result.quality_mask),  # quality_mask IS kriging variance for kriging
+        "kriging_variance": (
+            to_list(result.quality_mask)
+            if result.method == "ordinary_kriging"
+            else None
+        ),  # quality_mask IS kriging variance for kriging
         "variogram_fit": result.config.get("variogram_fit"),
     }
 
@@ -669,11 +677,13 @@ async def dem_diff_upload(
     lod_threshold_m: float = Form(default=0.75),
     pixel_grid_only: bool = Form(default=False),
 ) -> dict:
-    b1_path, n1 = await read_checked_upload(before_file)
-    b2_path, n2 = await read_checked_upload(after_file)
-    validate_upload_signature(b1_path, "geotiff")
-    validate_upload_signature(b2_path, "geotiff")
+    b1_path: Optional[str] = None
+    b2_path: Optional[str] = None
     try:
+        b1_path, n1 = await read_checked_upload(before_file)
+        b2_path, n2 = await read_checked_upload(after_file)
+        validate_upload_signature(b1_path, "geotiff")
+        validate_upload_signature(b2_path, "geotiff")
         return await run_heavy_task(
             compute_dem_differencing_from_paths,
             (b1_path, n1, b2_path, n2),
@@ -719,13 +729,15 @@ async def sar_change_upload(
     threshold_mode: str = Form(default="fixed"),
     pixel_grid_only: bool = Form(default=False),
 ) -> dict:
-    b1_path, n1 = await read_checked_upload(before_file)
-    b2_path, n2 = await read_checked_upload(after_file)
-    validate_upload_signature(b1_path, "geotiff")
-    validate_upload_signature(b2_path, "geotiff")
+    b1_path: Optional[str] = None
+    b2_path: Optional[str] = None
     filt = speckle_filter if speckle_filter in {"none", "lee", "mean"} else "lee"
     mode = threshold_mode if threshold_mode in {"fixed", "otsu"} else "fixed"
     try:
+        b1_path, n1 = await read_checked_upload(before_file)
+        b2_path, n2 = await read_checked_upload(after_file)
+        validate_upload_signature(b1_path, "geotiff")
+        validate_upload_signature(b2_path, "geotiff")
         return await run_heavy_task(
             compute_sar_change_from_paths,
             (b1_path, n1, b2_path, n2),
@@ -777,11 +789,13 @@ async def lulc_upload(
     after_file: UploadFile = File(...),
     pixel_grid_only: bool = Form(default=False),
 ) -> dict:
-    b1_path, n1 = await read_checked_upload(before_file)
-    b2_path, n2 = await read_checked_upload(after_file)
-    validate_upload_signature(b1_path, "geotiff")
-    validate_upload_signature(b2_path, "geotiff")
+    b1_path: Optional[str] = None
+    b2_path: Optional[str] = None
     try:
+        b1_path, n1 = await read_checked_upload(before_file)
+        b2_path, n2 = await read_checked_upload(after_file)
+        validate_upload_signature(b1_path, "geotiff")
+        validate_upload_signature(b2_path, "geotiff")
         return await run_heavy_task(
             compute_lulc_from_paths,
             (b1_path, n1, b2_path, n2),

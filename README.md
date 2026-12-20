@@ -68,7 +68,7 @@ Every data source carries a `provenanceType` that distinguishes live measurement
 | `reanalysis_model` | NASA POWER (MERRA-2 / GLDAS / CERES), ERA5-Land | Yes (reanalysis) | Global gridded reanalysis, not station measurements. ERA5-Land requires a CDS API key; CDS access is queue-throttled; prefer the ARCO Zarr mirror. |
 | `satellite_observation` | MODIS (NDVI/EVI), GIBS (map tiles), CMR (catalog), STAC (scene catalog + COG asset URLs), CHIRPS v3 (rainfall), GPM IMERG Final (rainfall), SMAP L4 (soil moisture), MODIS LST Night (temperature) | Yes (catalog/tiles; STAC assets are live COG URLs) | GIBS SST layer is `GHRSST_L4_MUR` map tiles; CMR and STAC are metadata/catalog — STAC exposes Cloud-Optimized GeoTIFF asset URLs for direct access. CHIRPS blends satellite estimates with in-situ gauge stations (not pure satellite); IMERG is satellite–gauge merged. SMAP root-zone soil moisture is a GEOS land-model estimate assimilating SMAP brightness temperatures (~7-day L4 latency), not a direct observation. MODIS LST Night is clear-sky only (~5-day latency). |
 | `in_situ_gauge` | USGS NWIS streamflow, NOAA CO-OPS tide gauges | Yes (gauge/station) | United States only |
-| `user_upload` | DEM, SAR, LULC GeoTIFF/NetCDF uploads | N/A (user-provided) | 35 MB limit per file |
+| `user_upload` | DEM, SAR, LULC GeoTIFF/NetCDF uploads | N/A (user-provided) | 35 MB per file against the backend directly; ~4.5 MB total request through the hosted Vercel proxy |
 | `synthetic_demo` | Fallback when no live source covers a location | No | Calibrated demonstration data; never masquerades as live |
 
 **Important:** NASA Sea Surface Temperature (SST) is **not** available as a NASA POWER time series. The POWER connector correctly rejects SST (`POWER_PARAM_MAP` excludes it). SST is available only as NASA GIBS map tiles (`GHRSST_L4_MUR_Sea_Surface_Temperature`). Regional providers (USGS streamflow, NOAA sea level) are limited to the United States and are never selected outside their service area.
@@ -102,7 +102,7 @@ Base path: `/api/v1`
 | `/stac/search` | POST | Search public STAC catalogs (Sentinel-2, Landsat) via Earth Search / Planetary Computer proxy |
 | `/gridded/{dataset}` | POST | Normalized monthly precipitation series from gridded products (CHIRPS, IMERG, ERA5-Land, SMAP soil moisture, MODIS LST Night) via backend proxy; explicit `unavailable` status when credentials/coverage missing |
 
-**File upload limit:** 35 MB per file, enforced during streaming (not after full read). Invalid magic bytes, empty files, and path-traversal filenames are rejected with 400; oversized files return 413.
+**File upload limit:** 35 MB per file at the backend, enforced during streaming (not after full read). Through the hosted Vercel proxy the whole request is capped at ~4.5 MB (Vercel Functions platform limit); the proxy and the frontend reject larger uploads with a clear 413 message. Run the backend locally (or call it directly) for larger rasters. Invalid magic bytes, empty files, and path-traversal filenames are rejected with 400; oversized files return 413.
 
 ### Example: STAC search (Earth Search, keyless)
 
@@ -268,7 +268,8 @@ This design:
 - Keeps the API key out of client-side code (no `VITE_*` secret).
 - Forwards the real client IP via `X-Forwarded-For` (Vercel populates it from the TCP connection), so per-client rate limiting works behind the proxy.
 - Allowlists only `/api/v1/*` paths and `GET`/`POST` methods in the proxy.
-- Streams request/response bodies, so multipart file uploads up to 35 MB work.
+- Streams request/response bodies. Vercel caps function request bodies at ~4.5 MB, so larger uploads are rejected with a JSON 413 before reaching the backend.
+- Forwards the caller's query string (e.g. `?raster_type=categorical`).
 
 **This is not user authentication.** The API key protects the backend from direct, unauthenticated access, but every browser user shares the same key. It does not identify individual users. Set `TRUST_PROXY_HEADERS=true` on the backend in production so the rate limiter keys on the real client IP rather than the proxy's IP.
 
