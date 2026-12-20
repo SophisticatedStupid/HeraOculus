@@ -6,7 +6,7 @@
  * the backend is not configured.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { handleRequest } from '../api/index.ts';
+import { handleRequest, PROXY_MAX_BODY_BYTES } from '../api/index.ts';
 
 const originalFetch = globalThis.fetch;
 const originalBackendUrl = process.env.BACKEND_URL;
@@ -91,6 +91,38 @@ describe('proxy path allowlisting', () => {
 
     await handleRequest(makeRequest('v1/rasters/dem-diff/upload', 'POST'));
     expect(upstreamUrl).toBe('http://backend:8000/api/v1/rasters/dem-diff/upload');
+  });
+
+  it('forwards the caller query string but not the rewrite path param', async () => {
+    let upstreamUrl = '';
+    stubFetch(async (req) => {
+      upstreamUrl = req.url;
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+
+    const req = new Request(
+      'http://localhost/api/index?path=v1/rasters/interpolate/compatible-methods&raster_type=categorical',
+      { method: 'GET' }
+    );
+    await handleRequest(req);
+    expect(upstreamUrl).toBe(
+      'http://backend:8000/api/v1/rasters/interpolate/compatible-methods?raster_type=categorical'
+    );
+  });
+
+  it('rejects bodies above the Vercel limit with a JSON 413', async () => {
+    stubFetch(async () => {
+      throw new Error('fetch should not be called for oversized bodies');
+    });
+
+    const req = new Request('http://localhost/api/index?path=v1/rasters/dem-diff/upload', {
+      method: 'POST',
+      headers: { 'content-length': String(PROXY_MAX_BODY_BYTES + 1) },
+      body: 'x',
+    });
+    const res = await handleRequest(req);
+    expect(res.status).toBe(413);
+    expect((await res.json()).error).toBe('Payload too large');
   });
 
   it('rejects non-v1 paths with 404', async () => {

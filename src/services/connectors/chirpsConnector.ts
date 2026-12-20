@@ -18,9 +18,7 @@ import type {
   VariableId,
 } from './types';
 import { regionalCoverage } from './types';
-
-const GRIDDED_API_BASE =
-  import.meta.env.VITE_API_BASE || '/api/v1';
+import { getBackendBaseUrl } from '../phase2Api';
 
 export interface GriddedSeriesResponse {
   status: 'available' | 'unavailable';
@@ -116,7 +114,7 @@ export const chirpsConnector: EarthDataConnector = {
     try {
       const startDate = `${startYear}-01`;
       const endDate = `${endYear}-12`;
-      const response = await fetch(`${GRIDDED_API_BASE}/gridded/chirps`, {
+      const response = await fetch(`${getBackendBaseUrl()}/api/v1/gridded/chirps`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

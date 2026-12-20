@@ -26,7 +26,7 @@ _ALLOWED_SUFFIXES = {".tif", ".tiff", ".nc", ".hdf", ".h5", ".hdf5", ""}
 
 # Magic-byte signatures for upload validation.
 _GEOTIFF_MAGIC = {b"II*\x00", b"MM\x00*"}  # little-endian / big-endian TIFF
-_NETCDF_MAGIC = b"CDF\x01"  # NetCDF classic / 64-bit
+_NETCDF_MAGIC = {b"CDF\x01", b"CDF\x02", b"CDF\x05"}  # NetCDF classic / 64-bit / CDF-5
 _HDF5_MAGIC = b"\x89HDF\r\n\x1a\n"  # HDF5
 
 
@@ -70,7 +70,7 @@ def validate_upload_signature(path: str, kind: Literal["geotiff", "netcdf_hdf5"]
                 detail="Uploaded file is not a valid GeoTIFF (bad magic bytes).",
             )
     elif kind == "netcdf_hdf5":
-        if magic[:4] != _NETCDF_MAGIC and magic[:8] != _HDF5_MAGIC:
+        if magic[:4] not in _NETCDF_MAGIC and magic[:8] != _HDF5_MAGIC:
             raise HTTPException(
                 status_code=400,
                 detail="Uploaded file is not a valid NetCDF/HDF5 (bad magic bytes).",

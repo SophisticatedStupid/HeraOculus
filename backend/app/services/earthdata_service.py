@@ -18,6 +18,7 @@ Key design principles:
 
 from __future__ import annotations
 
+import hashlib
 import os
 import tempfile
 from pathlib import Path
@@ -60,6 +61,12 @@ class MeasurementProvenance(TypedDict):
 # ──────────────────────────────────────────────────────────────────
 # Helpers
 # ──────────────────────────────────────────────────────────────────
+
+
+def _stable_seed(*parts: object) -> int:
+    """Return a deterministic 31-bit seed independent of PYTHONHASHSEED."""
+    digest = hashlib.sha256("|".join(map(str, parts)).encode("utf-8")).digest()
+    return int.from_bytes(digest[:4], "big") % (2**31)
 
 
 def _open_xarray_file(path: str) -> xr.Dataset:
@@ -512,7 +519,7 @@ def get_vertical_pressure_profile(
 
     # Build benchmark profile using physically grounded radiative-convective model
     rng = np.random.default_rng(
-        abs(hash((round(lat, 1), round(lon, 1), product, start_year, end_year))) % (2**31)
+        _stable_seed(round(lat, 1), round(lon, 1), product, start_year, end_year)
     )
     years = list(range(start_year, end_year + 1))
     n_years = len(years)
@@ -602,7 +609,6 @@ def get_vertical_pressure_profile(
             status_message=measurement_status,
         ),
         # Full benchmark data for charting/trend analysis
-        "years": years,
         "profile_by_pressure": profile_rows,
         "anomaly_heatmap": time_level_matrix,
         "cmr_granules": cmr_meta.get("granules", []),
@@ -688,7 +694,7 @@ def get_trace_gas_analytics(
     # AppEEARS/earthaccess HDF5 subsetting. The measurement array is NOT actual
     # satellite observations; it is a calibrated model-derived climatology.
     rng = np.random.default_rng(
-        abs(hash((gas, round(lat, 1), round(lon, 1), start_year, end_year))) % (2**31)
+        _stable_seed(gas, round(lat, 1), round(lon, 1), start_year, end_year)
     )
     dates = []
     values = []

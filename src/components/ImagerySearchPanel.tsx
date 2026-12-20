@@ -126,12 +126,13 @@ export const ImagerySearchPanel: React.FC<ImagerySearchPanelProps> = ({
         endDate: endDate || undefined,
         maxCloudCover,
         limit,
-        // NOTE: the backend proxy accepts page_token for pagination; expose it
-        // via searchStacItems options when the connector is extended to pass it
-        // through.  For now we re-run with the same params; nextToken is
-        // surfaced in metadata so clients can page manually.
+        pageToken: nextToken,
       });
-      setResults((prev) => [...prev, ...result.items]);
+      setResults((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const nextItems = result.items.filter((item) => !seen.has(item.id));
+        return [...prev, ...nextItems];
+      });
       setNextToken(result.nextToken);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load more results.');

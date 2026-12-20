@@ -3176,7 +3176,13 @@ def _read_modis_lst_night(data: bytes) -> np.ndarray:
 
 
 
-    from pyhdf.SD import SD, SDC
+    try:
+        from pyhdf.SD import SD, SDC
+    except ImportError as exc:  # optional HDF4 reader not installed
+        raise GriddedUnavailable(
+            "MODIS LST Night needs the 'pyhdf' package to read HDF4-EOS granules. "
+            "Install it with 'pip install pyhdf' and restart the backend."
+        ) from exc
 
 
 

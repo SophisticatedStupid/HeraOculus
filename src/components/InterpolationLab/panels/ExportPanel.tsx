@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { InterpolationStage } from '../../../types/earthScience';
-import { API_BASE } from '../api';
+import { getRasterApiBase } from '../api';
 import { Button } from '../../ui/Button';
 import { Panel } from '../../ui/Panel';
 import { Download, Loader2, X } from 'lucide-react';
@@ -33,8 +33,6 @@ export function ExportPanel({
   nodata,
   setStage,
 }: ExportPanelProps) {
-  if (stage !== 'export' || !result) return null;
-
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [includeReconstructed, setIncludeReconstructed] = useState(true);
@@ -45,9 +43,10 @@ export function ExportPanel({
   const hasProvenance = !!result?.provenance_mask;
   const hasQuality = !!result?.quality_mask;
   const nodataValue = nodata ?? -9999;
-  const baseName = `heraoculus_export_${result.method ?? 'unknown'}_${Date.now()}`;
+  const baseName = `heraoculus_export_${result?.method ?? 'unknown'}_${Date.now()}`;
 
   const handleDownload = useCallback(async () => {
+    if (!result) return;
     setIsExporting(true);
     setExportError(null);
     try {
@@ -74,7 +73,7 @@ export function ExportPanel({
       for (let i = 0; i < selected.length; i++) {
         const sel = selected[i];
         if (sel.key === 'full') {
-          const resp = await fetch(`${API_BASE}/interpolate/export`, {
+          const resp = await fetch(`${getRasterApiBase()}/interpolate/export`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -97,7 +96,7 @@ export function ExportPanel({
           const blob = await resp.blob();
           downloadBlob(blob, `${baseName}.tif`);
         } else if (sel.key === 'provenance') {
-          const resp = await fetch(`${API_BASE}/interpolate/export`, {
+          const resp = await fetch(`${getRasterApiBase()}/interpolate/export`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -169,6 +168,8 @@ export function ExportPanel({
     crs,
     transform,
   ]);
+
+  if (stage !== 'export' || !result) return null;
 
   const disabledOpts: Record<string, string> = {};
   if (!hasProvenance) disabledOpts.provenance = 'No provenance mask available.';

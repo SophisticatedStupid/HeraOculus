@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -12,6 +13,12 @@ import numpy as np
 import requests
 
 from .auth_store import auth_store
+
+
+def _stable_seed(*parts: object) -> int:
+    """Return a deterministic 31-bit seed independent of PYTHONHASHSEED."""
+    digest = hashlib.sha256("|".join(map(str, parts)).encode("utf-8")).digest()
+    return int.from_bytes(digest[:4], "big") % (2**31)
 
 
 def _build_synthetic_firms_response(
@@ -26,7 +33,7 @@ def _build_synthetic_firms_response(
     reason: str,
 ) -> dict:
     """Transparent labeled fallback archive if neither FIRMS MAP_KEY nor live EONET yields regional points."""
-    rng = np.random.default_rng(abs(hash((round(west, 1), round(south, 1), region_label))) % (2**31))
+    rng = np.random.default_rng(_stable_seed(round(west, 1), round(south, 1), region_label))
     hotspots = []
     daily_buckets: dict[str, list[float]] = defaultdict(list)
 

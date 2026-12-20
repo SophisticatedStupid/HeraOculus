@@ -189,6 +189,7 @@ def gridded_series(
         _require_credentials(
             auth_store.has_earthdata_auth(), "smap", "NASA Earthdata"
         )
+        smap_var = payload.variable if payload.variable in ("sm_rootzone", "sm_surface") else "sm_rootzone"
         try:
             series = fetch_smap_monthly(
                 lat=payload.lat,
@@ -197,7 +198,7 @@ def gridded_series(
                 start_month=sm,
                 end_year=ey,
                 end_month=em,
-                variable="sm_rootzone",
+                variable=smap_var,
                 area_mean=payload.area_mean,
                 bbox=tuple(payload.bbox) if payload.bbox else None,
             )

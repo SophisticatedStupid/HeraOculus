@@ -21,9 +21,7 @@ import type {
   VariableId,
 } from './types';
 import { regionalCoverage } from './types';
-
-const GRIDDED_API_BASE =
-  import.meta.env.VITE_API_BASE || '/api/v1';
+import { getBackendBaseUrl } from '../phase2Api';
 
 export interface GriddedSeriesResponse {
   status: 'available' | 'unavailable';
@@ -117,7 +115,7 @@ export const era5LandConnector: EarthDataConnector = {
     }
 
     try {
-      const response = await fetch(`${GRIDDED_API_BASE}/gridded/era5-land`, {
+      const response = await fetch(`${getBackendBaseUrl()}/api/v1/gridded/era5-land`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

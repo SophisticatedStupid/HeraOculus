@@ -20,9 +20,7 @@ import type {
   VariableId,
 } from './types';
 import { globalCoverage } from './types';
-
-const STAC_API_BASE = import.meta.env.VITE_API_BASE || '/api/v1';
-const STAC_SEARCH_URL = `${STAC_API_BASE}/stac/search`;
+import { getBackendBaseUrl } from '../phase2Api';
 
 // Default (keyless) STAC provider.  The backend proxies Earth Search and, when
 // STAC_PROVIDER is set, Microsoft Planetary Computer (with SAS-signed assets).
@@ -52,6 +50,7 @@ export interface StacSearchOptions {
   endDate?: string;
   maxCloudCover?: number;
   limit?: number;
+  pageToken?: string;
 }
 
 export interface StacSearchResult {
@@ -97,15 +96,17 @@ export async function searchStacItems(
     endDate,
     maxCloudCover,
     limit = 10,
+    pageToken,
   } = options;
 
-  const response = await fetchWithTimeout(STAC_SEARCH_URL, {
+  const response = await fetchWithTimeout(`${getBackendBaseUrl()}/api/v1/stac/search`, {
     collections,
     bbox,
     start_date: startDate ?? null,
     end_date: endDate ?? null,
     max_cloud_cover: maxCloudCover ?? null,
     limit,
+    page_token: pageToken ?? null,
   }, 25000);
 
   if (!response.ok) {
@@ -172,7 +173,7 @@ export const stacConnector: EarthDataConnector & {
   shortName: 'STAC',
   description:
     'SpatioTemporal Asset Catalog (STAC) search for satellite imagery scenes. Proxies Earth Search (Element 84, keyless) and, when configured, Microsoft Planetary Computer (SAS-signed assets). Returns scene metadata and Cloud-Optimized GeoTIFF asset URLs; catalog/metadata only, not time series.',
-  baseUrl: STAC_API_BASE,
+  baseUrl: '/api/v1',
   capabilities: stacCapabilities,
   supportedVariables: [], // Catalog search; not tied to specific time-series variables
   provenanceType: 'satellite_observation',

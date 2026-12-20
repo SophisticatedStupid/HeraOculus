@@ -1408,3 +1408,22 @@ def test_gridded_modis_lst_night_available(monkeypatch) -> None:
 
 
 
+def test_modis_lst_missing_pyhdf_reports_unavailable(monkeypatch):
+    """Without pyhdf the MODIS reader must raise GriddedUnavailable (clean
+    'unavailable' response), not leak ModuleNotFoundError as a 500."""
+    import builtins
+    import sys
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "pyhdf.SD" or name.startswith("pyhdf"):
+            raise ImportError("No module named 'pyhdf'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.delitem(sys.modules, "pyhdf.SD", raising=False)
+    monkeypatch.delitem(sys.modules, "pyhdf", raising=False)
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+
+    with pytest.raises(gcs.GriddedUnavailable, match="pyhdf"):
+        gcs._read_modis_lst_night(b"\x0e\x03\x13\x01")

@@ -12,7 +12,10 @@
  * - X-Forwarded-For is forwarded so the backend rate limiter sees the real client
  *   IP (Vercel populates it from the TCP connection, overwriting any client
  *   spoofing attempt).
- * - Request/response bodies are streamed (multipart uploads up to 35 MB work).
+ * - Request/response bodies are streamed. Vercel caps function request bodies
+ *   at ~4.5 MB, so larger uploads are rejected here with a JSON 413; the
+ *   backend's own 35 MB limit only applies when it is called directly.
+ * - The caller's query string is forwarded (except the rewrite's `path`).
  *
  * Deployed at api/index.ts with vercel.json rewrite:
  *   { "source": "/api/:path*", "destination": "/api/index?path=:path*" }
@@ -22,6 +25,11 @@
 
 const ALLOWED_PREFIX = 'v1/';
 const ALLOWED_METHODS = new Set(['GET', 'POST']);
+
+// Vercel Functions hard request-body limit is 4.5 MB; keep a small margin for
+// multipart framing.
+export const PROXY_MAX_BODY_MB = 4.5;
+export const PROXY_MAX_BODY_BYTES = Math.floor(PROXY_MAX_BODY_MB * 1024 * 1024);
 
 export async function handleRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -65,11 +73,32 @@ export async function handleRequest(request: Request): Promise<Response> {
   // X-Forwarded-For is preserved: Vercel sets it from the TCP connection and
   // overwrites any client-supplied value, so the backend sees the real client IP.
 
-  const upstreamUrl = backendUrl.replace(/\/+$/, '') + '/api/' + path;
+  // Forward the original query string (minus the rewrite's own `path` param).
+  // The vercel.json rewrite merges the caller's query params into this URL, so
+  // e.g. /api/v1/x?raster_type=categorical arrives as ?path=v1/x&raster_type=…
+  const forwardedParams = new URLSearchParams(url.searchParams);
+  forwardedParams.delete('path');
+  const query = forwardedParams.toString();
+  const upstreamUrl =
+    backendUrl.replace(/\/+$/, '') + '/api/' + path + (query ? `?${query}` : '');
+
+  // Vercel Functions reject request bodies above ~4.5 MB with an opaque
+  // platform error. Fail fast with a clear JSON 413 when the declared size
+  // already exceeds the limit.
+  const declaredLength = Number(request.headers.get('content-length') ?? '0');
+  if (method !== 'GET' && Number.isFinite(declaredLength) && declaredLength > PROXY_MAX_BODY_BYTES) {
+    return new Response(
+      JSON.stringify({
+        error: 'Payload too large',
+        detail: `Uploads through the hosted proxy are limited to ${PROXY_MAX_BODY_MB} MB.`,
+      }),
+      { status: 413, headers: { 'content-type': 'application/json' } }
+    );
+  }
 
   const fetchInit: RequestInit = { method, headers };
   if (method !== 'GET') {
-    // Stream the request body (multipart uploads up to 35 MB).
+    // Stream the request body (bounded by PROXY_MAX_BODY_BYTES above).
     // duplex is required by Node.js when a body is present.
     fetchInit.body = request.body as unknown as BodyInit;
     fetchInit.duplex = 'half';
