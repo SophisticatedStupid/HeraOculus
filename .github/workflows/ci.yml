@@ -67,15 +67,15 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+            backend/constraints.txt
 
       - name: Install Python dependencies
         run: |
           cd backend
-          if ! pip install -r requirements.txt; then
-            sudo apt-get update -y && sudo apt-get install -y --no-install-recommends build-essential python3-dev
-            pip install -r requirements.txt
-          fi
+          pip install -r requirements-dev.txt -c constraints.txt
 
       - name: Run test suite
         run: cd backend && python -m pytest tests/ -q -m "not network"

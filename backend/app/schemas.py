@@ -634,6 +634,14 @@ GRIDDED_ALLOWED_VARIABLES: list[str] = [
     "sm_surface",
     "lst_night",
 ]
+# Variables each gridded dataset can serve; the first entry is the default used when the request omits ``variable``.
+GRIDDED_DATASET_VARIABLES: dict[str, tuple[str, ...]] = {
+    "chirps": ("precip",),
+    "imerg": ("precip",),
+    "era5-land": ("precip",),
+    "smap": ("sm_rootzone", "soil_moist_root", "sm_surface"),
+    "modis-lst-night": ("lst_night",),
+}
 GRIDDED_MAX_BBOX_AREA_SQ_DEG = 100.0
 GRIDDED_MAX_DATE_SPAN_MONTHS = 40 * 12
 

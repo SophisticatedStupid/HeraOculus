@@ -32,9 +32,9 @@ so its counters are *per process*.  In a serverless / multi-instance
 deployment (e.g. multiple Vercel functions or several backend containers)
 each instance maintains its own counters, so the effective limit is
 ``limit × instance_count``.  For a globally-enforced limit across instances,
-back slowapi with a shared storage backend (e.g. Redis via
-``storage_uri="redis://..."``) rather than relying on the default in-memory
-limiter.
+set ``RATE_LIMIT_STORAGE_URI`` (e.g. ``redis://host:6379/0``); the shared
+limiter then uses that store and falls back to in-memory counters only while
+the store is unreachable.
 """
 
 from __future__ import annotations
@@ -43,6 +43,7 @@ import logging
 import os
 import secrets
 from typing import Optional
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from slowapi import Limiter
@@ -97,20 +98,66 @@ def get_client_ip(request: Request) -> str:
     return "127.0.0.1"
 
 
+def rate_limit_storage_uri() -> str:
+    """Return the limiter storage URI from ``RATE_LIMIT_STORAGE_URI``.
+
+    Unset means per-process ``memory://`` counters.  Set it to a shared store
+    (e.g. ``redis://user:pass@host:6379/0`` or ``rediss://...``) so limits are
+    enforced globally across workers, containers and serverless instances.
+    """
+    return os.getenv("RATE_LIMIT_STORAGE_URI", "").strip() or "memory://"
+
+
+def redact_storage_uri(uri: str) -> str:
+    """Hide credentials in a storage URI before logging it."""
+    parts = urlsplit(uri)
+    if parts.password is None and parts.username is None:
+        return uri
+    host = parts.hostname or ""
+    if parts.port:
+        host = f"{host}:{parts.port}"
+    return urlunsplit((parts.scheme, f"***@{host}", parts.path, parts.query, parts.fragment))
+
+
+def build_limiter(storage_uri: str) -> Limiter:
+    """Create the shared limiter for ``storage_uri``.
+
+    With shared storage, an outage of the store falls back to in-memory
+    counters (per-process limits) instead of failing every request with 500.
+    """
+    shared = not storage_uri.startswith("memory://")
+    return Limiter(
+        key_func=get_client_ip,
+        default_limits=[LIMIT_LIGHT],
+        storage_uri=storage_uri,
+        key_prefix="heraoculus",
+        in_memory_fallback_enabled=shared,
+    )
+
+
 # Shared limiter instance used by main.py (exception handler) and routers (route limits).
 # headers_enabled stays off: slowapi's wrapper injects headers on the raw
 # endpoint return value, which FastAPI dict endpoints don't provide.
-limiter = Limiter(key_func=get_client_ip, default_limits=[LIMIT_LIGHT])
+RATE_LIMIT_STORAGE_URI = rate_limit_storage_uri()
+RATE_LIMIT_SHARED_STORAGE = not RATE_LIMIT_STORAGE_URI.startswith("memory://")
+limiter = build_limiter(RATE_LIMIT_STORAGE_URI)
 
 TRUST_PROXY_HEADERS = _trust_proxy_headers()
 logger.info(
     "Rate limiting configured: default=%s upstream=%s heavy=%s; "
-    "TRUST_PROXY_HEADERS=%s",
+    "TRUST_PROXY_HEADERS=%s; storage=%s",
     LIMIT_LIGHT,
     LIMIT_UPSTREAM,
     LIMIT_HEAVY,
     TRUST_PROXY_HEADERS,
+    redact_storage_uri(RATE_LIMIT_STORAGE_URI),
 )
+if not RATE_LIMIT_SHARED_STORAGE and os.getenv("HERAOCULUS_API_KEY", "").strip():
+    logger.warning(
+        "Rate limits use per-process memory storage; with several workers or "
+        "instances the effective limit is multiplied. Set RATE_LIMIT_STORAGE_URI "
+        "(e.g. redis://...) to enforce limits globally."
+    )
 
 
 def _find_fastapi_route_handler(routes, scope: Scope):

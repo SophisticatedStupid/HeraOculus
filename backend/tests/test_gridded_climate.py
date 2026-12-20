@@ -878,7 +878,7 @@ def test_gridded_smap_missing_credentials_400(monkeypatch) -> None:
     resp = _post_gridded(
         "smap",
         {
-            "variable": "precip",
+            "variable": "sm_rootzone",
             "start_date": "2024-06",
             "end_date": "2024-06",
             "lat": 0.0,
@@ -901,7 +901,7 @@ def test_gridded_smap_available(monkeypatch) -> None:
     resp = _post_gridded(
         "smap",
         {
-            "variable": "precip",
+            "variable": "sm_rootzone",
             "start_date": "2024-06",
             "end_date": "2024-06",
             "lat": 0.0,
@@ -1365,7 +1365,7 @@ def test_gridded_modis_lst_night_missing_credentials_400(monkeypatch) -> None:
     resp = _post_gridded(
         "modis-lst-night",
         {
-            "variable": "precip",
+            "variable": "lst_night",
             "start_date": "2024-06",
             "end_date": "2024-06",
             "lat": 0.0,
@@ -1393,7 +1393,7 @@ def test_gridded_modis_lst_night_available(monkeypatch) -> None:
     resp = _post_gridded(
         "modis-lst-night",
         {
-            "variable": "precip",
+            "variable": "lst_night",
             "start_date": "2024-06",
             "end_date": "2024-06",
             "lat": 0.0,
@@ -1427,3 +1427,41 @@ def test_modis_lst_missing_pyhdf_reports_unavailable(monkeypatch):
 
     with pytest.raises(gcs.GriddedUnavailable, match="pyhdf"):
         gcs._read_modis_lst_night(b"\x0e\x03\x13\x01")
+
+
+@pytest.mark.parametrize(
+    "dataset,variable",
+    [
+        ("chirps", "lst_night"),
+        ("imerg", "sm_rootzone"),
+        ("era5-land", "sm_surface"),
+        ("smap", "precip"),
+        ("modis-lst-night", "precip"),
+    ],
+)
+def test_gridded_rejects_variable_not_served_by_dataset(dataset, variable):
+    resp = _post_gridded(
+        dataset,
+        {
+            "variable": variable,
+            "start_date": "2020-01",
+            "end_date": "2020-03",
+            "lat": 10.0,
+            "lon": 10.0,
+        },
+    )
+    assert resp.status_code == 422
+    assert "not available from" in resp.json()["detail"]
+
+
+def test_gridded_omitted_variable_uses_dataset_default():
+    with patch.object(gcs.auth_store, "has_earthdata_auth", return_value=True), patch(
+        "app.routers.gridded.fetch_smap_monthly",
+        side_effect=gcs.GriddedUnavailable("stub"),
+    ) as fake:
+        resp = _post_gridded(
+            "smap",
+            {"start_date": "2020-01", "end_date": "2020-03", "lat": 10.0, "lon": 10.0},
+        )
+    assert resp.status_code == 200
+    assert fake.call_args.kwargs["variable"] == "sm_rootzone"

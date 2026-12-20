@@ -26,7 +26,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
-from ..schemas import GriddedSeriesRequest, GriddedSeriesResponse
+from ..schemas import (
+    GRIDDED_DATASET_VARIABLES,
+    GriddedSeriesRequest,
+    GriddedSeriesResponse,
+)
 from ..security import LIMIT_UPSTREAM, limiter, require_api_key
 from ..services.auth_store import auth_store
 from ..services.gridded_climate_service import (
@@ -67,17 +71,32 @@ def gridded_series(
     request: Request,
     dataset: str = Path(
         ...,
-        description="Gridded dataset: chirps | imerg | era5-land",
+        description="Gridded dataset: chirps | imerg | era5-land | smap | modis-lst-night",
     ),
     payload: GriddedSeriesRequest = ...,
 ) -> GriddedSeriesResponse:
-    """Return a normalized monthly precipitation series."""
+    """Return a normalized monthly series for the dataset's variable."""
     if dataset not in ("chirps", "imerg", "era5-land", "smap", "modis-lst-night"):
         raise HTTPException(
             status_code=400,
             detail=(
                 f"Unknown dataset '{dataset}'. "
                 f"Allowed: {', '.join(['chirps', 'imerg', 'era5-land', 'smap', 'modis-lst-night'])}."
+            ),
+        )
+
+    # Each dataset serves specific variables.  An omitted ``variable`` means
+    # the dataset's default; an explicit mismatch (e.g. lst_night from CHIRPS)
+    # is rejected instead of silently returning a different quantity.
+    allowed_vars = GRIDDED_DATASET_VARIABLES[dataset]
+    if "variable" not in payload.model_fields_set:
+        payload = payload.model_copy(update={"variable": allowed_vars[0]})
+    elif payload.variable not in allowed_vars:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Variable '{payload.variable}' is not available from '{dataset}'. "
+                f"Allowed: {', '.join(allowed_vars)}."
             ),
         )
 
@@ -189,7 +208,7 @@ def gridded_series(
         _require_credentials(
             auth_store.has_earthdata_auth(), "smap", "NASA Earthdata"
         )
-        smap_var = payload.variable if payload.variable in ("sm_rootzone", "sm_surface") else "sm_rootzone"
+        smap_var = "sm_surface" if payload.variable == "sm_surface" else "sm_rootzone"
         try:
             series = fetch_smap_monthly(
                 lat=payload.lat,

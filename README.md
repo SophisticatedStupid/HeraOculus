@@ -178,7 +178,7 @@ being returned. No tokens or credentials are stored or logged.
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt -c constraints.txt   # runtime + test deps, pinned
 cp .env.example .env   # edit NASA_FIRMS_MAP_KEY, EARTHDATA_TOKEN, etc. as needed
 python -m app.main     # or: uvicorn app.main:app --reload
 ```
@@ -253,6 +253,8 @@ npm run build         # tsc && vite build
 | `HERAOCULUS_API_KEY` | *(unset)* | Server-only API key. When set, every /api/v1/* route except /health requires X-API-Key. Injected by the Vercel proxy; never embedded in the frontend bundle. |
 | `TRUST_PROXY_HEADERS` | `false` | Trust X-Forwarded-For for rate-limit keying when behind a trusted reverse proxy (e.g. Vercel). Set `true` only in production behind a proxy that overwrites X-Forwarded-For from the TCP connection. |
 | `BACKEND_URL` | *(unset)* | Server-only backend URL used by the Vercel proxy function to forward /api/v1/* requests. Not prefixed with `VITE_`, so it is never exposed to the browser. |
+| `RATE_LIMIT_STORAGE_URI` | `memory://` | Rate-limit counter store. Per-process memory by default; set `redis://…` to enforce limits across workers/instances (falls back to memory while the store is down). |
+| `PROXY_TIMEOUT_MS` | `55000` | Vercel proxy only: upstream timeout before returning a JSON 504. |
 
 Edit `.env` (backend) for server-side variables. `VITE_BACKEND_URL` is a Vite frontend variable and must be prefixed with `VITE_` in `.env`. `HERAOCULUS_API_KEY`, `TRUST_PROXY_HEADERS`, and `BACKEND_URL` are backend/server-only variables.
 

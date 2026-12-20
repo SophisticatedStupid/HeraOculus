@@ -6,7 +6,7 @@
  * the backend is not configured.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { handleRequest, PROXY_MAX_BODY_BYTES } from '../api/index.ts';
+import { handleRequest, isSafeProxyPath, PROXY_MAX_BODY_BYTES } from '../api/index.ts';
 
 const originalFetch = globalThis.fetch;
 const originalBackendUrl = process.env.BACKEND_URL;
@@ -207,5 +207,98 @@ describe('proxy header injection', () => {
     delete process.env.HERAOCULUS_API_KEY;
     const res = await handleRequest(makeRequest('v1/health', 'GET'));
     expect(res.status).toBe(500);
+  });
+});
+
+describe('proxy hardening', () => {
+  const okJson = () =>
+    new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+
+  it.each([
+    'v1/../../docs',
+    'v1/../openapi.json',
+    'v1/./health',
+    'v1//health',
+    'v1/%2e%2e/docs',
+    'v1/..%2fdocs',
+    'v1\\..\\docs',
+  ])('rejects traversal path %s with 404', async (p) => {
+    stubFetch(async () => {
+      throw new Error('fetch should not be called for unsafe paths');
+    });
+    const res = await handleRequest(makeRequest(p, 'GET'));
+    expect(res.status).toBe(404);
+  });
+
+  it('forwards only allowlisted request headers', async () => {
+    let captured: Record<string, string> = {};
+    stubFetch(async (req) => {
+      captured = Object.fromEntries(req.headers.entries());
+      return okJson();
+    });
+    const req = new Request('http://localhost/api/index?path=v1/health', {
+      method: 'GET',
+      headers: {
+        cookie: 'session=secret',
+        authorization: 'Bearer abc',
+        'x-api-key': 'client-supplied',
+        accept: 'application/json',
+      },
+    });
+    await handleRequest(req);
+    expect(captured.cookie).toBeUndefined();
+    expect(captured.authorization).toBeUndefined();
+    expect(captured['x-api-key']).toBe('test-key-123');
+    expect(captured.accept).toBe('application/json');
+  });
+
+  it('strips content-encoding and content-length from upstream responses', async () => {
+    stubFetch(async () =>
+      new Response('{}', {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'content-encoding': 'gzip',
+          'content-length': '2',
+          'set-cookie': 'a=b',
+        },
+      })
+    );
+    const res = await handleRequest(makeRequest('v1/health', 'GET'));
+    expect(res.headers.get('content-encoding')).toBeNull();
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(res.headers.get('content-type')).toBe('application/json');
+  });
+
+  it('returns JSON 502 when the backend is unreachable', async () => {
+    stubFetch(async () => {
+      throw new TypeError('fetch failed');
+    });
+    const res = await handleRequest(makeRequest('v1/health', 'GET'));
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toBe('Backend unreachable');
+  });
+
+  it('returns JSON 504 when the backend times out', async () => {
+    process.env.PROXY_TIMEOUT_MS = '20';
+    vi.stubGlobal('fetch', (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('aborted', 'AbortError'))
+        );
+      })
+    );
+    try {
+      const res = await handleRequest(makeRequest('v1/health', 'GET'));
+      expect(res.status).toBe(504);
+      expect((await res.json()).error).toBe('Backend timeout');
+    } finally {
+      delete process.env.PROXY_TIMEOUT_MS;
+    }
+  });
+
+  it('isSafeProxyPath accepts normal nested paths', () => {
+    expect(isSafeProxyPath('v1/rasters/interpolate/compatible-methods')).toBe(true);
+    expect(isSafeProxyPath('v1/health/')).toBe(true);
   });
 });

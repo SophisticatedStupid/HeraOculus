@@ -24,7 +24,15 @@ Everything is green, so the items below are ones the tests do not cover.
 3. **MODIS LST Night can't work: `pyhdf` is missing.** `gridded_climate_service.py:3179` imports `pyhdf.SD`, but `pyhdf` is not in `requirements.txt`, isn't installed in `.venv`, and the Dockerfiles don't install the HDF4 libraries. The import happens outside the `try`, and the caller only catches `GriddedUpstreamError`. A `ModuleNotFoundError` therefore escapes, and `/api/v1/gridded/modis-lst-night` returns an unhandled 500 instead of `status: "unavailable"`.
    *Fix:* add `pyhdf` plus `libhdf4-dev` in Docker, or catch `ImportError` and raise `GriddedUnavailable`.
 
-## Medium
+## Medium — ✅ fixed 2026-12-21
+
+> Resolved:
+> - **4. Path traversal:** the proxy rejects dot segments, encoded slashes, backslashes and empty segments, then re-checks that the final upstream URL stays under `<BACKEND_URL>/api/v1/`.
+> - **5. Proxy headers, timeout and errors:** the proxy forwards only allowlisted request headers (no cookies or Authorization). It strips `content-encoding`, `content-length` and `set-cookie` from responses, times out after `PROXY_TIMEOUT_MS` (default 55 s) with a JSON 504, and returns a JSON 502 when the backend is unreachable.
+> - **6. Gridded variables:** each dataset now has its own variable allowlist (`GRIDDED_DATASET_VARIABLES`). A mismatch returns 422, and an omitted variable uses the dataset's default. Four tests that sent `precip` to SMAP and MODIS (the old buggy contract) were corrected.
+> - **7. Dependencies:** direct dependencies are pinned in `requirements.txt`. `constraints.txt` locks all 97 transitive packages for Linux / CPython 3.12. Test dependencies moved to `requirements-dev.txt`, and the Dockerfiles and CI install with `-c constraints.txt`.
+>   - This also fixed a real install break: `httpio>=0.5.0` doesn't exist on PyPI (latest is 0.3.0) and was never imported. It was replaced by `aiohttp`, which `fsspec` needs to read the HTTPS Zarr mirror.
+> - **8. Rate limits:** `RATE_LIMIT_STORAGE_URI` (e.g. `redis://…`) enables shared counters, and `redis` is pinned. If the store goes down, the limiter falls back to in-memory counters instead of returning 500s. Credentials are redacted in logs, and the backend warns at startup when it uses memory storage with an API key set.
 
 4. **Path traversal in the proxy allowlist.** `path.startsWith('v1/')` is checked before URL normalisation. A value like `/api/index?path=v1/../../docs` resolves to `/docs` (or `/openapi.json`, `/`) on the backend, with the server API key attached. The impact is low today because only public docs routes sit outside `/api/v1`, but the allowlist can be bypassed.
    *Fix:* reject paths that contain `..` segments, or check `new URL(upstreamUrl).pathname.startsWith('/api/v1/')` after building it.

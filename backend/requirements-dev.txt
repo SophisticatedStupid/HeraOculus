@@ -1,0 +1,7 @@
+# Test / development dependencies. Install with:
+#   pip install -r requirements-dev.txt -c constraints.txt
+-r requirements.txt
+
+pytest==9.2.0
+# FastAPI's TestClient is built on httpx.
+httpx==0.28.1
