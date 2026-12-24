@@ -87,6 +87,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
   // null: one-year blocks, whatever the sampling interval
   const [blockSize, setBlockSize] = useState<number | null>(null);
   const [thresholdQuantile, setThresholdQuantile] = useState(0.85);
+  const [decluster, setDecluster] = useState(true);
   const [evtRes, setEvtRes] = useState<ExtremeValueResponse | null>(null);
 
   // Auto-run active sub-engine when series changes cleanly
@@ -124,6 +125,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
           mode: evtMode,
           block_size: blockSize ?? undefined,
           threshold_quantile: thresholdQuantile,
+          decluster,
         });
         setEvtRes(res);
       }
@@ -852,6 +854,21 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               Fit Return Levels
             </button>
+
+            {evtMode === 'gpd_pot' && (
+              <label className="col-span-2 sm:col-span-4 flex items-start gap-2 text-[11px] text-silver-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={decluster}
+                  onChange={(e) => setDecluster(e.target.checked)}
+                  className="mt-0.5 accent-gold-400"
+                />
+                <span>
+                  Group runs of extremes into single events (declustering). A five-day heatwave then counts once, not five
+                  times. Independent data is left as it is.
+                </span>
+              </label>
+            )}
           </div>
 
           {evtRes && (
@@ -867,7 +884,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                 <MetricTile
                   label="Tail Family"
                   value={evtRes.family_classification}
-                  sub={`Samples fitted: ${evtRes.n_samples}`}
+                  sub={evtRes.declustered ? `Events fitted: ${evtRes.n_samples} (from ${evtRes.n_exceedances} values)` : `Samples fitted: ${evtRes.n_samples}`}
                   accent="text-gold-300"
                 />
                 <MetricTile

@@ -172,6 +172,8 @@ export interface ExtremeValueRequest {
   block_size?: number;
   observation_frequency?: 'daily' | 'monthly' | 'annual' | 'irregular';
   threshold_quantile?: number;
+  /** Count each run of extremes as one event when they cluster (default true). */
+  decluster?: boolean;
   return_periods?: number[];
 }
 
@@ -179,6 +181,8 @@ export interface ExtremeValueResponse {
   mode: 'gev_block_maxima' | 'gpd_pot';
   family_classification: string;
   n_samples: number;
+  n_exceedances?: number;
+  declustered?: boolean;
   threshold?: number;
   threshold_quantile?: number;
   exceedance_rate_per_period?: number;

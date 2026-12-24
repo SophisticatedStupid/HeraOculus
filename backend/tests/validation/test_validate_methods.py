@@ -311,11 +311,24 @@ def sim_gev(seed, n, xi):
     return [_covers(v, stats.genextreme.ppf(1 - 1 / v["return_period"], -xi, loc=10, scale=2)) for v in out["return_levels"]]
 
 
-def sim_pot(seed, xi, phi=0.0):
+def _clustered_exponential(seed, phi, n):
+    """Daily values with an exponential distribution whose neighbours resemble each other."""
+    return stats.expon.isf(stats.norm.sf(_ar1(np.random.default_rng(seed), n, phi)[:, 0] * np.sqrt(1 - phi**2)))
+
+
+def _long_run_maxima(seed, phi):
+    return _clustered_exponential(10**6 + seed, phi, 365 * 4000).reshape(-1, 365).max(axis=1)
+
+
+def sim_clustered_pot(seed, phi, truth, decluster):
+    out = run_extreme_value_analysis(
+        list(_clustered_exponential(seed, phi, 3650)), mode="gpd_pot", threshold_quantile=0.95, return_periods=[20.0, 100.0],
+        dates=[(dt.date(2000, 1, 1) + dt.timedelta(i)).isoformat() for i in range(3650)], decluster=decluster)
+    return [_covers(v, t) for v, t in zip(out["return_levels"], truth)]
+
+
+def sim_pot(seed, xi):
     x = stats.genpareto.rvs(xi, size=3650, random_state=np.random.default_rng(seed))
-    if phi:  # same distribution, but neighbouring days resemble each other
-        noise = _ar1(np.random.default_rng(seed), 3650, phi)[:, 0] * np.sqrt(1 - phi**2)
-        x = stats.genpareto.isf(stats.norm.sf(noise), xi)
     dates = [(dt.date(2000, 1, 1) + dt.timedelta(i)).isoformat() for i in range(x.size)]
     out = run_extreme_value_analysis(list(x), dates=dates, mode="gpd_pot", threshold_quantile=0.95, return_periods=[20.0, 100.0])
     return [_covers(v, stats.genpareto.isf(1 / (v["return_period"] * 365.25), xi)) for v in out["return_levels"]]
@@ -376,9 +389,14 @@ def test_extreme_value_intervals(pool):
     for xi, tail in ((0.0, "exponential"), (0.2, "heavy"), (-0.2, "bounded")):
         behaves("Peaks-over-threshold 95% interval", f"10 years daily, {tail} tail (shape {xi}), 20- and 100-year levels",
                 "coverage", pool.starmap(sim_pot, [(s, xi) for s in range(400)]), (0.92, 0.98))
-    for phi in (0.7, 0.9):
+    for phi in (0.5, 0.7, 0.9):
+        # True levels from the yearly maxima of 32,000 simulated years, not from any declustering rule.
+        maxima = np.concatenate(pool.starmap(_long_run_maxima, [(s, phi) for s in range(8)]))
+        truth = np.quantile(maxima, np.exp(-1 / np.array([20.0, 100.0])))
         behaves("Peaks-over-threshold 95% interval", f"10 years daily, extremes cluster (phi {phi}), 20- and 100-year levels",
-                "coverage", pool.starmap(sim_pot, [(s, 0.0, phi) for s in range(400)]), (0.6, 0.97))
+                "coverage", pool.starmap(sim_clustered_pot, [(s, phi, truth, True) for s in range(300)]), (0.915, 0.985))
+    behaves("Peaks-over-threshold, declustering turned off", "as above, phi 0.9", "coverage",
+            pool.starmap(sim_clustered_pot, [(s, 0.9, truth, False) for s in range(100)]), (0.5, 0.85))
 
 
 def test_bayesian_slope_interval(pool):
@@ -400,7 +418,7 @@ def test_forecast_and_kriging_intervals(pool):
 @pytest.fixture(scope="module", autouse=True)
 def report():
     yield
-    if len(BEHAVIOUR) < 18:  # part of the suite was deselected: keep the full report
+    if len(BEHAVIOUR) < 20:  # part of the suite was deselected: keep the full report
         return
     lines = [
         "# How the backend methods behave",

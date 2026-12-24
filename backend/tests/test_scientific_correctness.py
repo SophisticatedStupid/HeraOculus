@@ -166,7 +166,8 @@ def test_invalid_extreme_value_shape_is_flagged():
     from app.services.extreme_service import run_extreme_value_analysis
 
     y = stats.genpareto.rvs(0.1, size=8, random_state=np.random.default_rng(40))
-    x = np.concatenate([np.zeros(152), y])  # the top 5% are these eight values
+    x = np.zeros(160)
+    x[10::20] = y  # the top 5% are these eight values, well apart
     dates = [str(d) for d in np.datetime64("2000-01-01") + np.arange(x.size)]
     out = run_extreme_value_analysis(list(x), dates=dates, mode="gpd_pot", return_periods=[10.0])
     assert out["parameters"]["shape_xi"] < -1
@@ -181,21 +182,37 @@ def test_invalid_extreme_value_shape_is_flagged():
     assert any("-0.5" in w for w in steep["temporal"]["warnings"])
 
 
-def test_clustered_extremes_are_flagged():
-    from app.services.extreme_service import run_extreme_value_analysis
+def test_runs_of_extremes_count_as_one_event():
+    from app.services.extreme_service import _event_maxima, run_extreme_value_analysis
+
+    nan = np.nan
+    x = np.array([0, 9, 7, 8, 0, 6, 0, 0, 5, nan, 9, 0, 0, 7], dtype=float)
+    assert _event_maxima(x, None, 4.0).tolist() == [9, 6, 9, 7]  # a missing value does not end an event
+    dates = [f"2020-01-{d:02d}" for d in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21, 22, 23)]
+    assert _event_maxima(x, dates, 4.0).tolist() == [9, 6, 5, 9, 7]  # ... but a long gap does
+    assert _event_maxima(np.array([7.0, 0, 9, 8]), ["2020-01-04", "2020-01-01", "2020-01-02", "2020-01-03"], 4.0).tolist() == [9]
 
     rng = np.random.default_rng(12)
     dates = [str(d) for d in np.datetime64("2000-01-01") + np.arange(3650)]
     clustered = [0.0]
     for e in rng.normal(size=3649):
         clustered.append(0.9 * clustered[-1] + e)
-    shuffled = rng.permutation(3650)
-    for x, order, expected in (
-        (rng.normal(size=3650), np.arange(3650), False),
-        (np.array(clustered), np.arange(3650), True),
-        (np.array(clustered), shuffled, True),  # rows out of date order
-    ):
-        out = run_extreme_value_analysis(
-            list(x[order]), dates=[dates[i] for i in order], mode="gpd_pot", return_periods=[20.0]
+    clustered = np.array(clustered)
+
+    def fit(x, order=np.arange(3650), **options):
+        return run_extreme_value_analysis(
+            list(x[order]), dates=[dates[i] for i in order], mode="gpd_pot", return_periods=[20.0], **options
         )
-        assert any("come in runs" in w for w in out["temporal"]["warnings"]) is expected
+
+    independent = fit(rng.normal(size=3650))
+    assert not independent["declustered"] and independent["n_samples"] == independent["n_exceedances"]
+    grouped = fit(clustered)
+    assert grouped["declustered"] and grouped["n_samples"] < grouped["n_exceedances"] / 2
+    assert any("counted as one event" in w for w in grouped["temporal"]["warnings"])
+    # Rows out of date order give the same answer.
+    assert fit(clustered, rng.permutation(3650))["return_levels"] == grouped["return_levels"]
+    raw = fit(clustered, decluster=False)
+    assert not raw["declustered"] and any("turn on declustering" in w for w in raw["temporal"]["warnings"])
+
+    with pytest.raises(ValueError, match="separate event"):
+        run_extreme_value_analysis([0.0] * 90 + list(range(1, 11)), mode="gpd_pot", threshold_quantile=0.9)

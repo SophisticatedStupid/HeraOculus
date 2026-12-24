@@ -71,6 +71,7 @@ def extreme_value(request: Request, payload: ExtremeValueRequest) -> dict:
             observation_frequency=payload.observation_frequency,
             threshold_quantile=payload.threshold_quantile,
             return_periods=payload.return_periods,
+            decluster=payload.decluster,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
