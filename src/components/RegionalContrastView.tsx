@@ -4,6 +4,7 @@ import { HOTSPOT_REGIONS, EARTH_VARIABLES, generateCuratedTimeSeries } from '../
 import { analyzeTrend } from '../services/statistics';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { SignificanceBadge } from './SignificanceBadge';
+import { SyntheticDataNotice } from './SyntheticDataNotice';
 import { GitCompare, Globe2 } from 'lucide-react';
 
 function slopeClass(slope: number): string {
@@ -36,7 +37,11 @@ export const RegionalContrastView: React.FC = () => {
   }, [regionA, variable]);
 
   const statsA = React.useMemo(() => {
-    return analyzeTrend(pointsA, variable.id, variable.name, variable.unit, regionA.name, regionA.coordinates, true);
+    return {
+      ...analyzeTrend(pointsA, variable.id, variable.name, variable.unit, regionA.name, regionA.coordinates, true),
+      provenance: 'synthetic_demo' as const,
+      provenanceSource: 'Synthetic demonstration series',
+    };
   }, [pointsA, variable, regionA]);
 
   const pointsB = React.useMemo(() => {
@@ -44,7 +49,11 @@ export const RegionalContrastView: React.FC = () => {
   }, [regionB, variable]);
 
   const statsB = React.useMemo(() => {
-    return analyzeTrend(pointsB, variable.id, variable.name, variable.unit, regionB.name, regionB.coordinates, true);
+    return {
+      ...analyzeTrend(pointsB, variable.id, variable.name, variable.unit, regionB.name, regionB.coordinates, true),
+      provenance: 'synthetic_demo' as const,
+      provenanceSource: 'Synthetic demonstration series',
+    };
   }, [pointsB, variable, regionB]);
 
   return (
@@ -54,7 +63,7 @@ export const RegionalContrastView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/30 bg-ink-800 px-2.5 py-0.5 text-[11px] font-semibold text-gold-400">
               <GitCompare className="h-3 w-3" />
-              <span>NASA challenge core feature</span>
+              <span>Regional comparison</span>
             </span>
             <span className="text-xs text-silver-500">Opposite regional trends engine</span>
           </div>
@@ -62,13 +71,13 @@ export const RegionalContrastView: React.FC = () => {
             One planetary driver, two opposite regional trends
           </h2>
           <p className="max-w-2xl text-xs leading-relaxed text-silver-300 sm:text-sm">
-            A measured Earth science data variable can trend one way in one region and the opposite way in another, even when the same process drives both.
+            An Earth science variable can trend one way in one region and the opposite way in another, even when the same process drives both.
           </p>
         </div>
 
         <div className="flex w-full flex-col gap-2 md:w-auto">
           <span className="text-[11px] font-semibold text-silver-500">
-            Curated NASA case scenarios
+            Example scenarios
           </span>
           <div className="flex flex-wrap gap-2">
             {REGIONAL_CONTRASTS.map((sc, idx) => (
@@ -88,6 +97,8 @@ export const RegionalContrastView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <SyntheticDataNotice />
 
       <div className="space-y-3 rounded-2xl border border-ink-700 bg-ink-900 p-5 sm:p-6">
         <div className="flex items-center gap-2.5">
@@ -130,7 +141,7 @@ export const RegionalContrastView: React.FC = () => {
           <div className="flex items-center justify-between rounded-xl border border-ink-700 bg-ink-950 p-3.5">
             <div>
               <span className="mb-0.5 block text-[11px] font-semibold text-silver-500">
-                Observed rate of change
+                Rate of change in the synthetic series
               </span>
               <span className={`text-xl font-semibold tabular-nums ${slopeClass(statsA.slopePerDecade)}`}>
                 {statsA.slopePerDecade > 0 ? '+' : ''}{statsA.slopePerDecade.toFixed(2)} {variable.unit}/decade
@@ -172,7 +183,7 @@ export const RegionalContrastView: React.FC = () => {
           <div className="flex items-center justify-between rounded-xl border border-ink-700 bg-ink-950 p-3.5">
             <div>
               <span className="mb-0.5 block text-[11px] font-semibold text-silver-500">
-                Observed rate of change
+                Rate of change in the synthetic series
               </span>
               <span className={`text-xl font-semibold tabular-nums ${slopeClass(statsB.slopePerDecade)}`}>
                 {statsB.slopePerDecade > 0 ? '+' : ''}{statsB.slopePerDecade.toFixed(2)} {variable.unit}/decade

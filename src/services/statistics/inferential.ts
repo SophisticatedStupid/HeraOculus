@@ -75,15 +75,14 @@ export function twoSampleTTest(
 ): TTestResult {
   if (paired) {
     const minLen = Math.min(a.length, b.length);
-    const diffs: number[] = [];
+    const pairs: [number, number][] = [];
     for (let i = 0; i < minLen; i++) {
-      if (!isNaN(a[i]) && !isNaN(b[i])) {
-        diffs.push(a[i] - b[i]);
-      }
+      if (isFinite(a[i]) && isFinite(b[i])) pairs.push([a[i], b[i]]);
     }
+    const diffs = pairs.map(([u, v]) => u - v);
     const res = oneSampleTTest(diffs, 0, alpha);
-    const meanA = a.reduce((s, v) => s + v, 0) / a.length;
-    const meanB = b.reduce((s, v) => s + v, 0) / b.length;
+    const meanA = pairs.reduce((s, [u]) => s + u, 0) / Math.max(1, pairs.length);
+    const meanB = pairs.reduce((s, [, v]) => s + v, 0) / Math.max(1, pairs.length);
     return { ...res, meanA, meanB };
   }
 

@@ -36,7 +36,7 @@ export type ProvenanceTier =
   | 'in_situ_gauge'         // NOAA tide gauges, USGS streamflow, in-situ sensors
   | 'reanalysis_model'      // NASA POWER (MERRA-2/GLDAS)
   | 'user_upload'           // CSV/JSON uploaded by user
-  | 'synthetic_demo';       // Calibrated model fallback data
+  | 'synthetic_demo';       // Computer-generated series, not observations
 
 export const PROVENANCE_META: Record<ProvenanceTier, {
   label: string;
@@ -74,11 +74,11 @@ export const PROVENANCE_META: Record<ProvenanceTier, {
     description: 'Custom CSV or JSON data uploaded by the user',
   },
   synthetic_demo: {
-    label: 'Calibrated Demonstration',
+    label: 'Synthetic demonstration data',
     shortLabel: 'DEMO',
     icon: '🧪',
     colorClass: 'text-silver-600',
-    description: 'Synthetic time series calibrated against published observations for offline demonstration',
+    description: 'Computer-generated series with a preset trend and random noise. Not observations; do not use as evidence.',
   },
 };
 
@@ -148,7 +148,17 @@ export interface TrendAnalysisResult {
   rSquared: number;
   olsSlope: number;
   olsIntercept: number;
+  /** Residual standard error of the regression, in the variable's own unit. NOT the slope's. */
   standardError: number;
+  /** Standard error of slopePerDecade, widened for AR(1) residuals. */
+  slopeStandardErrorPerDecade?: number;
+  /** Lag-1 autocorrelation of the regression residuals. */
+  lag1Autocorrelation?: number;
+  /** AR(1) effective number of independent observations. */
+  effectiveSampleSize?: number;
+  /** Test behind mkZ / mkTau / mkPValue. */
+  trendTestMethod?: string;
+  trendTestWarnings?: string[];
   
   // Student's t-test
   tStatistic: number;
@@ -338,6 +348,8 @@ export interface DescriptiveStats {
 }
 
 export interface CorrelationResult {
+  /** Complete pairs used after dropping rows with a missing value. */
+  n: number;
   pearsonR: number;
   pearsonP: number;
   spearmanRho: number;
@@ -380,6 +392,8 @@ export interface ChangePointResult {
   meanBefore: number;
   meanAfter: number;
   shift: number;
+  /** Assumption problems that make the p-value unreliable. */
+  warnings?: string[];
 }
 
 export interface DiagnosticResults {
@@ -424,15 +438,17 @@ export interface SeasonalMKResult {
   z: number;
   pValue: number;
   tau: number;
-  method: 'standard' | 'hamed_rao' | 'tfpw';
+  method: 'standard' | 'hamed_rao' | 'tfpw' | 'hirsch_slack' | 'ar1';
   seasonCount: number;
   /**
    * Variance correction factor applied to the S statistic.
-   * For Hamed-Rao this is the variance inflation factor (n/N*), not a correlation.
+   * For Hamed-Rao (n/n*), AR(1) and Hirsch-Slack this is a variance ratio, not a correlation.
    * For TFPW this is undefined (the correction is via pre-whitening, not a variance multiplier).
    * Undefined when no correction was applied.
    */
   autocorrelationCorrection?: number;
+  /** AR(1) method only: the p-value refers z to a t distribution with these degrees of freedom. */
+  degreesOfFreedom?: number;
   /**
    * TFPW lag-1 autocorrelation diagnostic (mean across seasons with sufficient consecutive pairs).
    * This is a correlation coefficient, NOT a variance multiplier. Only present for TFPW.
@@ -537,6 +553,7 @@ export interface GEVResult {
   family: 'Frechet (heavy-tailed)' | 'Gumbel (light-tailed)' | 'Weibull (bounded)';
   blockMaxima: number[];
   returnLevels: { period: number; level: number }[];
+  warnings?: string[];
 }
 
 // ── Raster Interpolation & Gap-Filling Types ──────────────────────────────

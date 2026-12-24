@@ -1,0 +1,9 @@
+# Independent reference libraries for the scientific validation suite:
+#   pip install -r requirements-validation.txt -c constraints.txt
+# Used by tests/validation and by ../tests/reference/generate_reference.py.
+-r requirements-dev.txt
+
+pymannkendall==1.4.3
+lmoments3==1.0.8
+scikit-learn==1.9.1
+arviz-stats==1.4.0

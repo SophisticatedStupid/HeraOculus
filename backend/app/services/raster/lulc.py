@@ -24,6 +24,9 @@ from .base import (
 )
 
 
+# An 8-bit classification has at most 256 codes.
+MAX_LULC_CLASSES = 256
+
 LULC_CLASS_LABELS = {
     1: "Evergreen Forest",
     2: "Savanna & Shrubland",
@@ -156,7 +159,12 @@ def compute_lulc_transitions(
         tier = "synthetic_demo"
         msg = f"MCD12Q1 benchmark scenario ({label}); upload two classified GeoTIFF rasters to compute custom transitions."
 
-    class_ids = sorted(int(c) for c in np.unique(np.concatenate([t1, t2])))[:12]
+    class_ids = sorted(int(c) for c in np.unique(np.concatenate([t1, t2])))
+    if len(class_ids) > MAX_LULC_CLASSES:
+        raise ValueError(
+            f"Found {len(class_ids)} distinct values; at most {MAX_LULC_CLASSES} land cover classes are supported. "
+            "Check that both rasters are classified maps rather than continuous data."
+        )
 
     provenance = {
         "tier": tier,
@@ -220,11 +228,9 @@ def compute_lulc_transitions(
         class_after_m2[cid] = after_m2
 
     # Transition areas (m^2) per (before, after) pair
-    transition_m2 = np.zeros((len(class_ids), len(class_ids)), dtype=float)
-    for i, ci in enumerate(class_ids):
-        for j, cj in enumerate(class_ids):
-            m = (t1 == ci) & (t2 == cj)
-            transition_m2[i, j] = float(np.sum(cell_area_m2[m])) if np.any(m) else 0.0
+    k = len(class_ids)
+    pair_index = np.searchsorted(class_ids, t1) * k + np.searchsorted(class_ids, t2)
+    transition_m2 = np.bincount(pair_index, weights=cell_area_m2, minlength=k * k).reshape(k, k)
 
     row_sums = np.sum(cm, axis=1)
     col_sums = np.sum(cm, axis=0)

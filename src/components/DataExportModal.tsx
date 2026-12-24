@@ -1,5 +1,6 @@
 import React from 'react';
-import { EarthVariable, HotspotRegion, TimeSeriesPoint, TrendAnalysisResult } from '../types/earthScience';
+import { EarthVariable, HotspotRegion, PROVENANCE_META, TimeSeriesPoint, TrendAnalysisResult } from '../types/earthScience';
+import { buildCitation, buildCsv } from '../services/exportDataset';
 import {
   X,
   Download,
@@ -31,21 +32,8 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Generate clean RFC-style CSV without # comment headers so it re-imports cleanly
-  const generateCsv = () => {
-    const lat = region.coordinates[0].toFixed(4);
-    const lon = region.coordinates[1].toFixed(4);
-    let csv = `Date,Year,Month,Latitude,Longitude,Raw_${variable.id},MovingAvg_12Mo,Deseasonalized_Anomaly,Trend_OLS,CI95_Lower,CI95_Upper\n`;
-
-    points.forEach((p) => {
-      csv += `${p.date},${p.year},${p.month},${lat},${lon},${p.raw ?? ''},${p.movingAvg ?? ''},${p.anomaly ?? ''},${p.trend ?? ''},${p.ciLower ?? ''},${p.ciUpper ?? ''}\n`;
-    });
-
-    return csv;
-  };
-
   const handleDownloadCsv = () => {
-    const csvData = generateCsv();
+    const csvData = buildCsv(region, variable, points, stats);
     const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -59,7 +47,12 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
     const jsonPayload = {
       metadata: {
         tool: 'HeraOculus Earth Science Change Detective',
-        event: 'HeraOculus',
+        dataSource: {
+          type: stats.provenance ?? 'unknown',
+          name: stats.provenanceSource ?? null,
+          isObservation: stats.provenance === 'satellite_observation' || stats.provenance === 'in_situ_gauge',
+        },
+        citation: citationText,
         exportDate: new Date().toISOString(),
         region: {
           name: region.name,
@@ -71,7 +64,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
           id: variable.id,
           name: variable.name,
           unit: variable.unit,
-          missions: variable.missions,
+          typicalMissions: variable.missions,
           category: variable.category,
         },
         statistics: stats,
@@ -88,7 +81,8 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const citationText = `HeraOculus (2026). Decadal Trend and Significance Analysis of ${variable.name} in ${region.name} (${stats.startDate} to ${stats.endDate}). Based on ${variable.missions.join(', ')} observations.`;
+  const citationText = buildCitation(region, variable, stats);
+  const isSynthetic = stats.provenance === 'synthetic_demo';
 
   const handleCopyCitation = () => {
     navigator.clipboard.writeText(citationText);
@@ -131,9 +125,16 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
             <span className="font-semibold text-silver-100">{region.name}</span>
           </div>
           <div className="flex justify-between border-b border-ink-700 pb-2">
-            <span className="text-silver-500">Observed variable</span>
+            <span className="text-silver-500">Variable</span>
             <span className="font-semibold text-gold-400">
               {variable.name} ({variable.unit})
+            </span>
+          </div>
+          <div className="flex justify-between border-b border-ink-700 pb-2">
+            <span className="text-silver-500">Data source</span>
+            <span className={`font-semibold text-right ${isSynthetic ? 'text-gold-300' : 'text-silver-100'}`}>
+              {stats.provenanceSource ?? 'Not recorded'}
+              {stats.provenance && ` (${PROVENANCE_META[stats.provenance].label})`}
             </span>
           </div>
           <div className="flex justify-between border-b border-ink-700 pb-2">

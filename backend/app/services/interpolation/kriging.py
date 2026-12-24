@@ -114,7 +114,8 @@ def _fit_variogram(
 ) -> dict:
     """Fit a variogram model to empirical semivariances.
 
-    Uses simple least-squares with optional user-provided parameters.
+    Least squares over the parameters left as None. A nugget, sill or range given
+    by the user is held at that value.
     Returns dict with model parameters and fitted values.
     """
     if model_name not in _VARIOGRAM_MODELS:
@@ -149,10 +150,12 @@ def _fit_variogram(
     best_params = (init_nugget, init_sill, init_range)
     best_obj = objective(best_params)
 
+    free = [i for i, given in enumerate((nugget, sill, range_)) if given is None]
+
     # Coordinate descent refinement
     for _ in range(30):
         improved = False
-        for param_idx in range(3):
+        for param_idx in free:
             for direction in [-1, 1]:
                 test_params = list(best_params)
                 step = [best_params[0] * 0.1, best_params[1] * 0.1, best_params[2] * 0.1]

@@ -17,13 +17,32 @@ interface ResultsViewProps {
   };
   results: LabResultsBundle;
   onSendToPhase2?: () => void;
+  /** Why the forecasting handoff is unavailable. */
+  phase2Note?: string;
 }
+
+const TREND_METHOD_LABELS = {
+  standard: 'uncorrected',
+  hamed_rao: 'Hamed-Rao',
+  tfpw: 'pre-whitened',
+  hirsch_slack: 'Hirsch-Slack',
+  ar1: 'AR(1) persistence',
+} as const;
+
+/** Assumption and data caveats that belong next to a result. */
+const Notes: React.FC<{ items?: string[] }> = ({ items }) =>
+  items && items.length > 0 ? (
+    <ul className="list-disc pl-4 space-y-1 text-[11px] text-gold-300">
+      {items.map(note => <li key={note}>{note}</li>)}
+    </ul>
+  ) : null;
 
 export const ResultsView: React.FC<ResultsViewProps> = ({
   config,
   data,
   results,
   onSendToPhase2,
+  phase2Note,
 }) => {
   const {
     descriptive,
@@ -81,6 +100,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           </h3>
         </div>
         <div className="flex items-center space-x-2">
+          {phase2Note && <span className="max-w-xs text-[11px] text-silver-500">{phase2Note}</span>}
           {onSendToPhase2 && (
             <button
               onClick={onSendToPhase2}
@@ -689,6 +709,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               </div>
             ))}
           </div>
+          <Notes items={gev.warnings} />
         </div>
       )}
 
@@ -700,7 +721,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               <div className="flex items-center space-x-2">
                 <TrendingUp className="w-5 h-5 text-gold-400" />
                 <h4 className="text-xs font-bold text-silver-100">
-                  Seasonal Mann-Kendall Trend ({config.trendMethod})
+                  Mann-Kendall trend ({TREND_METHOD_LABELS[trend.method]}, season length {trend.seasonCount})
                 </h4>
               </div>
               <span className={`px-2.5 py-1 rounded text-xs font-bold ${
@@ -727,7 +748,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
                 <span className="text-[10px] text-silver-300 block">Theil-Sen Slope</span>
-                <span className="text-base font-bold text-gold-300">{trend.slope.toFixed(4)}</span>
+                <span className="text-base font-bold text-gold-300">{Number(trend.slope.toPrecision(4))}</span>
+                <span className="text-[10px] text-silver-500 block">{trend.slopeUnit}</span>
               </div>
             </div>
 
@@ -737,11 +759,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   <div className="p-3 bg-ink-900/80 rounded-xl">
                     <span className="text-[10px] text-silver-300 block">Trend Acceleration (Δ slope)</span>
                     <span className="text-sm font-bold text-gold-400">
-                      {trend.acceleration > 0 ? '+' : ''}{trend.acceleration.toFixed(4)}
+                      {trend.acceleration > 0 ? '+' : ''}{Number(trend.acceleration.toPrecision(3))} {trend.slopeUnit}
+                    </span>
+                    <span className="text-[10px] text-silver-500 block mt-0.5">
+                      {trend.isAccelerating ? 'Significant' : 'Not distinguishable from noise'} (p = {trend.accelerationP?.toFixed(3)})
                     </span>
                     {trend.reversalPoint !== undefined && (
                       <span className="text-[10px] text-gold-300 block mt-0.5">
-                        Sign Reversal @ index {trend.reversalPoint}
+                        Slope changes sign near {trend.reversalPoint}
                       </span>
                     )}
                   </div>
@@ -760,6 +785,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 )}
               </div>
             )}
+            <Notes items={trend.notes} />
           </div>
         </div>
       )}
@@ -782,8 +808,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div className="p-3 bg-ink-900 rounded-xl">
-                    <span className="text-[10px] text-silver-300 block">Change Index</span>
-                    <span className="text-base font-bold text-gold-400">{cp.changePointIndex}</span>
+                    <span className="text-[10px] text-silver-300 block">Change at</span>
+                    <span className="text-base font-bold text-gold-400">{cp.changePointDate.replace('index_', 'row ')}</span>
                   </div>
                   <div className="p-3 bg-ink-900 rounded-xl">
                     <span className="text-[10px] text-silver-300 block">Mean Before</span>
@@ -800,6 +826,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     </span>
                   </div>
                 </div>
+                <Notes items={cp.warnings} />
               </div>
             ))}
         </div>

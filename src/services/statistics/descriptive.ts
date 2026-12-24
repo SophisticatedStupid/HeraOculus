@@ -127,14 +127,31 @@ export function computeDescriptiveStats(values: number[]): DescriptiveStats {
 
 // ── Correlation ───────────────────────────────────────────────────────
 
-export function computeCorrelation(x: number[], y: number[]): CorrelationResult {
-  const n = Math.min(x.length, y.length);
-  if (n < 3) {
-    return { pearsonR: 0, pearsonP: 1, spearmanRho: 0, spearmanP: 1, kendallTau: 0, kendallP: 1 };
-  }
+/** Two-tailed p-value for a correlation; |r| = 1 is the limit p -> 0, not "no evidence". */
+function correlationPValue(r: number, n: number): number {
+  if (n <= 2) return 1;
+  const unexplained = 1 - r * r;
+  if (unexplained <= 1e-15) return 0;
+  return tPValue(r * Math.sqrt((n - 2) / unexplained), n - 2);
+}
 
-  const xv = x.slice(0, n);
-  const yv = y.slice(0, n);
+/**
+ * Pearson, Spearman and Kendall correlation. Rows where either value is missing
+ * (NaN) are dropped together, so the remaining pairs stay aligned.
+ */
+export function computeCorrelation(x: number[], y: number[]): CorrelationResult {
+  const xv: number[] = [];
+  const yv: number[] = [];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (Number.isFinite(x[i]) && Number.isFinite(y[i])) {
+      xv.push(x[i]);
+      yv.push(y[i]);
+    }
+  }
+  const n = xv.length;
+  if (n < 3) {
+    return { n, pearsonR: 0, pearsonP: 1, spearmanRho: 0, spearmanP: 1, kendallTau: 0, kendallP: 1 };
+  }
 
   // ── Pearson r ──
   const mx = xv.reduce((s, v) => s + v, 0) / n;
@@ -148,10 +165,7 @@ export function computeCorrelation(x: number[], y: number[]): CorrelationResult 
     ssYY += dy * dy;
   }
   const pearsonR = ssXX > 0 && ssYY > 0 ? ssXY / Math.sqrt(ssXX * ssYY) : 0;
-  // t-test for Pearson: t = r √(n-2) / √(1-r²)
-  const rSq = pearsonR * pearsonR;
-  const tPearson = rSq < 1 ? pearsonR * Math.sqrt((n - 2) / (1 - rSq)) : 0;
-  const pearsonP = n > 2 ? tPValue(tPearson, n - 2) : 1;
+  const pearsonP = correlationPValue(pearsonR, n);
 
   // ── Spearman rho ──
   const xRanks = rankData(xv);
@@ -167,9 +181,7 @@ export function computeCorrelation(x: number[], y: number[]): CorrelationResult 
     srYY += dy * dy;
   }
   const spearmanRho = srXX > 0 && srYY > 0 ? srXY / Math.sqrt(srXX * srYY) : 0;
-  const tSpearman = spearmanRho * spearmanRho < 1
-    ? spearmanRho * Math.sqrt((n - 2) / (1 - spearmanRho * spearmanRho)) : 0;
-  const spearmanP = n > 2 ? tPValue(tSpearman, n - 2) : 1;
+  const spearmanP = correlationPValue(spearmanRho, n);
 
   // ── Kendall tau-b ──
   let concordant = 0;
@@ -196,20 +208,22 @@ export function computeCorrelation(x: number[], y: number[]): CorrelationResult 
   const zKendall = kendallTau / Math.sqrt(varTau);
   const kendallP = normalPValue(zKendall);
 
-  return { pearsonR, pearsonP, spearmanRho, spearmanP, kendallTau, kendallP };
+  return { n, pearsonR, pearsonP, spearmanRho, spearmanP, kendallTau, kendallP };
 }
 
 // ── Cross-correlation function ────────────────────────────────────────
 
 export function crossCorrelationFunction(x: number[], y: number[], maxLag: number): number[] {
   const n = Math.min(x.length, y.length);
-  if (n === 0) return [];
+  const paired: number[] = [];
+  for (let i = 0; i < n; i++) if (Number.isFinite(x[i]) && Number.isFinite(y[i])) paired.push(i);
+  if (paired.length === 0) return [];
 
-  const mx = x.slice(0, n).reduce((s, v) => s + v, 0) / n;
-  const my = y.slice(0, n).reduce((s, v) => s + v, 0) / n;
+  const mx = paired.reduce((s, i) => s + x[i], 0) / paired.length;
+  const my = paired.reduce((s, i) => s + y[i], 0) / paired.length;
 
   let sx = 0, sy = 0;
-  for (let i = 0; i < n; i++) {
+  for (const i of paired) {
     sx += (x[i] - mx) ** 2;
     sy += (y[i] - my) ** 2;
   }
@@ -221,7 +235,7 @@ export function crossCorrelationFunction(x: number[], y: number[], maxLag: numbe
     let sum = 0;
     for (let i = 0; i < n; i++) {
       const j = i + lag;
-      if (j >= 0 && j < n) {
+      if (j >= 0 && j < n && Number.isFinite(x[i]) && Number.isFinite(y[j])) {
         sum += (x[i] - mx) * (y[j] - my);
       }
     }

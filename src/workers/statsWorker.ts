@@ -19,6 +19,7 @@ import {
   fitGEV,
   runOneWayAnova,
 } from '../services/statistics';
+import type { SeasonalMKMethod } from '../services/statistics/timeseries';
 
 export interface StatsWorkerRequest {
   id: string;
@@ -82,7 +83,7 @@ self.onmessage = (event: MessageEvent<StatsWorkerRequest>) => {
         const { values, seasonLength, method } = payload as {
           values: number[];
           seasonLength?: number;
-          method?: 'standard' | 'hamed_rao' | 'tfpw';
+          method?: SeasonalMKMethod;
         };
         result = seasonalMannKendall(values, seasonLength ?? 12, method ?? 'standard');
         break;

@@ -1,6 +1,7 @@
 import { DiagnosticResults } from '../../types/earthScience';
 import { classifyAssumptionTest } from './anova';
-import { chiSquaredCDF, normalCdf } from './distributions';
+import { chiSquaredCDF, tQuantile } from './distributions';
+import { gapAwareLag1 } from './timeseries';
 import { Matrix, inverse } from 'ml-matrix';
 
 /**
@@ -17,9 +18,12 @@ export function runDiagnostics(
   const missing = missingnessProfile(values);
 
   const res = residuals && residuals.length > 0 ? residuals : values;
-  const dw = durbinWatsonTest(res);
+  // Durbin-Watson is defined for zero-mean residuals; raw data must be centred.
+  const finite = res.filter(v => Number.isFinite(v));
+  const centre = finite.reduce((s, v) => s + v, 0) / Math.max(1, finite.length);
+  const dw = durbinWatsonTest(res.map(v => v - centre));
   const lb = ljungBoxTest(res);
-  const lag1 = computeLag1(res);
+  const lag1 = gapAwareLag1(res);
 
   const normVerdict = classifyAssumptionTest(norm.pValue);
 
@@ -92,7 +96,7 @@ export function dagostinoTest(values: number[]): {
   const y = sqrtB1 * Math.sqrt(((n + 1) * (n + 3)) / (6 * (n - 2)));
   const beta2 = (3 * (n * n + 27 * n - 70) * (n + 1) * (n + 3)) / ((n - 2) * (n + 5) * (n + 7) * (n + 9));
   const w2 = -1 + Math.sqrt(2 * (beta2 - 1));
-  const delta = 1 / Math.sqrt(Math.max(1e-10, Math.log(w2)));
+  const delta = 1 / Math.sqrt(Math.max(1e-10, 0.5 * Math.log(w2)));
   const alpha = Math.sqrt(2 / Math.max(1e-10, w2 - 1));
   const z1 = delta * Math.asinh(y / alpha);
 
@@ -166,8 +170,9 @@ export function detectOutliers(
     }
 
     const g = std > 0 ? maxDev / std : 0;
-    // Critical value approx
-    const tCrit = 2.5; // for typical alpha=0.05
+    // Two-sided critical value at alpha = 0.05 (Grubbs 1969): t quantile at
+    // alpha / (2n) with n - 2 degrees of freedom.
+    const tCrit = tQuantile(1 - 0.05 / (2 * n), n - 2);
     const gCrit = ((n - 1) / Math.sqrt(n)) * Math.sqrt((tCrit * tCrit) / (n - 2 + tCrit * tCrit));
 
     if (g > gCrit) {
@@ -186,8 +191,9 @@ export function durbinWatsonTest(residuals: number[]): number {
   let num = 0;
   let den = 0;
   for (let i = 0; i < n; i++) {
+    if (!Number.isFinite(residuals[i])) continue;
     den += residuals[i] * residuals[i];
-    if (i > 0) {
+    if (i > 0 && Number.isFinite(residuals[i - 1])) {
       num += (residuals[i] - residuals[i - 1]) ** 2;
     }
   }
@@ -199,21 +205,22 @@ export function ljungBoxTest(
   residuals: number[],
   lags = 10
 ): { q: number; pValue: number; df: number } {
-  const n = residuals.length;
+  const valid = residuals.filter(v => Number.isFinite(v));
+  const n = valid.length;
   const h = Math.min(lags, Math.floor(n / 4));
   if (n < 4 || h < 1) {
     return { q: 0, pValue: 1, df: 1 };
   }
 
-  const mean = residuals.reduce((s, v) => s + v, 0) / n;
-  let c0 = 0;
-  for (let i = 0; i < n; i++) c0 += (residuals[i] - mean) ** 2;
+  const mean = valid.reduce((s, v) => s + v, 0) / n;
+  const c0 = valid.reduce((s, v) => s + (v - mean) ** 2, 0);
 
   let q = 0;
   for (let k = 1; k <= h; k++) {
     let ck = 0;
-    for (let i = k; i < n; i++) {
-      ck += (residuals[i] - mean) * (residuals[i - k] - mean);
+    for (let i = k; i < residuals.length; i++) {
+      const product = (residuals[i] - mean) * (residuals[i - k] - mean);
+      if (Number.isFinite(product)) ck += product; // pairs across a gap are skipped
     }
     const rk = c0 > 0 ? ck / c0 : 0;
     q += (rk * rk) / (n - k);
@@ -224,7 +231,7 @@ export function ljungBoxTest(
   return { q, pValue: Math.max(0, Math.min(1, pValue)), df: h };
 }
 
-/** Breusch-Pagan test for heteroskedasticity */
+/** Breusch-Pagan (1979) test for heteroskedasticity, assuming normal errors (not Koenker's variant). */
 export function breuschPaganTest(
   residuals: number[],
   X: number[][]
@@ -336,16 +343,4 @@ export function missingnessProfile(values: (number | null | undefined)[]): {
   else if (percent > 20) pattern = 'Severe (>20% missing, statistical inferences compromised)';
 
   return { total, missing, percent, pattern };
-}
-
-function computeLag1(values: number[]): number {
-  const n = values.length;
-  if (n < 2) return 0;
-  const mean = values.reduce((s, v) => s + v, 0) / n;
-  let num = 0, den = 0;
-  for (let i = 0; i < n; i++) {
-    den += (values[i] - mean) ** 2;
-    if (i > 0) num += (values[i] - mean) * (values[i - 1] - mean);
-  }
-  return den > 0 ? num / den : 0;
 }

@@ -46,7 +46,7 @@ export const REGIONAL_CONTRASTS: RegionalContrastScenario[] = [
     regionA: {
       hotspotId: 'svalbard',
       trendDescription: 'Accelerated thermal warming (+0.82°C/decade, p < 0.001), over 3 times the global average.',
-      mechanism: 'Sea ice retreat exposes dark ocean water, which absorbs sunlight and dumps heat back into the winter atmosphere (silver-500-albedo feedback).',
+      mechanism: 'Sea ice retreat exposes dark ocean water, which absorbs sunlight and dumps heat back into the winter atmosphere (ice-albedo feedback).',
     },
     regionB: {
       hotspotId: 'amundsen_coast',

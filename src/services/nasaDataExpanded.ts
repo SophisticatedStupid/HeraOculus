@@ -189,7 +189,7 @@ export const ADDITIONAL_EARTH_VARIABLES: EarthVariable[] = [
     shortName: 'Sea Level',
     unit: 'm (MSL)',
     category: 'Ocean',
-    description: 'Tide gauge water level relative to local Mean Sea Level (MSL) benchmark, combining global thermal expansion, silver-500 melt, and local land motion.',
+    description: 'Tide gauge water level relative to local Mean Sea Level (MSL) benchmark, combining global thermal expansion, ice melt, and local land motion.',
     studentExplanation: 'The height of the coastal ocean measured against the land. Sea levels are rising worldwide due to melting ice sheets and warming ocean water expanding.',
     missions: ['NOAA CO-OPS Tide Gauges', 'Sentinel-6 Michael Freilich', 'Jason-3 Altimetry'],
     measurementType: 'In-Situ Gauge Network',

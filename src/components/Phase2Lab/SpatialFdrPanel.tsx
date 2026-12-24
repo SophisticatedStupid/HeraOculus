@@ -17,6 +17,12 @@ const REGION_PRESETS = [
   { label: 'Sahel & Horn Semi-Arid Transect', lat: 14.0, lon: 15.0 },
 ];
 
+/** Uploaded cubes carry no coordinates, so their cells are named by position. */
+const cellPlace = (res: SpatialFdrResponse, r: number, c: number) =>
+  res.grid.latitudes && res.grid.longitudes
+    ? `${res.grid.latitudes[r].toFixed(2)}°, ${res.grid.longitudes[c].toFixed(2)}°`
+    : `row ${r + 1}, column ${c + 1}`;
+
 export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
   externalCube,
   onClearExternalCube,
@@ -29,7 +35,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
   const [res, setRes] = useState<SpatialFdrResponse | null>(null);
   const [inspectedCell, setInspectedCell] = useState<{ r: number; c: number } | null>(null);
   const [cubeTimeStep, setCubeTimeStep] = useState(1.0);
-  const [tempAutocorrCorr, setTempAutocorrCorr] = useState<'none' | 'hamed_rao'>('none');
+  const [tempAutocorrCorr, setTempAutocorrCorr] = useState<'none' | 'hamed_rao' | 'ar1'>('ar1');
 
   // Auto-detect time step from selected region preset or manual override
 
@@ -63,13 +69,12 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
   useEffect(() => {
     void runAnalysis();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetIdx, method, alpha, externalCube, cubeTimeStep]);
+  }, [presetIdx, method, alpha, externalCube, cubeTimeStep, tempAutocorrCorr]);
 
   const cellInfo =
     res && inspectedCell
       ? {
-          lat: res.grid.latitudes[inspectedCell.r],
-          lon: res.grid.longitudes[inspectedCell.c],
+          place: cellPlace(res, inspectedCell.r, inspectedCell.c),
           slope: res.grid.slope_decade[inspectedCell.r]?.[inspectedCell.c],
           p: res.grid.p_values[inspectedCell.r]?.[inspectedCell.c],
           q: res.grid.q_values[inspectedCell.r]?.[inspectedCell.c],
@@ -144,11 +149,12 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
           <span className="block text-silver-500 font-semibold">Temporal Autocorr. Correction</span>
           <select
             value={tempAutocorrCorr}
-            onChange={(e) => setTempAutocorrCorr(e.target.value as 'none' | 'hamed_rao')}
+            onChange={(e) => setTempAutocorrCorr(e.target.value as 'none' | 'hamed_rao' | 'ar1')}
             className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
           >
-            <option value="none">None (MK Independence)</option>
-            <option value="hamed_rao">Hamed-Rao (1998) Variance</option>
+            <option value="none">None (assumes independent values)</option>
+            <option value="ar1">AR(1) persistence (recommended)</option>
+            <option value="hamed_rao">Hamed-Rao (1998) variance</option>
           </select>
         </label>
 
@@ -263,7 +269,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
               {cellInfo && (
                 <div className="text-[11px] bg-ink-950 border border-ink-700 px-3 py-1 rounded-lg flex flex-wrap items-center gap-3">
                   <span className="text-silver-300">
-                    ({cellInfo.lat?.toFixed(2)}°, {cellInfo.lon?.toFixed(2)}°)
+                    {cellInfo.place}
                   </span>
                   <span className="text-gold-400">Slope: {cellInfo.slope}/dec</span>
                   <span className="text-silver-500">raw p={cellInfo.p?.toFixed(4)}</span>
@@ -308,7 +314,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
                       <button
                         key={`${r}-${c}`}
                         onClick={() => setInspectedCell({ r, c })}
-                        title={`Lat ${res.grid.latitudes[r]}°, Lon ${res.grid.longitudes[c]}° | Slope ${val}/dec`}
+                        title={`${cellPlace(res, r, c)} | Slope ${val}/dec`}
                         className={`h-3.5 rounded-[2px] cursor-pointer transition ${bg} ${
                           active ? 'ring-2 ring-white scale-110 z-10' : 'hover:opacity-80'
                         }`}

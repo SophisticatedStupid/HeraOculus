@@ -6,6 +6,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import { Scatter } from 'react-chartjs-2';
+import { computeCorrelation } from '../../services/statistics/descriptive';
 
 ChartJS.register(LinearScale, PointElement, Tooltip);
 
@@ -34,21 +35,7 @@ export const ScatterMatrix: React.FC<ScatterMatrixProps> = ({
     );
   }
 
-  // Compute correlation between two series
-  const computeR = (x: number[], y: number[]) => {
-    const n = Math.min(x.length, y.length);
-    if (n < 2) return 0;
-    const mx = x.slice(0, n).reduce((s, v) => s + v, 0) / n;
-    const my = y.slice(0, n).reduce((s, v) => s + v, 0) / n;
-    let num = 0, dx = 0, dy = 0;
-    for (let i = 0; i < n; i++) {
-      num += (x[i] - mx) * (y[i] - my);
-      dx += (x[i] - mx) ** 2;
-      dy += (y[i] - my) ** 2;
-    }
-    const den = Math.sqrt(dx * dy);
-    return den > 0 ? num / den : 0;
-  };
+  const computeR = (x: number[], y: number[]) => computeCorrelation(x, y).pearsonR;
 
   return (
     <div className="w-full overflow-x-auto p-2 bg-ink-900/60 rounded-xl border border-ink-700">
@@ -70,7 +57,7 @@ export const ScatterMatrix: React.FC<ScatterMatrixProps> = ({
                       {rowCol.name}
                     </span>
                     <span className="text-[10px] text-silver-300 mt-1">
-                      N = {rowCol.values.length}
+                      N = {rowCol.values.filter(v => Number.isFinite(v)).length}
                     </span>
                   </div>
                 );
@@ -104,7 +91,9 @@ export const ScatterMatrix: React.FC<ScatterMatrixProps> = ({
               const pairs = [];
               const n = Math.min(rowCol.values.length, colCol.values.length);
               for (let i = 0; i < n; i++) {
-                pairs.push({ x: colCol.values[i], y: rowCol.values[i] });
+                if (Number.isFinite(colCol.values[i]) && Number.isFinite(rowCol.values[i])) {
+                  pairs.push({ x: colCol.values[i], y: rowCol.values[i] });
+                }
               }
 
               const scatterData = {

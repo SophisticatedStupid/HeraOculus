@@ -55,8 +55,8 @@ const DATA_FEED_META: Record<
     icon: Upload,
   },
   calibrated: {
-    shortLabel: 'Calibrated',
-    label: 'Calibrated demo model',
+    shortLabel: 'Synthetic',
+    label: 'Synthetic demonstration data',
     colorClass: 'text-silver-600',
     pulse: false,
     icon: FlaskConical,

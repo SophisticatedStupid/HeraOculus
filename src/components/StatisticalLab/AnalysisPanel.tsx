@@ -1,5 +1,6 @@
 ﻿import React, { useState } from 'react';
-import { DataColumn } from './DataIngestion';
+import { DataColumn, TimeAxis } from '../../services/csvTable';
+import { SeasonalMKMethod } from '../../services/statistics/timeseries';
 import { Play, Sliders, BarChart3, GitFork, TrendingUp, Layers, CheckCircle } from 'lucide-react';
 
 export type AnalysisCategory =
@@ -29,26 +30,33 @@ export interface AnalysisConfig {
   ttestPaired: boolean;
   ttestMu0: number;
   gevBlockSize: number;
-  trendMethod: 'standard' | 'hamed_rao' | 'tfpw';
+  trendMethod: SeasonalMKMethod;
 }
 
 interface AnalysisPanelProps {
   columns: DataColumn[];
+  /** Dates of the rows, when the table has them. */
+  time: TimeAxis | null;
   onRunAnalysis: (config: AnalysisConfig) => void;
   isRunning?: boolean;
 }
 
 export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
   columns,
+  time,
   onRunAnalysis,
   isRunning = false,
 }) => {
-  const numericCols = columns.filter(c => c.type === 'numeric' && c.values.length > 0);
+  const numericCols = columns.filter(c => c.type === 'numeric' && c.values.length > c.missing);
+
+  // Calendar columns are the time axis, not something to analyse by default.
+  const measured = numericCols.filter(c => !/^(year|yr|yyyy|month|mon|mo|mm|day|dd)$/i.test(c.name.trim()));
+  const defaults = measured.length > 0 ? measured : numericCols;
 
   const [selectedType, setSelectedType] = useState<AnalysisCategory>('descriptive');
-  const [primaryCol, setPrimaryCol] = useState<string>(numericCols[0]?.name || '');
+  const [primaryCol, setPrimaryCol] = useState<string>(defaults[0]?.name || '');
   const [secondaryCols, setSecondaryCols] = useState<string[]>(
-    numericCols.length > 1 ? [numericCols[1].name] : []
+    defaults.length > 1 ? [defaults[1].name] : []
   );
   const [alpha, setAlpha] = useState<number>(0.05);
   const [bootstrapIter, setBootstrapIter] = useState<number>(2000);
@@ -58,8 +66,8 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
   const [nonlinearModel, setNonlinearModel] = useState<'exponential' | 'logarithmic' | 'power' | 'quadratic' | 'logistic'>('exponential');
   const [ttestPaired, setTtestPaired] = useState<boolean>(false);
   const [ttestMu0, setTtestMu0] = useState<number>(0);
-  const [gevBlockSize, setGevBlockSize] = useState<number>(12);
-  const [trendMethod, setTrendMethod] = useState<'standard' | 'hamed_rao' | 'tfpw'>('standard');
+  const [gevBlockSize, setGevBlockSize] = useState<number>(time?.step === 'year' ? 1 : time?.step === 'day' ? 365 : 12);
+  const [trendMethod, setTrendMethod] = useState<SeasonalMKMethod>('hirsch_slack');
 
   const analysisOptions: { id: AnalysisCategory; label: string; icon: React.ReactNode; desc: string }[] = [
     {
@@ -114,7 +122,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
       id: 'trend',
       label: 'Trend & Seasonal MK',
       icon: <TrendingUp className="w-4 h-4 text-gold-400" />,
-      desc: 'Seasonal MK, Hamed-Rao, TFPW, Sen slope & reversal point',
+      desc: 'Seasonal MK, persistence corrections, Sen slope & reversal point',
     },
     {
       id: 'extremes',
@@ -208,7 +216,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
           >
             {numericCols.map(c => (
               <option key={c.name} value={c.name}>
-                {c.name} ({c.values.length} observations)
+                {c.name} ({c.values.length - c.missing} observations)
               </option>
             ))}
           </select>
@@ -320,12 +328,13 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
               </label>
               <select
                 value={trendMethod}
-                onChange={e => setTrendMethod(e.target.value as any)}
+                onChange={e => setTrendMethod(e.target.value as SeasonalMKMethod)}
                 className="w-full bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-silver-100"
               >
-                <option value="standard">Standard Seasonal MK</option>
-                <option value="hamed_rao">Hamed-Rao Variance Mod</option>
-                <option value="tfpw">Trend-Free Pre-Whitening</option>
+                <option value="hirsch_slack">Recommended: Hirsch-Slack, or AR(1) for annual data</option>
+                <option value="hamed_rao">Hamed-Rao (persistence between years only)</option>
+                <option value="tfpw">Trend-free pre-whitening</option>
+                <option value="standard">None (assumes independent values)</option>
               </select>
             </div>
             <div>
@@ -334,9 +343,11 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
               </label>
               <input
                 type="number"
-                min={2}
+                min={1}
                 max={365}
-                value={seasonLength}
+                value={time ? (time.step === 'year' ? 1 : 12) : seasonLength}
+                disabled={time !== null}
+                title={time ? 'Set from the dates in your data' : 'Rows per seasonal cycle (1 = no season)'}
                 onChange={e => setSeasonLength(parseInt(e.target.value, 10) || 12)}
                 className="w-full bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-silver-100"
               />
@@ -416,12 +427,12 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
         {selectedType === 'extremes' && (
           <div>
             <label className="text-[10px] text-silver-500 block mb-1">
-              Block Maxima Window
+              Block length ({time?.step === 'month' ? 'months' : time?.step === 'year' ? 'years' : 'rows'} per block)
             </label>
             <input
               type="number"
-              min={2}
-              max={60}
+              min={1}
+              max={3660}
               value={gevBlockSize}
               onChange={e => setGevBlockSize(parseInt(e.target.value, 10) || 12)}
               className="w-full bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-silver-100"

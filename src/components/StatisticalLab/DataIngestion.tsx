@@ -1,21 +1,15 @@
 import React, { useState } from 'react';
+import { DataColumn, ParsedTable, parseTable } from '../../services/csvTable';
 import { UploadCloud, FileText, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 
-export interface DataColumn {
-  name: string;
-  values: number[];
-  type: 'numeric' | 'categorical';
-  missing: number;
-}
-
 interface DataIngestionProps {
-  onDataLoaded: (columns: DataColumn[], rawDataName: string) => void;
+  onDataLoaded: (table: ParsedTable, rawDataName: string) => void;
 }
 
 const SAMPLE_DATASETS: { name: string; description: string; csv: string }[] = [
   {
-    name: 'Global Climate Multi-Variable (1995-2024)',
-    description: 'Monthly air temperature (°C), precipitation (mm), root-zone moisture, and aerosol optical depth',
+    name: 'Example: monthly climate variables (4 sample years, 1995-2024)',
+    description: 'Illustrative monthly air temperature (°C), precipitation (mm), root-zone moisture, and aerosol optical depth',
     csv: `year,month,temp_air,precip,soil_moist,aod
 1995,1,-2.4,45.2,0.32,0.14
 1995,2,-1.8,42.1,0.31,0.15
@@ -67,8 +61,8 @@ const SAMPLE_DATASETS: { name: string; description: string; csv: string }[] = [
 2024,12,2.0,51.8,0.24,0.19`,
   },
   {
-    name: 'Svalbard Arctic Amplification Series',
-    description: '30-year polar air temperature anomalies with accelerated warming trend',
+    name: 'Example: Arctic warming (quarterly, 7 sample years)',
+    description: 'Illustrative polar temperature anomaly and sea-ice extent',
     csv: `year,month,temp_anomaly,sea_ice_extent
 1995,1,-1.2,14.5
 1995,4,-0.8,15.2
@@ -105,55 +99,17 @@ export const DataIngestion: React.FC<DataIngestionProps> = ({ onDataLoaded }) =>
   const [csvText, setCsvText] = useState<string>('');
   const [datasetName, setDatasetName] = useState<string>('Custom Ingestion');
   const [parsedColumns, setParsedColumns] = useState<DataColumn[] | null>(null);
+  const [timeNote, setTimeNote] = useState<string>('');
   const [parseError, setParseError] = useState<string | null>(null);
 
   const handleParse = (rawText: string, name: string) => {
     try {
       setParseError(null);
-      const lines = rawText
-        .trim()
-        .split(/\r?\n/)
-        .filter(l => l.trim().length > 0 && !l.trim().startsWith('#'));
-
-      if (lines.length < 2) {
-        throw new Error('CSV must contain a header row and at least 1 data row.');
-      }
-
-      const sep = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
-      const headers = lines[0].split(sep).map(h => h.trim().replace(/^"(.*)"$/, '$1'));
-
-      const cols: DataColumn[] = headers.map(h => ({
-        name: h,
-        values: [],
-        type: 'numeric',
-        missing: 0,
-      }));
-
-      for (let i = 1; i < lines.length; i++) {
-        const row = lines[i].split(sep).map(c => c.trim().replace(/^"(.*)"$/, '$1'));
-        for (let j = 0; j < cols.length; j++) {
-          const val = row[j];
-          if (val === undefined || val === '' || val === 'NA' || val === 'null' || val === '-999') {
-            cols[j].missing++;
-          } else {
-            const num = parseFloat(val);
-            if (!isNaN(num)) {
-              cols[j].values.push(num);
-            } else {
-              cols[j].type = 'categorical';
-            }
-          }
-        }
-      }
-
-      const numericCols = cols.filter(c => c.type === 'numeric' && c.values.length > 0);
-      if (numericCols.length === 0) {
-        throw new Error('No numeric columns found in dataset.');
-      }
-
-      setParsedColumns(cols);
+      const table = parseTable(rawText);
+      setParsedColumns(table.columns);
+      setTimeNote(table.timeNote);
       setDatasetName(name);
-      onDataLoaded(cols, name);
+      onDataLoaded(table, name);
     } catch (err) {
       setParseError(err instanceof Error ? err.message : String(err));
       setParsedColumns(null);
@@ -183,7 +139,7 @@ export const DataIngestion: React.FC<DataIngestionProps> = ({ onDataLoaded }) =>
       <div className="space-y-2">
         <label className="text-xs font-semibold text-silver-500 flex items-center space-x-1.5">
           <Sparkles className="w-3.5 h-3.5 text-gold-400" />
-          <span>Quick Load Verified Datasets</span>
+          <span>Illustrative sample datasets (made-up values, not observations)</span>
         </label>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {SAMPLE_DATASETS.map((s, idx) => (
@@ -262,6 +218,8 @@ export const DataIngestion: React.FC<DataIngestionProps> = ({ onDataLoaded }) =>
             </span>
           </div>
 
+          <p className="text-[11px] text-silver-300">{timeNote}</p>
+
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
             {parsedColumns.map((col, idx) => (
               <div
@@ -277,7 +235,7 @@ export const DataIngestion: React.FC<DataIngestionProps> = ({ onDataLoaded }) =>
                   }`}>
                     {col.type}
                   </span>
-                  <span>{col.values.length} rows</span>
+                  <span>{col.values.length - col.missing} values</span>
                 </div>
                 {col.missing > 0 && (
                   <div className="text-[10px] text-gold-300">

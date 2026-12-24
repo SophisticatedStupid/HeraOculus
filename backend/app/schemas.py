@@ -77,7 +77,8 @@ class ExtremeValueRequest(BaseModel):
     values: list[Optional[float]] = Field(min_length=10, max_length=100_000)
     dates: Optional[list[str]] = None
     mode: Literal["gev_block_maxima", "gpd_pot"] = "gev_block_maxima"
-    block_size: int = Field(default=12, ge=2, le=60)
+    # Observations per block; omitted means one-year blocks.
+    block_size: Optional[int] = Field(default=None, ge=1, le=100_000)
     threshold_quantile: float = Field(default=0.85, ge=0.5, le=0.98)
     return_periods: list[float] = Field(default_factory=lambda: [2, 5, 10, 20, 50, 100])
     observation_frequency: Optional[Literal["daily", "monthly", "annual", "irregular"]] = None
@@ -87,6 +88,8 @@ class SpatialFdrRequest(BaseModel):
     """Run vectorized Mann-Kendall across a 3D (T, H, W) spatio-temporal grid.
 
     Temporal autocorrelation correction (per pixel, independent of spatial FDR):
+      - "ar1" (default): persistence modelled as AR(1) with a bias-corrected lag-1
+        estimate; keeps false alarms near 5% on short records.
       - "none": no correction; standard MK assumes temporal independence.
       - "hamed_rao": Hamed & Rao (1998) variance modification using detrended
         rank autocorrelation at consecutive-year lags. Missing/invalid data and
@@ -116,9 +119,9 @@ class SpatialFdrRequest(BaseModel):
         gt=0.0,
         description="Uniform time step between samples in years (e.g. 1/12 for monthly). If provided, temporal slope is computed on the correct decimal-year coordinate.",
     )
-    temporal_autocorr_correction: Literal["none", "hamed_rao"] = Field(
-        default="none",
-        description="Temporal autocorrelation correction applied per-pixel before FDR. Options: 'none' (standard MK assumes independence); 'hamed_rao' (Hamed & Rao 1998 variance correction for lag-1 autocorrelation).",
+    temporal_autocorr_correction: Literal["none", "hamed_rao", "ar1"] = Field(
+        default="ar1",
+        description="Temporal autocorrelation correction applied per-pixel before FDR. Options: 'ar1' (AR(1) persistence, bias-corrected; best on short records); 'none' (standard MK assumes independence); 'hamed_rao' (Hamed & Rao 1998 variance correction for autocorrelation).",
     )
 
 

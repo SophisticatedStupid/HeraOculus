@@ -138,6 +138,7 @@ export interface BayesianMcmcResponse {
     burn_in: number;
     mean_acceptance_rate: number;
     converged: boolean;
+    all_warnings?: string[];
   };
   parameters: Record<string, McmcParamSummary>;
   estimated_changepoint_date?: string;
@@ -167,6 +168,7 @@ export interface ExtremeValueRequest {
   values: (number | null)[];
   dates?: string[];
   mode: 'gev_block_maxima' | 'gpd_pot';
+  /** Values per block; omit for one-year blocks. */
   block_size?: number;
   observation_frequency?: 'daily' | 'monthly' | 'annual' | 'irregular';
   threshold_quantile?: number;
@@ -228,7 +230,7 @@ export interface SpatialFdrRequest {
   seed?: number;
   timestamps?: string[];
   time_step_years?: number;
-  temporal_autocorr_correction?: 'none' | 'hamed_rao';
+  temporal_autocorr_correction?: 'none' | 'hamed_rao' | 'ar1';
 }
 
 export interface SpatialFdrResponse {
@@ -273,8 +275,9 @@ export interface SpatialFdrResponse {
     fdr_png: string;
   };
   grid: {
-    latitudes: number[];
-    longitudes: number[];
+    /** null for uploaded cubes, which carry no coordinates */
+    latitudes: number[] | null;
+    longitudes: number[] | null;
     slope_decade: number[][];
     p_values: number[][];
     q_values: number[][];
@@ -470,6 +473,8 @@ export interface SarChangeResponse {
   label: string;
   speckle_filter: string;
   window_size: number;
+  input_units?: 'linear' | 'db';
+  input_units_source?: 'detected' | 'user';
   threshold_mode: 'fixed' | 'otsu';
   user_threshold_db: number;
   otsu_suggested_threshold_db: number;
@@ -777,6 +782,7 @@ export const phase2Api = {
       window_size: number;
       threshold_db: number;
       threshold_mode: 'fixed' | 'otsu';
+      input_units: 'auto' | 'linear' | 'db';
     }
   ) => {
     const fd = new FormData();
@@ -786,6 +792,7 @@ export const phase2Api = {
     fd.append('window_size', String(opts.window_size));
     fd.append('threshold_db', String(opts.threshold_db));
     fd.append('threshold_mode', opts.threshold_mode);
+    fd.append('input_units', opts.input_units);
     return requestApi<SarChangeResponse>('/api/v1/rasters/sar-change/upload', { method: 'POST', body: fd }, 40000);
   },
   searchAsfSar: (payload: {

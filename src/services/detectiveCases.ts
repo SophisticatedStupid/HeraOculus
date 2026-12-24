@@ -15,7 +15,7 @@ export const DETECTIVE_CASES: DetectiveCase[] = [
       'Atlantic water warming entering the Arctic gateway',
       'Atmospheric heat transport from mid-latitudes',
     ],
-    satelliteClue: 'Instruments like MODIS and AIRS measure thermal radiation and surface albedo. When bright reflective silver-500 melts into dark open ocean, the surface absorbs 90% of solar radiation instead of reflecting it!',
+    satelliteClue: 'Instruments like MODIS and AIRS measure thermal radiation and surface albedo. When bright reflective ice melts into dark open ocean, the surface absorbs 90% of solar radiation instead of reflecting it!',
     guidingQuestions: [
       {
         question: 'Why does the raw monthly temperature curve fluctuate so dramatically up and down each year?',
@@ -40,18 +40,18 @@ export const DETECTIVE_CASES: DetectiveCase[] = [
         explanation: 'By subtracting the 30-year average for each specific month (e.g. comparing January only to historical Januaries), the regular seasonal swing disappears, exposing persistent long-term warming.',
       },
       {
-        question: 'Scientists calculated a Mann-Kendall p-value of < 0.001. What does this statistical test prove?',
+        question: 'Scientists calculated a Mann-Kendall p-value of < 0.001. What does this statistical test tell us?',
         options: [
-          'There is less than a 0.1% chance that this warming trend is a random accident of natural noise',
+          'If there were no trend at all, noise alone would produce a result this strong less than 0.1% of the time',
           'It means the trend will definitely reverse next year',
           'It means satellite data is 0.1% accurate',
           'It means only 1 out of 1000 scientists believe the data',
         ],
         correctIndex: 0,
-        explanation: 'A p-value below 0.001 means the null hypothesis (no trend) is overwhelmingly rejected. The warming is genuine, sustained, and statistically undeniable.',
+        explanation: 'A p-value below 0.001 means data like these would be very surprising if there were no trend, so we reject "no trend". It is not the probability that the trend is a fluke, and it does not tell us the cause.',
       },
     ],
-    verdictDebrief: 'Case Solved! Svalbard is warming at +0.82°C per decade — more than triple the planetary average. The Mann-Kendall test confirms an "Extremely Significant" (***) upward trend.',
+    verdictDebrief: 'Case Solved! The demonstration series warms by about 0.7°C per decade, and the Mann-Kendall test finds that upward trend highly significant (***).',
     realWorldImpact: 'Rapid Arctic warming thaws permafrost, damages Arctic infrastructure, destabilizes polar jet streams, and accelerates global sea level rise by melting mountain glaciers.',
   },
   {
@@ -94,7 +94,7 @@ export const DETECTIVE_CASES: DetectiveCase[] = [
         explanation: 'A negative slope with p < 0.001 demonstrates severe, permanent canopy loss far beyond normal seasonal greening and browning.',
       },
     ],
-    verdictDebrief: 'Case Solved! The NDVI records confirm a steep, statistically significant decline (-0.042/decade). The regional rainforest canopy has been fragmented into pasture and agriculture.',
+    verdictDebrief: 'Case Solved! The demonstration NDVI series shows a steep, statistically significant decline (-0.042/decade). The regional rainforest canopy has been fragmented into pasture and agriculture.',
     realWorldImpact: 'Amazon canopy loss weakens the South American "Flying Rivers" — atmospheric moisture corridors that transport rain to São Paulo, Buenos Aires, and regional agricultural breadbaskets.',
   },
   {
@@ -136,7 +136,7 @@ export const DETECTIVE_CASES: DetectiveCase[] = [
         explanation: 'The exposed seabed is coated in agricultural pesticides and salt, which are whipped up by desert winds into toxic dust storms detected by MODIS aerosol sensors.',
       },
     ],
-    verdictDebrief: 'Case Solved! The evapotranspiration rate fell by over 50 mm/month across three decades. The Mann-Kendall test confirms an "Extremely Significant" collapse.',
+    verdictDebrief: 'Case Solved! In the demonstration series the evapotranspiration rate fell by over 50 mm/month across three decades. The Mann-Kendall test confirms an "Extremely Significant" collapse.',
     realWorldImpact: 'The loss of the Aral Sea transformed the local climate from mild continental to harsher extreme seasons, destroying the regional fishing industry and harming respiratory health.',
   },
   {
@@ -178,7 +178,7 @@ export const DETECTIVE_CASES: DetectiveCase[] = [
         explanation: 'Extreme short-term deluge events can temporarily saturate soil, but the long-term trend can still be significantly negative if background evaporative demand and drought years dominate.',
       },
     ],
-    verdictDebrief: 'Case Solved! Root-zone soil moisture exhibits a statistically significant downward trend (-0.028 m³/m³/decade), confirming systemic hydrological stress.',
+    verdictDebrief: 'Case Solved! In the demonstration series, root-zone soil moisture exhibits a statistically significant downward trend (-0.028 m³/m³/decade), confirming systemic hydrological stress.',
     realWorldImpact: 'Root-zone desiccation forces farmers to pump deeper groundwater, causing ground subsidence, drying domestic wells, and elevating wildfire risks.',
   },
 ];

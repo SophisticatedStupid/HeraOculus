@@ -182,6 +182,32 @@ def _synthetic_sar_pair(scenario: str) -> tuple[np.ndarray, np.ndarray, str]:
     return i1, i2, label
 
 
+SarUnits = Literal["auto", "linear", "db"]
+
+
+def _resolve_sar_units(before: np.ndarray, after: np.ndarray, units: SarUnits) -> Literal["linear", "db"]:
+    """Decide whether backscatter is in decibels or linear power.
+
+    Backscatter of natural surfaces is below 0 dB, so a decibel scene has a
+    negative median, which linear power (non-negative apart from noise) cannot.
+    """
+    if units not in ("auto", "linear", "db"):
+        raise ValueError(f"Invalid input_units '{units}'; expected 'auto', 'linear' or 'db'.")
+    if units == "db":
+        return units
+    negative = [bool(np.median(img) < 0) for img in (before, after)]
+    if units == "linear":
+        if any(negative):
+            raise ValueError("Most values are negative, which linear power cannot be. Choose decibels instead.")
+        return units
+    if negative[0] != negative[1]:
+        raise ValueError(
+            "One raster looks like decibels and the other like linear power. Convert them to the same "
+            "units, or state the units explicitly."
+        )
+    return "db" if negative[0] else "linear"
+
+
 def compute_sar_change_detection(
     *,
     img_before: Optional[np.ndarray] = None,
@@ -195,6 +221,7 @@ def compute_sar_change_detection(
     pixel_areas_m2: Optional[np.ndarray] = None,
     pixel_area_meta: Optional[dict] = None,
     is_upload: bool = False,
+    input_units: SarUnits = "auto",
 ) -> dict:
     """Compute SAR log-ratio change detection with Lee speckle filtering & Otsu threshold.
 
@@ -204,6 +231,9 @@ def compute_sar_change_detection(
         "fixed"  — apply the user-supplied ``threshold_db``.
         "otsu"   — compute Otsu threshold from |log10 ratio| and apply it.
         Defaults to ``"fixed"`` for backward compatibility.
+    input_units : {"auto", "linear", "db"}
+        Decibel input is converted to linear power first: speckle filtering
+        and the log-ratio are only meaningful on power.
 
     Nodata / NaN / Inf handling
     ---------------------------
@@ -269,6 +299,11 @@ def compute_sar_change_detection(
             total_pixels=total_pixels,
             coverage_pct=0.0,
         )
+
+    units = _resolve_sar_units(i1_raw[valid], i2_raw[valid], input_units)
+    if units == "db":
+        i1_raw = np.power(10.0, i1_raw / 10.0)
+        i2_raw = np.power(10.0, i2_raw / 10.0)
 
     # ------------------------------------------------------------------
     # Prepare working arrays: replace invalid with 0, then clamp to eps.
@@ -376,6 +411,8 @@ def compute_sar_change_detection(
         "label": label,
         "speckle_filter": speckle_filter,
         "window_size": window_size,
+        "input_units": units,
+        "input_units_source": "detected" if input_units == "auto" else "user",
         "threshold_mode": threshold_mode,
         "user_threshold_db": threshold_db,
         "otsu_suggested_threshold_db": round(float(otsu_db), 3),
@@ -416,6 +453,7 @@ def compute_sar_change_from_paths(
     threshold_db: float = 3.0,
     threshold_mode: Literal["fixed", "otsu"] = "fixed",
     pixel_grid_only: bool = False,
+    input_units: SarUnits = "auto",
 ) -> dict:
     i1, v1, m1 = _read_raster_file(before_path)
     i2_raw, v2, m2 = _read_raster_file(after_path)
@@ -436,6 +474,7 @@ def compute_sar_change_from_paths(
         pixel_areas_m2=areas_m2,
         pixel_area_meta=pixel_area_meta,
         is_upload=True,
+        input_units=input_units,
     )
 
 
@@ -450,6 +489,7 @@ def compute_sar_change_from_files(
     threshold_db: float = 3.0,
     threshold_mode: Literal["fixed", "otsu"] = "fixed",
     pixel_grid_only: bool = False,
+    input_units: SarUnits = "auto",
 ) -> dict:
     """Backward-compatible wrapper: writes bytes to temp files then delegates."""
     b1_fd, b1_path = tempfile.mkstemp(suffix=".tif")
@@ -466,6 +506,7 @@ def compute_sar_change_from_files(
             threshold_db=threshold_db,
             threshold_mode=threshold_mode,
             pixel_grid_only=pixel_grid_only,
+            input_units=input_units,
         )
     finally:
         for p in (b1_path, b2_path):

@@ -146,7 +146,7 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
         isLiveNasa = fallback.isLiveNasa;
         statusMessage = fallback.statusMessage;
         provenanceTier = fallback.isLiveNasa ? 'reanalysis_model' : 'synthetic_demo';
-        sourceLabel = fallback.isLiveNasa ? 'NASA POWER' : 'HeraOculus Calibrated Fallback';
+        sourceLabel = fallback.isLiveNasa ? 'NASA POWER' : 'HeraOculus synthetic demonstration series';
       }
 
       const customRegion: HotspotRegion = {
@@ -389,7 +389,7 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
                   const powerCode = NASA_POWER_PARAM_MAP[v.id];
                   return (
                     <option key={v.id} value={v.id}>
-                      {v.shortName} ({v.unit}) — {powerCode ? `Live NASA POWER: ${powerCode}` : 'Calibrated Fallback'}
+                      {v.shortName} ({v.unit}) — {powerCode ? `Live NASA POWER: ${powerCode}` : 'Synthetic demonstration data'}
                     </option>
                   );
                 })}

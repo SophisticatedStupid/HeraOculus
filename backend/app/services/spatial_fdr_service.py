@@ -103,7 +103,7 @@ def _tie_correction_sum(sorted_vals: np.ndarray) -> np.ndarray:
 def _vectorized_mk_and_slope(
     cube: np.ndarray,
     time_years: Optional[np.ndarray] = None,
-    autocorr_correction: Literal["none", "hamed_rao"] = "none",
+    autocorr_correction: Literal["none", "hamed_rao", "ar1"] = "none",
 ) -> tuple[
     np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict
 ]:
@@ -117,6 +117,7 @@ def _vectorized_mk_and_slope(
       - "none": no temporal autocorrelation correction (MK independence assumption).
       - "hamed_rao": Hamed & Rao (1998) variance modification using detrended
         rank autocorrelation at consecutive-year lags.
+      - "ar1": see _ar1_persistence.
 
     Returns tuple (Z, p_vals, slope_decade, valid_mask, n_valid, autocorr_diagnostics).
     autocorr_diagnostics contains per-cell "lag1_rho" (float array) and
@@ -140,6 +141,8 @@ def _vectorized_mk_and_slope(
     base_var = n * (n - 1.0) * (2.0 * n + 5.0)
     var_s = np.maximum((base_var - tie_sum) / 18.0, 1e-9)
 
+    degrees_of_freedom = np.full(N, np.inf)  # infinite: normal reference distribution
+
     # Estimate lag-1 autocorrelation per cell (consecutive time steps only)
     lag1_rho = _estimate_lag1_rho(flat)
 
@@ -147,7 +150,9 @@ def _vectorized_mk_and_slope(
     variance_correction = np.ones(N, dtype=float)
     if autocorr_correction == "hamed_rao":
         variance_correction = _hamed_rao_correction_factor(flat, time_years, n_valid)
-        var_s = var_s * variance_correction
+    elif autocorr_correction == "ar1":
+        variance_correction, degrees_of_freedom = _ar1_persistence(flat, time_years, n_valid)
+    var_s = var_s * variance_correction
 
     Z = np.zeros(N, dtype=float)
     pos = processed_S > 0
@@ -156,7 +161,7 @@ def _vectorized_mk_and_slope(
     Z[neg] = (processed_S[neg] + 1.0) / np.sqrt(var_s[neg])
     Z[n_valid < 5] = 0.0
 
-    p_vals = 2.0 * stats.norm.sf(np.abs(Z))
+    p_vals = 2.0 * stats.t.sf(np.abs(Z), degrees_of_freedom)
     p_vals = np.where(n_valid >= 5, np.clip(p_vals, 1e-15, 1.0), 1.0)
 
     # Temporal OLS slope on the supplied time coordinate; slope is per year
@@ -239,6 +244,49 @@ def _estimate_lag1_rho(flat: np.ndarray) -> np.ndarray:
     # Clamp to [-1, 1]
     rho = np.clip(rho, -1.0, 1.0)
     return rho
+
+
+def _ar1_persistence(
+    flat: np.ndarray, time_years: Optional[np.ndarray], n_valid: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Per-cell variance factor and t degrees of freedom for AR(1) persistence.
+
+    Same method as ar1Persistence in src/services/statistics/timeseries.ts:
+      1. lag-1 r of the Sen-detrended values, corrected for the bias caused by
+         estimating a mean and a trend: (n r + 2) / (n - 4) (Hamed 2009);
+      2. the Hamed-Rao variance factor for the autocorrelation AR(1) implies,
+         with rank correlation (6 / pi) asin(rho^k / 2);
+      3. n (1 - rho) / (1 + rho) - 2 degrees of freedom, as rho is an estimate.
+    Hamed & Rao (1998) estimate every lag separately, which on short records
+    gives too many false alarms. Cells with fewer than 8 values are uncorrected.
+    """
+    T, N = flat.shape
+    time = np.arange(T, dtype=float) if time_years is None else np.asarray(time_years, dtype=float)
+    factor, dof = np.ones(N), np.full(N, np.inf)
+    cells = np.nonzero(n_valid >= 8)[0]
+    first, second = np.triu_indices(T, 1)
+    gap = (time[second] - time[first])[:, None]
+    chunk = max(1, 10_000_000 // max(1, first.size))  # bounds the pairwise-slope array to about 80 MB
+    for start in range(0, cells.size, chunk):
+        idx = cells[start : start + chunk]
+        y = flat[:, idx]
+        y = np.where(np.isfinite(y), y, np.nan)
+        y = y - np.nanmedian((y[second] - y[first]) / gap, axis=0) * time[:, None]
+        y -= np.nanmean(y, axis=0)
+        n = n_valid[idx]
+        products = y[1:] * y[:-1]
+        pairs = np.isfinite(products).sum(axis=0)
+        spread = np.nansum(y**2, axis=0)
+        usable = (pairs > 1) & (spread > 1e-12)
+        r1 = np.zeros(idx.size)
+        r1[usable] = (np.nansum(products, axis=0)[usable] / spread[usable]) * (n[usable] - 1) / pairs[usable]
+        rho = np.clip((n * np.clip(r1, -1, 1) + 2) / (n - 4), 0.0, 0.95)
+        lag = np.arange(1, T)[:, None]
+        weight = np.where(lag < n - 2, (n - lag) * (n - lag - 1) * (n - lag - 2), 0.0)
+        implied = 6 / np.pi * np.arcsin(rho**lag / 2)
+        factor[idx] = 1 + 2 * (weight * implied).sum(axis=0) / (n * (n - 1) * (n - 2))
+        dof[idx] = np.maximum(2.0, n * (1 - rho) / (1 + rho) - 2)
+    return factor, dof
 
 
 def _hamed_rao_correction_factor(
@@ -516,7 +564,7 @@ def run_spatial_fdr_analysis(
     n_years: int = 20,
     alpha: float = 0.05,
     correction_method: Literal["bh", "by", "holm", "bonferroni"] = "by",
-    temporal_autocorr_correction: Literal["none", "hamed_rao"] = "none",
+    temporal_autocorr_correction: Literal["none", "hamed_rao", "ar1"] = "ar1",
     cube_input: Optional[list[list[list[Optional[float]]]]] = None,
     seed: int = 42,
     timestamps: Optional[list[str]] = None,
@@ -533,6 +581,8 @@ def run_spatial_fdr_analysis(
     Existing synthetic-annual benchmarks require no extra temporal metadata.
 
     Temporal autocorrelation correction (applied per pixel, independent of spatial FDR):
+      - "ar1" (default): persistence modelled as AR(1) with a bias-corrected lag-1
+        estimate; keeps false alarms near 5% on short records.
       - "none": no correction; standard MK assumes temporal independence.
       - "hamed_rao": Hamed & Rao (1998) variance modification using detrended
         rank autocorrelation at consecutive-year lags. Missing/invalid data and
@@ -549,9 +599,8 @@ def run_spatial_fdr_analysis(
         )
         if cube.ndim != 3 or cube.shape[0] < 6:
             raise ValueError("Uploaded cube must be 3D (T, H, W) with T >= 6 time steps.")
-        H, W = cube.shape[1], cube.shape[2]
-        lats = [round(center_lat - 5.0 + 10.0 * i / max(1, H - 1), 3) for i in range(H)]
-        lons = [round(center_lon - 8.0 + 16.0 * j / max(1, W - 1), 3) for j in range(W)]
+        # The cube carries no coordinates, so none are reported.
+        lats = lons = None
         provenance_tier = "user_upload"
     else:
         cube, lats, lons, provenance_tier = _build_synthetic_climate_cube(
@@ -650,7 +699,7 @@ def run_spatial_fdr_analysis(
         },
         "autocorrelation": {
             "temporal_correction": temporal_autocorr_correction,
-            "method": "hamed_rao_1998" if temporal_autocorr_correction == "hamed_rao" else "none",
+            "method": {"hamed_rao": "hamed_rao_1998", "ar1": "ar1_bias_corrected"}.get(temporal_autocorr_correction, "none"),
             "mean_abs_lag1_rho": round(n_mean_rho, 6),
             "mean_variance_correction": round(n_mean_varcorr, 6),
             "spatial_fdr_method": correction_method,

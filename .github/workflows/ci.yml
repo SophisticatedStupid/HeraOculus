@@ -48,8 +48,7 @@ jobs:
       # Keep every credential unset so the backend runs in dev mode and no
       # test hits the live network.  The security code treats blank values as
       # unset, so an explicitly empty HERAOCULUS_API_KEY still runs dev mode.
-      # The network-backed validation test is excluded via ``-m "not network"``
-      # (see backend/pytest.ini).
+      # The scientific validation suite has its own job below.
       EARTHDATA_TOKEN: ""
       EARTHDATA_USERNAME: ""
       EARTHDATA_PASSWORD: ""
@@ -78,4 +77,51 @@ jobs:
           pip install -r requirements-dev.txt -c constraints.txt
 
       - name: Run test suite
-        run: cd backend && python -m pytest tests/ -q -m "not network"
+        run: cd backend && python -m pytest tests/ -q -m "not validation"
+
+  validation:
+    name: Scientific validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: |
+            backend/requirements*.txt
+            backend/constraints.txt
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          pip install -r backend/requirements-validation.txt -c backend/constraints.txt
+
+      - name: Reference values still reproduce
+        run: python tests/reference/generate_reference.py --check
+
+      - name: Browser statistics (false positives, power, coverage)
+        run: npm run validate
+
+      - name: Backend methods (accuracy, false positives, coverage)
+        if: always()
+        run: cd backend && python -m pytest tests/validation -q -m validation
+
+      # Skipped in the backend job, which does not install ArviZ.
+      - name: MCMC diagnostics against ArviZ
+        if: always()
+        run: cd backend && python -m pytest tests/test_bayesian_diagnostics.py -q
+
+      - name: Publish the reports
+        if: always()
+        run: cat docs/validation-frontend.md docs/validation-methods.md docs/validation.md >> "$GITHUB_STEP_SUMMARY"

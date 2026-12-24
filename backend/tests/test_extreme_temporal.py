@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
+from scipy import stats
+
 from app.services.extreme_service import (
     run_extreme_value_analysis,
     _analyze_temporal_axis,
@@ -34,8 +37,8 @@ def test_temporal_inference_monthly():
 def test_gev_block_maxima_daily_input():
     """GEV with daily data should use correct block duration and not claim annual return levels
     without proper justification."""
-    # 3 years of daily data
-    dates = pd.date_range("2020-01-01", periods=365 * 3, freq="D").strftime("%Y-%m-%d").tolist()
+    # 8 complete years of daily data (a GEV fit needs at least 5 blocks)
+    dates = pd.date_range("2012-01-01", "2019-12-31", freq="D").strftime("%Y-%m-%d").tolist()
     values = [float(np.random.default_rng(1).gumbel(loc=10.0, scale=2.0)) for _ in dates]
 
     res = run_extreme_value_analysis(
@@ -183,27 +186,25 @@ def test_gpd_exceedance_rate_uses_exposure():
 
 def test_return_period_independence_from_data_length():
     """Return periods must not silently infer annual frequency from arbitrary array length."""
-    # 60 daily values should NOT claim annual return periods
-    values = [float(np.random.default_rng(1).gumbel(loc=10.0, scale=2.0)) for _ in range(60)]
+    values = [float(v) for v in np.random.default_rng(1).gumbel(loc=10.0, scale=2.0, size=300)]
 
     # Without dates: should not claim annual frequency
     res_no_dates = run_extreme_value_analysis(
         values,
         mode="gev_block_maxima",
         block_size=30,
-        observation_frequency="daily",
     )
-    temporal_no_dates = res_no_dates.get("temporal", {})
-    # Without dates, block_duration may be None or flagged
-    # The key: should NOT have temporal_assumption_valid=True just because block_size=30
+    assert res_no_dates["temporal"]["temporal_assumption_valid"] is False
+    assert res_no_dates["temporal"]["block_duration_years"] is None
+    assert {rl["return_period_unit"] for rl in res_no_dates["return_levels"]} == {"blocks"}
 
-    # With 2 years of monthly data and explicit frequency
-    dates_2yr = pd.date_range("2020-01-01", periods=24, freq="MS").strftime("%Y-%m-%d").tolist()
-    values_2yr = [float(np.random.default_rng(m).gumbel(loc=10.0, scale=2.0)) for m in range(len(dates_2yr))]
+    # With 6 years of monthly data and explicit frequency
+    dates_monthly = pd.date_range("2020-01-01", periods=72, freq="MS").strftime("%Y-%m-%d").tolist()
+    values_monthly = [float(np.random.default_rng(m).gumbel(loc=10.0, scale=2.0)) for m in range(len(dates_monthly))]
 
     res_with_dates = run_extreme_value_analysis(
-        values_2yr,
-        dates=dates_2yr,
+        values_monthly,
+        dates=dates_monthly,
         mode="gev_block_maxima",
         block_size=12,
         observation_frequency="monthly",
@@ -226,7 +227,7 @@ def test_duplicate_timestamps():
 
 def test_missing_years():
     """Missing years in the data should be reflected in coverage_ratio and warnings."""
-    dates = pd.date_range("2020-01-01", periods=60, freq="MS").strftime("%Y-%m-%d").tolist()
+    dates = pd.date_range("2020-01-01", periods=84, freq="MS").strftime("%Y-%m-%d").tolist()
     # Remove 2021 entirely (12 months missing)
     dates = [d for d in dates if not d.startswith("2021")]
     values = [float(np.random.default_rng(m).gumbel(loc=10.0, scale=2.0)) for m in range(len(dates))]
@@ -243,3 +244,71 @@ def test_missing_years():
     if temporal["coverage_ratio"] is not None:
         assert temporal["coverage_ratio"] < 1.0, f"Expected coverage < 1, got {temporal['coverage_ratio']}"
     assert temporal["n_gaps"] > 0, f"Expected gaps to be detected, got {temporal['n_gaps']}"
+
+
+def _rl(res: dict, period: float) -> float:
+    return next(r["return_level"] for r in res["return_levels"] if r["return_period"] == period)
+
+
+def _gev_level(maxima: np.ndarray, years: float) -> float:
+    """Independent reference: SciPy fit to maxima selected by the test itself."""
+    c, loc, scale = stats.genextreme.fit(maxima)
+    return float(stats.genextreme.ppf(1.0 - 1.0 / years, c, loc=loc, scale=scale))
+
+
+def test_default_blocks_are_one_year_for_any_sampling():
+    """Annual, monthly and daily views of the same maxima give the same levels."""
+    rng = np.random.default_rng(5)
+    maxima = np.round(stats.genextreme.rvs(-0.1, loc=20, scale=3, size=60, random_state=rng), 4)
+    expected = {t: _gev_level(maxima, t) for t in (10.0, 100.0)}
+    for freq in ("YS", "MS", "D"):
+        index = pd.date_range("1960-01-01", "2019-12-31", freq=freq)
+        values = np.full(len(index), 0.0)
+        for k, year in enumerate(range(1960, 2020)):
+            values[np.flatnonzero(index.year == year)[0]] = maxima[k]
+        res = run_extreme_value_analysis(values.tolist(), dates=index.strftime("%Y-%m-%d").tolist())
+        assert res["n_samples"] == 60
+        assert res["temporal"]["block_duration_years"] == 1.0
+        for t, level in expected.items():
+            assert abs(_rl(res, t) - level) < 1e-3 * level, freq
+
+
+def test_block_size_is_honoured_when_it_is_not_a_year():
+    index = pd.date_range("1990-01-01", periods=240, freq="MS")
+    values = np.random.default_rng(3).gumbel(10, 2, 240).round(4)
+    res = run_extreme_value_analysis(values.tolist(), dates=index.strftime("%Y-%m").tolist(), block_size=6)
+    maxima = values.reshape(40, 6).max(axis=1)
+    np.testing.assert_allclose(res["block_maxima"], maxima)
+    assert res["temporal"]["block_duration_years"] == 0.5
+    # Two blocks a year: the 50-year level is exceeded by one block in 100.
+    assert abs(_rl(res, 50.0) - _gev_level(maxima, 100.0)) < 1e-3
+
+
+def test_too_few_blocks_is_an_error_not_a_different_block_size():
+    index = pd.date_range("2020-01-01", periods=36, freq="MS").strftime("%Y-%m").tolist()
+    with pytest.raises(ValueError, match="at least 5 usable blocks"):
+        run_extreme_value_analysis([float(i % 7) for i in range(36)], dates=index)
+
+
+def test_sparse_years_are_dropped_and_reported():
+    index = pd.date_range("2000-01-01", periods=120, freq="MS")
+    values = np.random.default_rng(9).gumbel(10, 2, 120).tolist()
+    for i in range(12, 18):
+        values[i] = None  # 2001 keeps 6 of 12 months
+    res = run_extreme_value_analysis(values, dates=index.strftime("%Y-%m").tolist())
+    assert "2001" not in res["block_labels"] and res["n_samples"] == 9
+    assert any("dropped" in w for w in res["temporal"]["warnings"])
+
+
+def test_weekly_and_quarterly_data_are_not_called_monthly_or_annual():
+    for freq, per_year in (("7D", 365.25 / 7), ("QS", 4.0)):
+        dates = pd.date_range("2000-01-01", periods=80, freq=freq).strftime("%Y-%m-%d").tolist()
+        info = _analyze_temporal_axis(dates, [1.0] * 80)
+        assert info["frequency"] == "regular"
+        assert abs(info["obs_per_year"] - per_year) < 0.1
+
+
+def test_exposure_counts_observed_time_only():
+    dates = pd.date_range("2000-01-01", periods=120, freq="MS").strftime("%Y-%m").tolist()
+    assert _analyze_temporal_axis(dates, [1.0] * 120)["exposure_years"] == 10.0
+    assert _analyze_temporal_axis(dates, [None] * 60 + [1.0] * 60)["exposure_years"] == 5.0

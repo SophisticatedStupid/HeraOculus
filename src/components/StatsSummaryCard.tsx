@@ -155,7 +155,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
         {/* Mann-Kendall */}
         <div className="bg-ink-900 rounded-2xl border border-ink-700 p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-silver-500">Mann–Kendall test</span>
+            <span className="text-xs font-medium text-silver-500">{stats.trendTestMethod ?? 'Mann-Kendall test'}</span>
             <div className="p-1.5 rounded-lg bg-ink-950 border border-ink-700 text-gold-400">
               <Activity className="w-4 h-4" />
             </div>
@@ -217,9 +217,9 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
           </div>
 
           <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-[11px]">
-            <span className="text-silver-500">Std error</span>
+            <span className="text-silver-500">Slope std error</span>
             <span className="tabular-nums text-silver-300">
-              ±{stats.standardError.toFixed(2)} {stats.unit}
+              ±{Number((stats.slopeStandardErrorPerDecade ?? 0).toPrecision(2))} {stats.unit}/dec
             </span>
           </div>
         </div>
