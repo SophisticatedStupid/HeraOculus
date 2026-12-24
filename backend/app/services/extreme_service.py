@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from app.services.gev_intervals import gev_profile_intervals
+from app.services.return_level_intervals import gev_profile_intervals, gpd_profile_intervals
 
 
 def _parse_date_strings(dates: list[str]) -> tuple[np.ndarray, list[str]]:
@@ -358,41 +358,21 @@ def _block_maxima(
     return maxima, labels, duration if duration is not None else 1.0, dropped
 
 
-def _bootstrap_return_ci(
-    sample: np.ndarray,
-    return_periods: list[float],
-    threshold: float,
-    rate_per_period: float,
-    n_boot: int = 80,
-    seed: int = 42,
-) -> tuple[list[float], list[float]]:
-    """Percentile bootstrap interval for peaks-over-threshold return levels."""
-    rng = np.random.default_rng(seed)
-    boot_levels = np.empty((n_boot, len(return_periods)), dtype=float)
-    n = len(sample)
+def _warn_if_irregular_shape(xi: float, warnings_list: list[str]) -> bool:
+    """Maximum likelihood is irregular for xi <= -0.5 and has no maximum below -1 (Smith 1985).
 
-    for b in range(n_boot):
-        exceed = sample[rng.integers(0, n, size=n)] - threshold
-        try:
-            c, loc, scale = stats.genpareto.fit(exceed, floc=0.0)
-            for j, T in enumerate(return_periods):
-                p_exceed = min(0.99999, max(1e-6, 1.0 - 1.0 / max(T * rate_per_period, 1.01)))
-                boot_levels[b, j] = threshold + float(stats.genpareto.ppf(p_exceed, c, loc=loc, scale=scale))
-        except Exception:
-            boot_levels[b, :] = np.nan
-
-    lows: list[float] = []
-    highs: list[float] = []
-    for j in range(len(return_periods)):
-        col = boot_levels[:, j]
-        col = col[np.isfinite(col)]
-        if len(col) >= 10:
-            lows.append(round(float(np.percentile(col, 2.5)), 4))
-            highs.append(round(float(np.percentile(col, 97.5)), 4))
-        else:
-            lows.append(float("nan"))
-            highs.append(float("nan"))
-    return lows, highs
+    Returns whether an interval can still be computed.
+    """
+    if xi <= -1.0:
+        warnings_list.append(
+            f"The fitted shape ({xi:.2f}) is below -1, where the fit is not valid, usually because there are too few "
+            "extremes. Do not rely on these return levels; no interval is shown."
+        )
+    elif xi <= -0.5:
+        warnings_list.append(
+            f"The fitted shape ({xi:.2f}) is at or below -0.5, where the usual theory for the 95% intervals does not hold."
+        )
+    return xi > -1.0
 
 
 def run_extreme_value_analysis(
@@ -457,11 +437,14 @@ def run_extreme_value_analysis(
 
         # Return level: p = 1 - d/T where d = block duration in years
         levels = [
-            float(stats.genextreme.ppf(max(1e-6, min(0.99999, 1.0 - d / max(T, d + 1e-6))), c, loc=loc, scale=scale))
+            float(stats.genextreme.isf(min(1.0 - 1e-6, d / T), c, loc=loc, scale=scale))
             for T in periods
         ]
-        intervals = gev_profile_intervals(bm, (loc, scale, xi), [d / T for T in periods])
-        if any(high is None and T > d for T, (_, high) in zip(periods, intervals)):
+        intervals = [(None, None)] * len(periods)
+        usable = _warn_if_irregular_shape(xi, temporal["warnings"])
+        if usable:
+            intervals = gev_profile_intervals(bm, (loc, scale, xi), [d / T for T in periods])
+        if usable and any(high is None and T > d for T, (_, high) in zip(periods, intervals)):
             temporal["warnings"].append(
                 "This record is too short to put an upper limit on some return levels, so no interval is shown for them."
             )
@@ -554,15 +537,31 @@ def run_extreme_value_analysis(
 
     levels = []
     for T in periods:
-        prob = min(0.99999, max(1e-6, 1.0 - 1.0 / max(T * rate_per_year, 1.01)))
-        levels.append(threshold + float(stats.genpareto.ppf(prob, c, loc=loc, scale=scale)))
+        levels.append(threshold + float(stats.genpareto.isf(1.0 / max(T * rate_per_year, 1.01), c, loc=loc, scale=scale)))
 
-    ci_low, ci_high = _bootstrap_return_ci(
-        valid[valid > threshold],
-        periods,
-        threshold=threshold,
-        rate_per_period=rate_per_year,
-    )
+    # Independent values give runs of about 1 / quantile, i.e. 1.05 at the default threshold.
+    in_order = arr
+    if dates and len(dates) == len(arr) and not temporal["is_monotonic"]:
+        try:
+            in_order = arr[np.argsort(_parse_date_strings(dates)[0], kind="stable")]
+        except ValueError:
+            pass  # unreadable dates: already reported by the temporal checks
+    above = in_order[np.isfinite(in_order)] > threshold
+    runs = int(above[0]) + int(np.sum(above[1:] & ~above[:-1]))
+    if len(exceedances) / runs > 1.25 / threshold_quantile:
+        temporal["warnings"].append(
+            f"Extremes come in runs of {len(exceedances) / runs:.1f} consecutive values on average. The 95% intervals treat "
+            "them as independent, so they are too narrow here. Annual (block) maxima are safer for such data."
+        )
+
+    intervals = [(None, None)] * len(periods)
+    usable = _warn_if_irregular_shape(c, temporal["warnings"])
+    if usable:
+        intervals = gpd_profile_intervals(exceedances, (scale, c), [T * rate_per_year for T in periods])
+    if usable and any(high is None and T * rate_per_year > 1 for T, (_, high) in zip(periods, intervals)):
+        temporal["warnings"].append(
+            "Too few values exceed the threshold to put an upper limit on some return levels, so no interval is shown for them."
+        )
 
     ex_sorted = np.sort(exceedances) + threshold
     n_ex = len(ex_sorted)
@@ -598,12 +597,12 @@ def run_extreme_value_analysis(
                 "return_period": float(periods[i]),
                 "return_period_unit": temporal["return_period_unit"],
                 "return_level": round(levels[i], 4),
-                "ci95_low": None if np.isnan(ci_low[i]) else ci_low[i],
-                "ci95_high": None if np.isnan(ci_high[i]) else ci_high[i],
+                "ci95_low": None if intervals[i][0] is None else round(threshold + intervals[i][0], 4),
+                "ci95_high": None if intervals[i][1] is None else round(threshold + intervals[i][1], 4),
             }
             for i in range(len(periods))
         ],
-        "ci_method": "bootstrap",
+        "ci_method": "profile_likelihood",
         "temporal": {
             "frequency": temporal["frequency"],
             "frequency_source": temporal["source"],
