@@ -197,6 +197,7 @@ export interface ExtremeValueResponse {
     ci95_low: number | null;
     ci95_high: number | null;
   }>;
+  ci_method?: 'profile_likelihood' | 'bootstrap';
   temporal?: {
     frequency?: string;
     frequency_source?: string;

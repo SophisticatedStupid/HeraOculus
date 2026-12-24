@@ -116,3 +116,24 @@ def test_uploaded_cube_gets_no_invented_coordinates():
     assert res["grid"]["latitudes"] is None and res["grid"]["longitudes"] is None
     assert res["autocorrelation"]["temporal_correction"] == "ar1"
     assert SpatialFdrRequest().temporal_autocorr_correction == "ar1"
+
+
+def test_gev_intervals_follow_scale_and_skew():
+    from app.services.extreme_service import run_extreme_value_analysis
+    from app.services.gev_intervals import gev_profile_intervals
+
+    x = np.random.default_rng(5).gumbel(30, 4, 35)
+    start = (float(x.mean()), float(x.std()), 0.05)
+    base = np.array(gev_profile_intervals(x, start, [0.1, 0.01]), dtype=float)
+    # Changing units must change the interval by exactly the same rule.
+    scaled = gev_profile_intervals(1000 * x - 7, (1000 * start[0] - 7, 1000 * start[1], 0.05), [0.1, 0.01])
+    np.testing.assert_allclose(np.array(scaled, dtype=float), 1000 * base - 7, rtol=1e-3)
+
+    out = run_extreme_value_analysis(list(x), dates=[str(1980 + i) for i in range(35)], return_periods=[1.0, 10.0, 100.0])
+    assert out["ci_method"] == "profile_likelihood"
+    never, ten, hundred = out["return_levels"]
+    assert never["ci95_low"] is None and never["ci95_high"] is None  # exceeded every year: not a level
+    assert ten["ci95_low"] < ten["return_level"] < ten["ci95_high"]
+    # The upper side is the uncertain one.
+    assert hundred["ci95_high"] - hundred["return_level"] > hundred["return_level"] - hundred["ci95_low"]
+    assert gev_profile_intervals(np.ones(20), (1.0, 1.0, 0.0), [0.1]) == [(None, None)]
