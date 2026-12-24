@@ -894,7 +894,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4">
                   <div className="text-xs font-bold text-silver-100 mb-2">
-                    Return-Period Curve (Model Fit, 95% Parametric Bootstrap CI &amp; Empirical Gringorten Points)
+                    Return-Period Curve (Model Fit, 95% {evtRes.ci_method === 'profile_likelihood' ? 'Profile-Likelihood' : 'Bootstrap'} Interval &amp; Empirical Gringorten Points)
                   </div>
                   <div className="h-72">
                     <Scatter
@@ -971,7 +971,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                         <th className="py-1.5 pr-3">Return Period (T)</th>
                         <th className="py-1.5 pr-3">Annual Exceedance Prob</th>
                         <th className="py-1.5 pr-3">Return Level</th>
-                        <th className="py-1.5">95% Bootstrap CI</th>
+                        <th className="py-1.5">95% interval</th>
                       </tr>
                     </thead>
                     <tbody>

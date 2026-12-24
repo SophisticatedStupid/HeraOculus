@@ -309,7 +309,7 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **Known statistical limits** (measured in [docs/validation-frontend.md](docs/validation-frontend.md) and [docs/validation-methods.md](docs/validation-methods.md)):
   - Annual and gridded trend tests model persistence as AR(1), which keeps false alarms near 5%. Noise with longer memory still gives about 10%, and a real trend is harder to detect: 40 years at persistence 0.3 with a trend of 0.05 SD/year is found about 55% of the time. The optional Hamed-Rao method gives 14-19% false alarms on such records.
   - Pettitt and CUSUM assume independent values; persistence of 0.6 gives about 40% false alarms.
-  - GEV 95% return-level intervals from 40 annual maxima contain the true value about 85-90% of the time.
+  - Peaks-over-threshold 95% return-level intervals (bootstrap) contain the true value about 85% of the time with 10 years of daily data. GEV block-maxima intervals use the profile likelihood and hold 94-96% of the time with 20-40 annual maxima; with 10 or fewer, some return levels have no upper limit and no interval is shown.
 
 ## Directory structure
 

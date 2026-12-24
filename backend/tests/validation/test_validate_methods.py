@@ -34,6 +34,7 @@ metrics = pytest.importorskip("sklearn.metrics", reason="needs requirements-vali
 from app.services.bayesian_service import run_bayesian_mcmc  # noqa: E402
 from app.services.extreme_service import run_extreme_value_analysis  # noqa: E402
 from app.services.forecast_service import run_sarima_forecast  # noqa: E402
+from app.services.gev_intervals import gev_profile_intervals  # noqa: E402
 from app.services.interpolation.idw import interpolate_idw  # noqa: E402
 from app.services.interpolation.kriging import interpolate_ordinary_kriging  # noqa: E402
 from app.services.interpolation.temporal import interpolate_temporal  # noqa: E402
@@ -165,6 +166,59 @@ def test_raster_change_methods():
           sar._mean_speckle_filter(np.where(inside, img, 0), 5, inside)[inside], local[inside], 1e-9)
 
 
+def _region_search(x, exceedance, confidence=0.95):
+    """Interval bounds as the extreme return levels over every (mu, sigma, xi) the data allow.
+
+    Shrinking 3-D grids, no optimiser: slow, but independent of the app's search.
+    """
+    centre, spread = x.mean(), x.std()
+    x = (x - centre) / spread
+
+    def nll(mu, log_s, xi):
+        with np.errstate(all="ignore"):
+            log_t = np.log(1 + xi[..., None] * (x - mu[..., None]) * np.exp(-log_s)[..., None])
+            v = x.size * log_s + ((1 + 1 / xi)[..., None] * log_t).sum(-1) + np.exp(-log_t / xi[..., None]).sum(-1)
+        return np.where(np.isfinite(v) & (xi > -1), v, np.inf)
+
+    def climb(score, at, half):
+        best, half = -np.inf, np.full(3, half)
+        for _ in range(26):
+            grid = list(np.meshgrid(*(np.linspace(c - h, c + h, 17) for c, h in zip(at, half)), indexing="ij"))
+            grid[2] = np.where(np.abs(grid[2]) < 1e-5, 1e-5, grid[2])
+            v = score(*grid)
+            k = np.unravel_index(v.argmax(), v.shape)
+            half = half * np.where(np.isin(k, (0, 16)), 1.3, 0.62)
+            if v[k] >= best:
+                best, at = v[k], [g[k] for g in grid]
+        return best, at
+
+    top, mle = climb(lambda *p: -nll(*p), (-0.45, -0.25, 0.1), 0.5)
+    limit = -top + stats.f.ppf(confidence, 1, x.size - 3) / 2
+    bounds = []
+    for p in exceedance:
+        y = -np.log1p(-p)
+
+        def side(sign):
+            def score(mu, log_s, xi):
+                return np.where(nll(mu, log_s, xi) <= limit, sign * (mu + np.exp(log_s) * (y**-xi - 1) / xi), -np.inf)
+
+            return sign * max(climb(score, mle, h)[0] for h in (0.3, 0.8))
+
+        bounds.append((centre + spread * side(-1), centre + spread * side(1)))
+    return np.array(bounds)
+
+
+def test_gev_intervals_match_region_search():
+    levels = [0.5, 0.2, 0.05, 0.01]
+    worst = 0.0
+    for seed, (n, xi) in enumerate([(15, 0.1), (20, 0.3), (40, 0.1), (40, -0.25), (60, 0.2)]):
+        x = stats.genextreme.rvs(-xi, loc=1000, scale=200, size=n, random_state=np.random.default_rng(919 + seed))
+        ref = _region_search(x, levels)
+        ours = np.array(gev_profile_intervals(x, (x.mean(), x.std(), 0.05), levels), dtype=float)
+        worst = max(worst, float(np.max(np.abs(ours - ref) / np.ptp(ref, axis=1)[:, None])))
+    agree("GEV profile-likelihood bounds (share of interval width)", "exhaustive region search", worst, 0, 0.01)
+
+
 def test_gpd_matches_independent_likelihood():
     rng = np.random.default_rng(4)
     x = stats.genpareto.rvs(0.15, scale=2, size=3000, random_state=rng)
@@ -199,7 +253,8 @@ def _ar1(rng, n, phi, k=1):
 
 
 def _covers(level, truth):
-    return level["ci95_low"] <= truth <= level["ci95_high"]
+    low, high = level["ci95_low"], level["ci95_high"]  # None: the data set no limit on that side
+    return (low is None or low <= truth) and (high is None or truth <= high)
 
 
 def sim_grid(seed, phi, trend_cells, persistence="ar1"):
@@ -213,17 +268,17 @@ def sim_grid(seed, phi, trend_cells, persistence="ar1"):
     return raw[trend_cells:].mean(), fdr[trend_cells:].sum() / max(1, fdr.sum())
 
 
-def sim_gev(seed):
-    x = stats.genextreme.rvs(-0.1, loc=10, scale=2, size=40, random_state=np.random.default_rng(seed))
-    out = run_extreme_value_analysis(list(x), dates=[str(1980 + i) for i in range(40)], block_size=1, return_periods=[20.0, 100.0])
-    return [_covers(v, stats.genextreme.ppf(1 - 1 / v["return_period"], -0.1, loc=10, scale=2)) for v in out["return_levels"]]
+def sim_gev(seed, n, xi):
+    x = stats.genextreme.rvs(-xi, loc=10, scale=2, size=n, random_state=np.random.default_rng(seed))
+    out = run_extreme_value_analysis(list(x), dates=[str(1900 + i) for i in range(n)], block_size=1, return_periods=[20.0, 100.0])
+    return [_covers(v, stats.genextreme.ppf(1 - 1 / v["return_period"], -xi, loc=10, scale=2)) for v in out["return_levels"]]
 
 
-def sim_pot(seed):
-    x = np.random.default_rng(seed).exponential(size=3650)
+def sim_pot(seed, xi):
+    x = stats.genpareto.rvs(xi, size=3650, random_state=np.random.default_rng(seed))
     dates = [(dt.date(2000, 1, 1) + dt.timedelta(i)).isoformat() for i in range(x.size)]
     out = run_extreme_value_analysis(list(x), dates=dates, mode="gpd_pot", threshold_quantile=0.95, return_periods=[20.0, 100.0])
-    return [_covers(v, np.log(v["return_period"] * 365.25)) for v in out["return_levels"]]
+    return [_covers(v, stats.genpareto.isf(1 / (v["return_period"] * 365.25), xi)) for v in out["return_levels"]]
 
 
 def sim_bayes(seed, phi):
@@ -275,10 +330,12 @@ def test_gridded_trends(pool):
 
 
 def test_extreme_value_intervals(pool):
-    behaves("GEV return-level 95% interval", "40 annual maxima, 20- and 100-year levels", "coverage",
-            pool.map(sim_gev, range(60)), (0.75, 0.97))
-    behaves("Peaks-over-threshold 95% interval", "10 years daily, 20- and 100-year levels", "coverage",
-            pool.map(sim_pot, range(60)), (0.83, 0.99))
+    for n, xi, tail in ((20, 0.3, "heavy"), (40, 0.1, "slightly heavy"), (40, -0.2, "bounded")):
+        behaves("GEV return-level 95% interval", f"{n} annual maxima, {tail} tail (shape {xi}), 20- and 100-year levels",
+                "coverage", pool.starmap(sim_gev, [(s, n, xi) for s in range(150)]), (0.9, 0.99))
+    for xi, tail in ((0.0, "exponential"), (0.2, "heavy")):
+        behaves("Peaks-over-threshold 95% interval", f"10 years daily, {tail} tail (shape {xi}), 20- and 100-year levels",
+                "coverage", pool.starmap(sim_pot, [(s, xi) for s in range(60)]), (0.8, 0.995))
 
 
 def test_bayesian_slope_interval(pool):
@@ -300,7 +357,7 @@ def test_forecast_and_kriging_intervals(pool):
 @pytest.fixture(scope="module", autouse=True)
 def report():
     yield
-    if len(BEHAVIOUR) < 12:  # part of the suite was deselected: keep the full report
+    if len(BEHAVIOUR) < 15:  # part of the suite was deselected: keep the full report
         return
     lines = [
         "# How the backend methods behave",

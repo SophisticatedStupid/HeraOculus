@@ -26,6 +26,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from app.services.gev_intervals import gev_profile_intervals
+
 
 def _parse_date_strings(dates: list[str]) -> tuple[np.ndarray, list[str]]:
     """Parse a list of date strings into numpy datetime64[ns] values.
@@ -358,48 +360,24 @@ def _block_maxima(
 
 def _bootstrap_return_ci(
     sample: np.ndarray,
-    dist_name: Literal["gev", "gpd"],
     return_periods: list[float],
-    threshold: float = 0.0,
-    rate_per_period: float = 1.0,
-    block_duration_years: Optional[float] = None,
+    threshold: float,
+    rate_per_period: float,
     n_boot: int = 80,
     seed: int = 42,
-    init_params: Optional[tuple[float, float, float]] = None,
 ) -> tuple[list[float], list[float]]:
+    """Percentile bootstrap interval for peaks-over-threshold return levels."""
     rng = np.random.default_rng(seed)
     boot_levels = np.empty((n_boot, len(return_periods)), dtype=float)
     n = len(sample)
 
     for b in range(n_boot):
-        resamp = sample[rng.integers(0, n, size=n)]
+        exceed = sample[rng.integers(0, n, size=n)] - threshold
         try:
-            if dist_name == "gev":
-                if init_params is not None:
-                    c, loc, scale = stats.genextreme.fit(
-                        resamp, init_params[0], loc=init_params[1], scale=init_params[2]
-                    )
-                else:
-                    c, loc, scale = stats.genextreme.fit(resamp)
-                for j, T in enumerate(return_periods):
-                    # For block maxima: p = F(x) where expected exceedances in T years = 1.
-                    # block_duration_years = d. Number of blocks in T years = T/d.
-                    # (T/d) * (1 - F(x)) = 1 -> F(x) = 1 - d/T.
-                    d = block_duration_years if block_duration_years is not None else 1.0
-                    p = max(1e-6, min(0.99999, 1.0 - d / max(T, d + 1e-6)))
-                    boot_levels[b, j] = float(stats.genextreme.ppf(p, c, loc=loc, scale=scale))
-            else:
-                exceed = resamp - threshold
-                exceed = exceed[exceed >= 0]
-                if len(exceed) < 3:
-                    boot_levels[b, :] = np.nan
-                    continue
-                c, loc, scale = stats.genpareto.fit(exceed, floc=0.0)
-                for j, T in enumerate(return_periods):
-                    p_exceed = min(0.99999, max(1e-6, 1.0 - 1.0 / max(T * rate_per_period, 1.01)))
-                    boot_levels[b, j] = threshold + float(
-                        stats.genpareto.ppf(p_exceed, c, loc=loc, scale=scale)
-                    )
+            c, loc, scale = stats.genpareto.fit(exceed, floc=0.0)
+            for j, T in enumerate(return_periods):
+                p_exceed = min(0.99999, max(1e-6, 1.0 - 1.0 / max(T * rate_per_period, 1.01)))
+                boot_levels[b, j] = threshold + float(stats.genpareto.ppf(p_exceed, c, loc=loc, scale=scale))
         except Exception:
             boot_levels[b, :] = np.nan
 
@@ -482,13 +460,11 @@ def run_extreme_value_analysis(
             float(stats.genextreme.ppf(max(1e-6, min(0.99999, 1.0 - d / max(T, d + 1e-6))), c, loc=loc, scale=scale))
             for T in periods
         ]
-        ci_low, ci_high = _bootstrap_return_ci(
-            bm,
-            "gev",
-            periods,
-            init_params=(c, loc, scale),
-            block_duration_years=d,
-        )
+        intervals = gev_profile_intervals(bm, (loc, scale, xi), [d / T for T in periods])
+        if any(high is None and T > d for T, (_, high) in zip(periods, intervals)):
+            temporal["warnings"].append(
+                "This record is too short to put an upper limit on some return levels, so no interval is shown for them."
+            )
 
         # Empirical plotting positions (Gringorten)
         bm_sorted = np.sort(bm)
@@ -524,11 +500,12 @@ def run_extreme_value_analysis(
                     "return_period": float(periods[i]),
                     "return_period_unit": temporal["return_period_unit"],
                     "return_level": round(levels[i], 4),
-                    "ci95_low": None if np.isnan(ci_low[i]) else ci_low[i],
-                    "ci95_high": None if np.isnan(ci_high[i]) else ci_high[i],
+                    "ci95_low": None if intervals[i][0] is None else round(intervals[i][0], 4),
+                    "ci95_high": None if intervals[i][1] is None else round(intervals[i][1], 4),
                 }
                 for i in range(len(periods))
             ],
+            "ci_method": "profile_likelihood",
             "temporal": {
                 "frequency": temporal["frequency"],
                 "frequency_source": temporal["source"],
@@ -582,7 +559,6 @@ def run_extreme_value_analysis(
 
     ci_low, ci_high = _bootstrap_return_ci(
         valid[valid > threshold],
-        "gpd",
         periods,
         threshold=threshold,
         rate_per_period=rate_per_year,
@@ -627,6 +603,7 @@ def run_extreme_value_analysis(
             }
             for i in range(len(periods))
         ],
+        "ci_method": "bootstrap",
         "temporal": {
             "frequency": temporal["frequency"],
             "frequency_source": temporal["source"],
