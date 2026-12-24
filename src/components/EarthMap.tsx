@@ -6,11 +6,22 @@ import { GIBS_WMS_URL } from '../services/connectors/gibsConnector';
 import { MapPin, Navigation, Crosshair, Layers } from 'lucide-react';
 import { GIBSOverlay, GIBSSelectionPayload } from './charts/GIBSOverlay';
 import { tokens } from '../theme/tokens';
+import { Country, mainBounds } from '../services/countries';
 
 interface EarthMapProps {
   selectedRegion: HotspotRegion;
   onSelectRegion: (region: HotspotRegion) => void;
   onSelectCustomCoordinates: (lat: number, lon: number) => void;
+  /** Country outlines to choose from; null while one pixel is being chosen. */
+  countries: Country[] | null;
+  countryMode: boolean;
+  onSelectCountry: (country: Country) => void;
+}
+
+function countryStyle(isSelected: boolean): L.PathOptions {
+  return isSelected
+    ? { color: tokens.gold400, weight: 2, fillColor: tokens.gold400, fillOpacity: 0.3 }
+    : { color: tokens.silver500, weight: 0.7, fillColor: tokens.silver500, fillOpacity: 0.04 };
 }
 
 const MAP_MAX_ZOOM = 12;
@@ -103,6 +114,9 @@ export const EarthMap: React.FC<EarthMapProps> = ({
   selectedRegion,
   onSelectRegion,
   onSelectCustomCoordinates,
+  countries,
+  countryMode,
+  onSelectCountry,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -113,8 +127,10 @@ export const EarthMap: React.FC<EarthMapProps> = ({
   const gibsOpacityRef = useRef<number>(0.75);
   const gibsRequestIdRef = useRef<number>(0);
 
-  const callbacksRef = useRef({ onSelectRegion, onSelectCustomCoordinates });
-  callbacksRef.current = { onSelectRegion, onSelectCustomCoordinates };
+  const countryLayersRef = useRef<Map<string, L.Polygon>>(new Map());
+
+  const callbacksRef = useRef({ onSelectRegion, onSelectCustomCoordinates, onSelectCountry, countryMode });
+  callbacksRef.current = { onSelectRegion, onSelectCustomCoordinates, onSelectCountry, countryMode };
 
   const [mapTileLayer, setMapTileLayer] = useState<'dark' | 'satellite' | 'streets'>('dark');
   const [gibsStatus, setGibsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -233,6 +249,8 @@ export const EarthMap: React.FC<EarthMapProps> = ({
       tileLayerRef.current = createBaseLayer('dark').addTo(map);
 
       map.on('click', (e: L.LeafletMouseEvent) => {
+        // In country mode only the outlines are clickable, so the open sea does nothing.
+        if (callbacksRef.current.countryMode) return;
         const clampedLat = Math.max(-85, Math.min(85, e.latlng.lat));
         const normalizedLon = normalizeLongitude(e.latlng.lng);
         const roundedLat = +clampedLat.toFixed(3);
@@ -326,12 +344,58 @@ export const EarthMap: React.FC<EarthMapProps> = ({
       return;
     }
 
+    if (selectedRegion.country) {
+      map.stop();
+      map.flyToBounds(mainBounds(selectedRegion.country), { padding: [24, 24], maxZoom: 8, duration: 1.2 });
+      return;
+    }
+
     map.stop();
     map.flyTo(selectedRegion.coordinates, Math.max(map.getZoom(), isCustomPin ? 5 : 4), {
       duration: 1.2,
       easeLinearity: 0.25,
     });
   }, [selectedRegion]);
+
+  // Country outlines replace the hotspot markers while whole countries are being chosen.
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !countryMode) return;
+    const markers = Object.values(markersRef.current);
+    markers.forEach((marker) => marker.remove());
+
+    const group = L.layerGroup().addTo(map);
+    const renderer = L.canvas({ padding: 0.5 });
+    for (const country of countries ?? []) {
+      const layer = L.polygon(
+        country.polygons.map((polygon) => polygon.map((ring) => ring.map(([lon, lat]) => [lat, lon] as [number, number]))),
+        { ...countryStyle(false), renderer }
+      );
+      layer.bindTooltip(country.name, { sticky: true });
+      layer.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        callbacksRef.current.onSelectCountry(country);
+      });
+      layer.addTo(group);
+      countryLayersRef.current.set(country.id, layer);
+    }
+
+    return () => {
+      countryLayersRef.current.clear();
+      // The map may already be gone when the whole component unmounts.
+      if (mapInstanceRef.current !== map) return;
+      group.remove();
+      markers.forEach((marker) => marker.addTo(map));
+    };
+  }, [countryMode, countries]);
+
+  const selectedCountryId = selectedRegion.country?.id;
+  useEffect(() => {
+    countryLayersRef.current.forEach((layer, id) => {
+      layer.setStyle(countryStyle(id === selectedCountryId));
+      if (id === selectedCountryId) layer.bringToFront();
+    });
+  }, [selectedCountryId, countryMode, countries]);
 
   // Switch basemap tile layer
   const handleTileChange = (layerKey: 'dark' | 'satellite' | 'streets') => {
@@ -376,7 +440,7 @@ export const EarthMap: React.FC<EarthMapProps> = ({
         {/* Click-to-Pin Helper */}
         <div className="hidden items-center gap-1.5 rounded-lg border border-ink-700 bg-ink-950/85 px-2.5 py-1.5 text-xs text-silver-300 backdrop-blur-md md:flex">
           <Crosshair className="h-3.5 w-3.5 animate-spin-slow text-gold-400" />
-          <span>Click any point on Earth to query NASA data</span>
+          <span>{countryMode ? 'Click a country to average its data' : 'Click any point on Earth to query NASA data'}</span>
         </div>
       </div>
 
@@ -406,6 +470,8 @@ export const EarthMap: React.FC<EarthMapProps> = ({
             <p className="mt-0.5 line-clamp-1 text-xs tabular-nums text-silver-500">
               {selectedRegion.hasCoordinates === false
                 ? `No coordinates provided • ${selectedRegion.keyPhenomenon}`
+                : selectedRegion.country
+                ? `${Math.round(selectedRegion.country.areaKm2).toLocaleString('en')} km² • whole-country mean`
                 : `${selectedRegion.coordinates[0].toFixed(2)}°, ${selectedRegion.coordinates[1].toFixed(2)}° • ${selectedRegion.keyPhenomenon}`}
             </p>
           </div>

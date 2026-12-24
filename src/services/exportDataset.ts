@@ -30,8 +30,8 @@ export function buildCsv(
   points: TimeSeriesPoint[],
   stats: TrendAnalysisResult
 ): string {
-  const lat = region.coordinates[0].toFixed(4);
-  const lon = region.coordinates[1].toFixed(4);
+  // A country mean belongs to no single coordinate.
+  const [lat, lon] = region.country ? ['', ''] : region.coordinates.map((c) => c.toFixed(4));
   const tier = stats.provenance ?? 'unknown';
   // Simple CSV readers split on every comma, so keep commas out of the text.
   const source = sourceOf(stats).replace(/[",\s]+/g, ' ').trim();

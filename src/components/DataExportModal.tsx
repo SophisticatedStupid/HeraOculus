@@ -59,6 +59,9 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
           category: region.category,
           coordinates: region.coordinates,
           phenomenon: region.keyPhenomenon,
+          wholeCountry: region.country
+            ? { id: region.country.id, areaKm2: region.country.areaKm2, boundary: 'Natural Earth 1:50m admin-0, version 5.1.1' }
+            : undefined,
         },
         variable: {
           id: variable.id,

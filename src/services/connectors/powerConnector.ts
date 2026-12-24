@@ -10,7 +10,8 @@ import type {
   VariableId,
   TimeSeriesPoint,
 } from './types';
-import { daysInMonth, globalCoverage } from './types';
+import { globalCoverage } from './types';
+import { fromPowerUnits } from './powerUnits';
 import { processTimeSeries } from '../statistics';
 
 // ── Expanded NASA POWER parameter map ─────────────────────────────────
@@ -37,9 +38,6 @@ export const POWER_PARAM_MAP: Partial<Record<VariableId, string>> = {
   soil_moist_top: 'GWETTOP',   // Top Soil Wetness (0-1)
   soil_moist_prof: 'GWETPROF', // Profile Soil Wetness (0-1)
 };
-
-/** Parameters that are in mm/day and must be converted to mm/month */
-const MM_DAY_PARAMS = new Set(['PRECTOTCORR', 'EVLAND', 'PRECSNO']);
 
 // ── In-memory cache ───────────────────────────────────────────────────
 
@@ -164,10 +162,7 @@ export const powerConnector: EarthDataConnector = {
           continue;
         }
 
-        // Convert mm/day → mm/month for applicable parameters
-        if (MM_DAY_PARAMS.has(nasaParam)) {
-          val = val * daysInMonth(yearNum, monthNum);
-        }
+        val = fromPowerUnits(nasaParam, val, yearNum, monthNum);
 
         validCount++;
         rawPoints.push({

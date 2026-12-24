@@ -1,5 +1,6 @@
 import { EarthVariable, HotspotRegion, TimeSeriesPoint, VariableId } from '../types/earthScience';
 import { processTimeSeries } from './statistics';
+import { fromPowerUnits } from './connectors/powerUnits';
 import { ADDITIONAL_EARTH_VARIABLES } from './nasaDataExpanded';
 
 const CORE_EARTH_VARIABLES: EarthVariable[] = [
@@ -840,11 +841,7 @@ export async function fetchLiveNasaPowerData(
             if (yearNum > actualMaxYear) actualMaxYear = yearNum;
             continue;
           }
-          // PRECTOTCORR, EVLAND, and PRECSNO are returned in mm/day; convert to mm/month
-          if (nasaParam === 'PRECTOTCORR' || nasaParam === 'EVLAND' || nasaParam === 'PRECSNO') {
-            const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
-            val = val * daysInMonth;
-          }
+          val = fromPowerUnits(nasaParam, val, yearNum, monthNum);
           validCount++;
           rawPoints.push({
             date: `${yearStr}-${monthStr}`,
