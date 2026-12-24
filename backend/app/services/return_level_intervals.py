@@ -1,14 +1,15 @@
-"""Profile-likelihood confidence intervals for GEV return levels.
+"""Profile-likelihood confidence intervals for GEV and peaks-over-threshold return levels.
 
-A percentile bootstrap of 40 annual maxima gives "95%" intervals that hold only
-about 85% of the time, because the sampling distribution of a return level is
-strongly skewed. The profile likelihood (Coles 2001, sections 2.6.6 and 3.3.3)
+Percentile bootstrap "95%" intervals hold only about 85% of the time, for 40
+annual maxima as well as for 10 years of threshold exceedances, because the
+sampling distribution of a return level is strongly skewed. The profile likelihood (Coles 2001, sections 2.6.6 and 3.3.3)
 follows that skew: the interval holds every return level z whose best
 attainable log-likelihood is within a cutoff of the maximum.
 
 The usual cutoff, half the 95% point of chi-squared(1), is exact only for long
-records. Half the 95% point of F(1, n - 3) is used instead; it is slightly wider
-for short records and tends to the same value. Measured coverage is in
+records. Half the 95% point of F(1, n - k), for k fitted parameters, is used
+instead; it is slightly wider for short records and tends to the same value.
+Peaks over a threshold are treated as independent of each other. Measured coverage is in
 docs/validation-methods.md.
 """
 
@@ -156,4 +157,73 @@ def gev_profile_intervals(
         y = -math.log1p(-p)
         estimate = mu + math.exp(log_sigma) * _reduced_level(xi, y)
         result.append((bound(estimate, y, -1), bound(estimate, y, 1)))
+    return result
+
+
+def _gpd_nll(log_scale, xi, y: np.ndarray):
+    """GPD negative log-likelihood; log_scale and xi may be arrays of one shape."""
+    log_scale, xi = np.asarray(log_scale, dtype=float), np.asarray(xi, dtype=float)
+    xi = np.where(np.abs(xi) < 1e-8, 1e-8, xi)
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        t = xi[..., None] * np.exp(-log_scale)[..., None] * y
+        value = y.size * log_scale + (1.0 + 1.0 / xi) * np.log1p(np.maximum(t, -1.0)).sum(-1)
+    return np.where((t.min(-1) > -1.0) & (xi > -1.0) & np.isfinite(value), value, _INFEASIBLE)
+
+
+def gpd_profile_intervals(
+    excesses: np.ndarray,
+    params: tuple[float, float],
+    events: list[float],
+    confidence: float = 0.95,
+) -> list[tuple[Optional[float], Optional[float]]]:
+    """Interval for the excess over the threshold that is passed once per m exceedances.
+
+    params is a (sigma, xi) estimate and events holds each m, the return period
+    times the exceedance rate. With the level fixed, only xi is left to fit, so
+    each profile value is a one-dimensional search. The rate is taken as known.
+    """
+    y = np.asarray(excesses, dtype=float)
+    unit = float(np.mean(y)) if y.size else 0.0
+    if y.size < 4 or not unit > 0:
+        return [(None, None)] * len(events)
+    y = y / unit
+    starts = [(math.log(max(params[0] / unit, 1e-6)), params[1]), (0.0, 0.01)]
+    floor, (log_scale, xi) = _minimise(lambda t: float(_gpd_nll(t[0], t[1], y)), starts, 1e-7)
+    cutoff = stats.f.ppf(confidence, 1, y.size - 2) / 2.0
+    # Including the best fit guarantees that the search starts inside the interval.
+    grid = np.sort(np.append(np.linspace(-0.98, 4.0, 167), xi))
+
+    def log_reduced(shape, m: float):
+        shape = np.where(np.abs(shape) < 1e-8, 1e-8, shape)
+        return np.log(np.expm1(shape * math.log(m)) / shape)
+
+    def bound(estimate: float, m: float, sign: int) -> Optional[float]:
+        def excess(log_z: float) -> float:
+            """Drop in log-likelihood at this level, relative to the cutoff."""
+            values = _gpd_nll(log_z - log_reduced(grid, m), grid, y)
+            i = int(np.argmin(values))
+            near = optimize.minimize_scalar(
+                lambda s: float(_gpd_nll(log_z - log_reduced(s, m), s, y)),
+                bounds=(grid[max(i - 1, 0)], grid[min(i + 1, grid.size - 1)]),
+                method="bounded",
+                options={"xatol": 1e-6},
+            )
+            return min(float(values[i]), float(near.fun)) - floor - cutoff
+
+        inside, step = estimate, 0.1
+        while abs(inside - estimate) < 15:
+            outside = inside + sign * step
+            if excess(outside) > 0:
+                return unit * math.exp(optimize.brentq(excess, inside, outside, xtol=1e-6))
+            inside = outside
+            step *= 1.5
+        return None
+
+    result = []
+    for m in events:
+        if not m > 1.0:  # passed more often than the threshold itself
+            result.append((None, None))
+            continue
+        estimate = log_scale + float(log_reduced(xi, m))
+        result.append((bound(estimate, m, -1), bound(estimate, m, 1)))
     return result

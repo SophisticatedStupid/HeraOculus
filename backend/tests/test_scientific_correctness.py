@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 from sklearn.metrics import cohen_kappa_score
 
 from app.schemas import SpatialFdrRequest
@@ -120,7 +121,7 @@ def test_uploaded_cube_gets_no_invented_coordinates():
 
 def test_gev_intervals_follow_scale_and_skew():
     from app.services.extreme_service import run_extreme_value_analysis
-    from app.services.gev_intervals import gev_profile_intervals
+    from app.services.return_level_intervals import gev_profile_intervals
 
     x = np.random.default_rng(5).gumbel(30, 4, 35)
     start = (float(x.mean()), float(x.std()), 0.05)
@@ -137,3 +138,64 @@ def test_gev_intervals_follow_scale_and_skew():
     # The upper side is the uncertain one.
     assert hundred["ci95_high"] - hundred["return_level"] > hundred["return_level"] - hundred["ci95_low"]
     assert gev_profile_intervals(np.ones(20), (1.0, 1.0, 0.0), [0.1]) == [(None, None)]
+
+
+def test_threshold_intervals_follow_scale_and_do_not_depend_on_chance():
+    from app.services.extreme_service import run_extreme_value_analysis
+    from app.services.return_level_intervals import gpd_profile_intervals
+
+    y = np.random.default_rng(8).exponential(3, 120)
+    base = np.array(gpd_profile_intervals(y, (3.0, 0.0), [20.0, 1000.0]), dtype=float)
+    scaled = np.array(gpd_profile_intervals(1000 * y, (3000.0, 0.0), [20.0, 1000.0]), dtype=float)
+    np.testing.assert_allclose(scaled, 1000 * base, rtol=1e-4)
+    # At or below one event per exceedance the level is the threshold itself.
+    assert gpd_profile_intervals(y, (3.0, 0.0), [1.0, 0.5]) == [(None, None)] * 2
+    assert gpd_profile_intervals(np.zeros(10), (1.0, 0.0), [20.0]) == [(None, None)]
+
+    x = np.random.default_rng(9).exponential(size=2000)
+    dates = [str(d) for d in np.datetime64("2000-01-01") + np.arange(2000)]
+    out = run_extreme_value_analysis(list(x), dates=dates, mode="gpd_pot", return_periods=[10.0, 100.0, 1e6])
+    assert out["ci_method"] == "profile_likelihood"
+    ten, hundred, rare = out["return_levels"]
+    for level in (ten, hundred, rare):
+        assert out["threshold"] < level["ci95_low"] < level["return_level"] < level["ci95_high"]
+    assert hundred["ci95_high"] - hundred["return_level"] > hundred["return_level"] - hundred["ci95_low"]
+
+
+def test_invalid_extreme_value_shape_is_flagged():
+    from app.services.extreme_service import run_extreme_value_analysis
+
+    y = stats.genpareto.rvs(0.1, size=8, random_state=np.random.default_rng(40))
+    x = np.concatenate([np.zeros(152), y])  # the top 5% are these eight values
+    dates = [str(d) for d in np.datetime64("2000-01-01") + np.arange(x.size)]
+    out = run_extreme_value_analysis(list(x), dates=dates, mode="gpd_pot", return_periods=[10.0])
+    assert out["parameters"]["shape_xi"] < -1
+    assert out["return_levels"][0]["ci95_high"] is None
+    assert any("not valid" in w for w in out["temporal"]["warnings"])
+
+    steep = run_extreme_value_analysis(
+        list(stats.genpareto.rvs(-0.7, size=3650, random_state=np.random.default_rng(3))), mode="gpd_pot", return_periods=[10.0],
+        dates=[str(d) for d in np.datetime64("2000-01-01") + np.arange(3650)],
+    )
+    assert -1 < steep["parameters"]["shape_xi"] <= -0.5
+    assert any("-0.5" in w for w in steep["temporal"]["warnings"])
+
+
+def test_clustered_extremes_are_flagged():
+    from app.services.extreme_service import run_extreme_value_analysis
+
+    rng = np.random.default_rng(12)
+    dates = [str(d) for d in np.datetime64("2000-01-01") + np.arange(3650)]
+    clustered = [0.0]
+    for e in rng.normal(size=3649):
+        clustered.append(0.9 * clustered[-1] + e)
+    shuffled = rng.permutation(3650)
+    for x, order, expected in (
+        (rng.normal(size=3650), np.arange(3650), False),
+        (np.array(clustered), np.arange(3650), True),
+        (np.array(clustered), shuffled, True),  # rows out of date order
+    ):
+        out = run_extreme_value_analysis(
+            list(x[order]), dates=[dates[i] for i in order], mode="gpd_pot", return_periods=[20.0]
+        )
+        assert any("come in runs" in w for w in out["temporal"]["warnings"]) is expected

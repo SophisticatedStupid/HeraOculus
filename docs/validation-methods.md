@@ -28,6 +28,7 @@ Trend tests and GEV fits have their own accuracy report in [validation.md](valid
 | DEM volume of a cone (relative error) | geometry | 5.9e-07 | 0.001 |
 | SAR mean speckle filter with gaps | scipy generic_filter (nanmean) | 2.8e-16 | 1e-09 |
 | GEV profile-likelihood bounds (share of interval width) | exhaustive region search | 6.3e-04 | 0.01 |
+| Peaks-over-threshold bounds (share of log interval width) | exhaustive region search | 1.2e-04 | 0.005 |
 | GPD shape | separate likelihood fit | 1.8e-05 | 0.0005 |
 | GPD scale | separate likelihood fit | 3.7e-05 | 0.002 |
 | GPD 50-year return level (relative) | separate likelihood fit | 3.1e-06 | 0.005 |
@@ -52,8 +53,11 @@ Data with a known answer is simulated repeatedly. False positives should be near
 | GEV return-level 95% interval | 20 annual maxima, heavy tail (shape 0.3), 20- and 100-year levels | coverage | 96.3% ± 2.6% | 150 | 90.0% to 99.0% | OK |
 | GEV return-level 95% interval | 40 annual maxima, slightly heavy tail (shape 0.1), 20- and 100-year levels | coverage | 94.3% ± 3.4% | 150 | 90.0% to 99.0% | OK |
 | GEV return-level 95% interval | 40 annual maxima, bounded tail (shape -0.2), 20- and 100-year levels | coverage | 95.0% ± 3.3% | 150 | 90.0% to 99.0% | OK |
-| Peaks-over-threshold 95% interval | 10 years daily, exponential tail (shape 0.0), 20- and 100-year levels | coverage | 85.0% ± 8.8% | 60 | 80.0% to 99.5% | LIMITATION: too narrow |
-| Peaks-over-threshold 95% interval | 10 years daily, heavy tail (shape 0.2), 20- and 100-year levels | coverage | 87.5% ± 8.3% | 60 | 80.0% to 99.5% | LIMITATION: too narrow |
+| Peaks-over-threshold 95% interval | 10 years daily, exponential tail (shape 0.0), 20- and 100-year levels | coverage | 94.9% ± 2.1% | 400 | 92.0% to 98.0% | OK |
+| Peaks-over-threshold 95% interval | 10 years daily, heavy tail (shape 0.2), 20- and 100-year levels | coverage | 94.6% ± 2.2% | 400 | 92.0% to 98.0% | OK |
+| Peaks-over-threshold 95% interval | 10 years daily, bounded tail (shape -0.2), 20- and 100-year levels | coverage | 94.6% ± 2.2% | 400 | 92.0% to 98.0% | OK |
+| Peaks-over-threshold 95% interval | 10 years daily, extremes cluster (phi 0.7), 20- and 100-year levels | coverage | 91.5% ± 2.6% | 400 | 60.0% to 97.0% | LIMITATION: too narrow |
+| Peaks-over-threshold 95% interval | 10 years daily, extremes cluster (phi 0.9), 20- and 100-year levels | coverage | 72.4% ± 4.2% | 400 | 60.0% to 97.0% | LIMITATION: too narrow |
 | Bayesian AR(1) slope, 95% interval | 60 years, phi 0.0 | coverage | 97.5% ± 4.9% | 40 | 85.0% to 100.0% | OK |
 | Bayesian AR(1) slope, 95% interval | 60 years, phi 0.6 | coverage | 100.0% ± 7.5% | 40 | 85.0% to 100.0% | Conservative |
 | SARIMA 95% forecast interval, automatic order | 15 years monthly, 12 months ahead | coverage | 93.3% ± 3.5% | 30 | 88.0% to 99.0% | OK |

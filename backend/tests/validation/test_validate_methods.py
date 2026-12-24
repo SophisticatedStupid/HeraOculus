@@ -34,7 +34,7 @@ metrics = pytest.importorskip("sklearn.metrics", reason="needs requirements-vali
 from app.services.bayesian_service import run_bayesian_mcmc  # noqa: E402
 from app.services.extreme_service import run_extreme_value_analysis  # noqa: E402
 from app.services.forecast_service import run_sarima_forecast  # noqa: E402
-from app.services.gev_intervals import gev_profile_intervals  # noqa: E402
+from app.services.return_level_intervals import gev_profile_intervals, gpd_profile_intervals  # noqa: E402
 from app.services.interpolation.idw import interpolate_idw  # noqa: E402
 from app.services.interpolation.kriging import interpolate_ordinary_kriging  # noqa: E402
 from app.services.interpolation.temporal import interpolate_temporal  # noqa: E402
@@ -219,6 +219,43 @@ def test_gev_intervals_match_region_search():
     agree("GEV profile-likelihood bounds (share of interval width)", "exhaustive region search", worst, 0, 0.01)
 
 
+def test_gpd_intervals_match_region_search():
+    """At each shape, find which scales the data allow; the bounds are the extreme levels among them."""
+    worst = 0.0
+    shapes = np.append(-0.99999, np.linspace(-0.995, 4.0, 2000))
+    for seed, (n, xi) in enumerate([(30, 0.3), (180, 0.0), (180, -0.3), (60, 0.2), (12, 0.1)]):
+        y = 7 * stats.genpareto.rvs(xi, size=n, random_state=np.random.default_rng(40 + seed))
+
+        def loglik(k, log_s):
+            with np.errstate(all="ignore"):
+                tail = np.log(1 + (k * np.exp(-log_s))[..., None] * y).sum(-1)  # nan outside the support
+            return np.nan_to_num(-n * log_s - (1 + 1 / k) * tail, nan=-1e9, neginf=-1e9)
+
+        log_s = np.log(y.mean()) + np.linspace(-3, 3, 601)
+        table = np.array([loglik(np.full(601, k), log_s) for k in shapes])
+        limit = table.max() - stats.f.ppf(0.95, 1, n - 2) / 2
+        rows = np.flatnonzero((table > limit).any(axis=1))
+        k, allowed = shapes[rows], table[rows] > limit
+
+        def edge(inside, outside):
+            for _ in range(40):
+                middle = (inside + outside) / 2
+                ok = loglik(k, middle) > limit
+                inside, outside = np.where(ok, middle, inside), np.where(ok, outside, middle)
+            return inside
+
+        first, last = allowed.argmax(axis=1), 600 - allowed[:, ::-1].argmax(axis=1)
+        assert first.min() > 0 and last.max() < 600 and k.max() < 3.9
+        low, high = edge(log_s[first], log_s[first - 1]), edge(log_s[last], log_s[last + 1])
+        c, _, sc = stats.genpareto.fit(y, floc=0)
+        for m in (5.0, 100.0, 2000.0):
+            reduced = np.log((m**k - 1) / k)
+            ref = np.array([(low + reduced).min(), (high + reduced).max()])
+            ours = np.log(gpd_profile_intervals(y, (sc, c), [m])[0])
+            worst = max(worst, *np.abs(ours - ref) / np.ptp(ref))
+    agree("Peaks-over-threshold bounds (share of log interval width)", "exhaustive region search", worst, 0, 0.005)
+
+
 def test_gpd_matches_independent_likelihood():
     rng = np.random.default_rng(4)
     x = stats.genpareto.rvs(0.15, scale=2, size=3000, random_state=rng)
@@ -274,8 +311,11 @@ def sim_gev(seed, n, xi):
     return [_covers(v, stats.genextreme.ppf(1 - 1 / v["return_period"], -xi, loc=10, scale=2)) for v in out["return_levels"]]
 
 
-def sim_pot(seed, xi):
+def sim_pot(seed, xi, phi=0.0):
     x = stats.genpareto.rvs(xi, size=3650, random_state=np.random.default_rng(seed))
+    if phi:  # same distribution, but neighbouring days resemble each other
+        noise = _ar1(np.random.default_rng(seed), 3650, phi)[:, 0] * np.sqrt(1 - phi**2)
+        x = stats.genpareto.isf(stats.norm.sf(noise), xi)
     dates = [(dt.date(2000, 1, 1) + dt.timedelta(i)).isoformat() for i in range(x.size)]
     out = run_extreme_value_analysis(list(x), dates=dates, mode="gpd_pot", threshold_quantile=0.95, return_periods=[20.0, 100.0])
     return [_covers(v, stats.genpareto.isf(1 / (v["return_period"] * 365.25), xi)) for v in out["return_levels"]]
@@ -333,9 +373,12 @@ def test_extreme_value_intervals(pool):
     for n, xi, tail in ((20, 0.3, "heavy"), (40, 0.1, "slightly heavy"), (40, -0.2, "bounded")):
         behaves("GEV return-level 95% interval", f"{n} annual maxima, {tail} tail (shape {xi}), 20- and 100-year levels",
                 "coverage", pool.starmap(sim_gev, [(s, n, xi) for s in range(150)]), (0.9, 0.99))
-    for xi, tail in ((0.0, "exponential"), (0.2, "heavy")):
+    for xi, tail in ((0.0, "exponential"), (0.2, "heavy"), (-0.2, "bounded")):
         behaves("Peaks-over-threshold 95% interval", f"10 years daily, {tail} tail (shape {xi}), 20- and 100-year levels",
-                "coverage", pool.starmap(sim_pot, [(s, xi) for s in range(60)]), (0.8, 0.995))
+                "coverage", pool.starmap(sim_pot, [(s, xi) for s in range(400)]), (0.92, 0.98))
+    for phi in (0.7, 0.9):
+        behaves("Peaks-over-threshold 95% interval", f"10 years daily, extremes cluster (phi {phi}), 20- and 100-year levels",
+                "coverage", pool.starmap(sim_pot, [(s, 0.0, phi) for s in range(400)]), (0.6, 0.97))
 
 
 def test_bayesian_slope_interval(pool):
@@ -357,7 +400,7 @@ def test_forecast_and_kriging_intervals(pool):
 @pytest.fixture(scope="module", autouse=True)
 def report():
     yield
-    if len(BEHAVIOUR) < 15:  # part of the suite was deselected: keep the full report
+    if len(BEHAVIOUR) < 18:  # part of the suite was deselected: keep the full report
         return
     lines = [
         "# How the backend methods behave",
