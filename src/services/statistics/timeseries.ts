@@ -64,7 +64,7 @@ export function tieSign(a: number, b: number, groupIdA: number, groupIdB: number
 }
 
 /** Autocorrelation treatments available for the seasonal Mann-Kendall test. */
-export type SeasonalMKMethod = 'standard' | 'hamed_rao' | 'tfpw' | 'hirsch_slack';
+export type SeasonalMKMethod = 'standard' | 'hamed_rao' | 'tfpw' | 'hirsch_slack' | 'ar1';
 
 /**
  * Seasonal Mann-Kendall test (Hirsch, Slack & Smith 1982).
@@ -279,6 +279,7 @@ export function seasonalMannKendall(
 
   const independentVarS = totalVarS;
   let autoCorrection = 1.0;
+  let degreesOfFreedom: number | undefined;
   let hamedRaoRhoDiagnostic: number[] = []; // per-lag rho values for diagnostics
 
   if (method === 'hamed_rao') {
@@ -299,7 +300,17 @@ export function seasonalMannKendall(
       warnings.push(`Hirsch-Slack: only ${yearsWithData} years with data; at least 10 are recommended for a reliable p-value.`);
     }
   } else if (method === 'hirsch_slack') {
-    warnings.push('Hirsch-Slack needs more than one season per year; with annual data use Hamed-Rao instead.');
+    warnings.push('Hirsch-Slack needs more than one season per year; with annual data use the AR(1) method instead.');
+  } else if (method === 'ar1' && seasonLength > 1) {
+    warnings.push('The AR(1) method is for one value per year; no correction was applied. Use Hirsch-Slack for seasonal data.');
+  } else if (method === 'ar1') {
+    if (seasonCounts[0] < 8) {
+      warnings.push('AR(1): fewer than 8 values, so persistence could not be estimated and no correction was applied.');
+    } else {
+      const fit = ar1Persistence(workingValues);
+      totalVarS *= fit.varianceFactor;
+      degreesOfFreedom = fit.degreesOfFreedom;
+    }
   }
   if (independentVarS > 0) autoCorrection = totalVarS / independentVarS;
 
@@ -310,6 +321,13 @@ export function seasonalMannKendall(
         `Neighbouring seasons are autocorrelated (lag-1 r = ${r1.r.toFixed(2)}), which this method does not correct; the p-value is too small. Use the Hirsch-Slack method.`
       );
     }
+  } else if (seasonLength === 1 && method !== 'ar1') {
+    const r1 = deseasonalizedLag1(values, 1);
+    if (r1.significant) {
+      warnings.push(
+        `Values persist from one step to the next (lag-1 r = ${r1.r.toFixed(2)}). On records shorter than about 100 values this method then reports too many trends; the AR(1) method does not.`
+      );
+    }
   }
 
   const sqrtVar = Math.sqrt(Math.max(1e-9, totalVarS));
@@ -318,7 +336,7 @@ export function seasonalMannKendall(
   else if (totalS < 0) z = (totalS + 1) / sqrtVar;
 
   const tau = totalPairs > 0 ? totalS / totalPairs : 0;
-  const pValue = normalPValue(z);
+  const pValue = degreesOfFreedom === undefined ? normalPValue(z) : tPValue(z, degreesOfFreedom);
 
   // Separate diagnostics from variance correction
   const diagnostics = {
@@ -340,14 +358,49 @@ export function seasonalMannKendall(
     seasonCount: seasonLength,
     // autocorrelationCorrection is a variance correction factor, not a correlation
     autocorrelationCorrection:
-      (method === 'hamed_rao' || method === 'hirsch_slack') && autoCorrection !== 1.0
+      (method === 'hamed_rao' || method === 'hirsch_slack' || method === 'ar1') && autoCorrection !== 1.0
         ? autoCorrection
         : undefined, // TFPW does not have a variance correction factor; it pre-whitens
+    degreesOfFreedom,
     ...diagnostics,
     warnings: warnings.length > 0 ? warnings : undefined,
   };
 }
 
+
+/**
+ * Persistence correction for a short series with one value per year.
+ *
+ * Hamed & Rao (1998) estimate the rank autocorrelation at every lag. On short
+ * records those estimates are noisy and, after detrending, biased low, so the
+ * test finds trends that are not there. Here persistence is modelled as AR(1):
+ *  1. lag-1 r of the Sen-detrended values, corrected for the bias caused by
+ *     estimating a mean and a trend: (n r + 2) / (n - 4) (Hamed 2009);
+ *  2. the Hamed-Rao variance factor for the autocorrelation that AR(1) implies,
+ *     with rank correlation (6 / pi) asin(rho^k / 2);
+ *  3. a t reference distribution with n (1 - rho) / (1 + rho) - 2 degrees of
+ *     freedom, because rho is itself an estimate.
+ * This combination is ours; its measured error rates are in
+ * docs/validation-frontend.md. Noise with longer memory than AR(1) still gives
+ * somewhat too many false alarms.
+ */
+export function ar1Persistence(values: number[]): { rho: number; varianceFactor: number; degreesOfFreedom: number } {
+  const beta = senSlopeExact(values);
+  const detrended = values.map((v, i) => v - beta * i);
+  const n = values.filter(v => isFinite(v)).length;
+  const pairs = values.filter((v, i) => i > 0 && isFinite(v) && isFinite(values[i - 1])).length;
+  const r1 = pairs > 1 ? (gapAwareLag1(detrended) * (n - 1)) / pairs : 0;
+  const rho = Math.max(0, Math.min(0.95, (n * r1 + 2) / (n - 4)));
+  let sum = 0;
+  for (let k = 1; k < n - 2; k++) {
+    sum += (n - k) * (n - k - 1) * (n - k - 2) * (6 / Math.PI) * Math.asin(rho ** k / 2);
+  }
+  return {
+    rho,
+    varianceFactor: 1 + (2 * sum) / (n * (n - 1) * (n - 2)),
+    degreesOfFreedom: Math.max(2, effectiveSampleSize(n, rho) - 2),
+  };
+}
 
 /**
  * Hamed & Rao (1998) variance correction applied season by season.

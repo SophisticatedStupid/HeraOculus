@@ -13,6 +13,7 @@ quality targets. The verdict column says whether a method meets its nominal rate
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import sys
 import warnings
@@ -39,7 +40,7 @@ from app.services.interpolation.temporal import interpolate_temporal  # noqa: E4
 from app.services.raster import sar  # noqa: E402
 from app.services.raster.dem import compute_dem_differencing  # noqa: E402
 from app.services.raster.lulc import compute_lulc_transitions  # noqa: E402
-from app.services.spatial_fdr_service import run_spatial_fdr_analysis  # noqa: E402
+from app.services.spatial_fdr_service import _vectorized_mk_and_slope, run_spatial_fdr_analysis  # noqa: E402
 
 pytestmark = pytest.mark.validation
 
@@ -107,6 +108,18 @@ def test_kriging_matches_covariance_form():
         )
         agree(f"Ordinary kriging, {name}: prediction", "covariance-form solution", res.reconstructed[np.isnan(grid)], pred, 1e-6)
         agree(f"Ordinary kriging, {name}: variance", "covariance-form solution", res.quality_mask[np.isnan(grid)], var, 1e-6)
+
+
+def test_ar1_trend_correction_matches_reference():
+    """Same reference values as the browser version, so the two cannot drift apart."""
+    cases = json.loads((_BACKEND.parent / "tests/reference/statistics.json").read_text())["ar1_trend"]
+    for case in cases:
+        x = np.array(case["x"], dtype=float)[:, None, None]
+        _, p, _, _, _, diag = _vectorized_mk_and_slope(x, autocorr_correction="ar1")
+        label = f"AR(1) trend correction, {int(np.isfinite(x).sum())} of {len(x)} years"
+        agree(f"{label}: p-value", "separate transcription", p[0, 0], case["p"], 1e-9)
+        agree(f"{label}: variance factor (relative)", "exact variance for AR(1) data",
+              diag["variance_correction"][0, 0] / case["exact_factor"], 1, 0.05)
 
 
 def test_idw_and_temporal_interpolation():
@@ -189,11 +202,12 @@ def _covers(level, truth):
     return level["ci95_low"] <= truth <= level["ci95_high"]
 
 
-def sim_grid(seed, phi, trend_cells):
+def sim_grid(seed, phi, trend_cells, persistence="ar1"):
     """Annual grids of 200 independent cells, 40 years."""
     x = _ar1(np.random.default_rng(seed), 40, phi, 200)
     x[:, :trend_cells] += 0.12 * np.arange(40)[:, None]
-    out = run_spatial_fdr_analysis(cube_input=x.reshape(40, 10, 20).tolist(), time_step_years=1.0, correction_method="bh")
+    out = run_spatial_fdr_analysis(cube_input=x.reshape(40, 10, 20).tolist(), time_step_years=1.0, correction_method="bh",
+                                   temporal_autocorr_correction=persistence)
     raw = np.array(out["grid"]["raw_significant"], bool).ravel()
     fdr = np.array(out["grid"]["fdr_significant"], bool).ravel()
     return raw[trend_cells:].mean(), fdr[trend_cells:].sum() / max(1, fdr.sum())
@@ -247,12 +261,17 @@ def pool():
 
 
 def test_gridded_trends(pool):
-    for phi, gate in ((0.0, (0.025, 0.09)), (0.3, (0.05, 0.18)), (0.6, (0.1, 0.32))):
-        runs = pool.starmap(sim_grid, [(s, phi, 0) for s in range(8)])
-        behaves("Gridded Mann-Kendall, Hamed-Rao", f"40 years, no trend, phi {phi}", "false positives", [r[0] for r in runs], gate)
-    runs = pool.starmap(sim_grid, [(s, 0.0, 60) for s in range(12)])
-    behaves("Spatial FDR (Benjamini-Hochberg)", "30% of cells trending, phi 0; share of discoveries that are false",
-            "false positives", [r[1] for r in runs], (0.01, 0.09))
+    for phi in (0.0, 0.3, 0.6):
+        runs = pool.starmap(sim_grid, [(s, phi, 0) for s in range(12)])
+        behaves("Gridded Mann-Kendall, AR(1) persistence (default)", f"40 years, no trend, phi {phi}", "false positives",
+                [r[0] for r in runs], (0.01, 0.085))
+    runs = pool.starmap(sim_grid, [(s, 0.6, 0, "hamed_rao") for s in range(8)])
+    behaves("Gridded Mann-Kendall, Hamed-Rao (optional)", "40 years, no trend, phi 0.6", "false positives",
+            [r[0] for r in runs], (0.1, 0.32))
+    for phi in (0.0, 0.6):
+        runs = pool.starmap(sim_grid, [(s, phi, 60) for s in range(12)])
+        behaves("Spatial FDR (Benjamini-Hochberg)", f"30% of cells trending, phi {phi}; share of discoveries that are false",
+                "false positives", [r[1] for r in runs], (0.0, 0.09))
 
 
 def test_extreme_value_intervals(pool):
@@ -281,7 +300,7 @@ def test_forecast_and_kriging_intervals(pool):
 @pytest.fixture(scope="module", autouse=True)
 def report():
     yield
-    if len(BEHAVIOUR) < 9:  # part of the suite was deselected: keep the full report
+    if len(BEHAVIOUR) < 12:  # part of the suite was deselected: keep the full report
         return
     lines = [
         "# How the backend methods behave",

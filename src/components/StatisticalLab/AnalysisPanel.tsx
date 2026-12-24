@@ -122,7 +122,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
       id: 'trend',
       label: 'Trend & Seasonal MK',
       icon: <TrendingUp className="w-4 h-4 text-gold-400" />,
-      desc: 'Seasonal MK, Hamed-Rao, TFPW, Sen slope & reversal point',
+      desc: 'Seasonal MK, persistence corrections, Sen slope & reversal point',
     },
     {
       id: 'extremes',
@@ -331,7 +331,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
                 onChange={e => setTrendMethod(e.target.value as SeasonalMKMethod)}
                 className="w-full bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-silver-100"
               >
-                <option value="hirsch_slack">Hirsch-Slack (recommended; Hamed-Rao for annual data)</option>
+                <option value="hirsch_slack">Recommended: Hirsch-Slack, or AR(1) for annual data</option>
                 <option value="hamed_rao">Hamed-Rao (persistence between years only)</option>
                 <option value="tfpw">Trend-free pre-whitening</option>
                 <option value="standard">None (assumes independent values)</option>

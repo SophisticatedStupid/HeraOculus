@@ -59,13 +59,27 @@ describe('trend tests', () => {
   check('Seasonal Kendall, no correction', '30 years, no trend, phi 0.6', 'false positives', [0.2, 0.5], 400, r =>
     seasonalMannKendall(monthly(r, 30, 0.6), 12, 'standard').pValue < 0.05);
 
-  const HR = 'Mann-Kendall, Hamed-Rao (default, annual)';
-  const hr = (x: number[]) => seasonalMannKendall(x, 1, 'hamed_rao').pValue < 0.05;
-  for (const [phi, gate] of [[0, FP], [0.3, [0.05, 0.16]], [0.6, [0.1, 0.3]]] as [number, [number, number]][]) {
-    check(HR, `40 years, no trend, phi ${phi}`, 'false positives', gate, 800, r => hr(ar1(r, 40, phi)));
+  const AR = 'Mann-Kendall, AR(1) persistence (default, annual)';
+  const found = (x: number[], method: 'ar1' | 'hamed_rao') => seasonalMannKendall(x, 1, method).pValue < 0.05;
+  for (const years of [20, 40]) {
+    for (const phi of [0, 0.3, 0.6, 0.8]) {
+      check(AR, `${years} years, no trend, phi ${phi}`, 'false positives', [0.005, 0.085], 1500, r =>
+        found(ar1(r, years, phi), 'ar1'));
+    }
   }
-  check(HR, '40 years, trend 0.05 SD/year, phi 0.3', 'power', [0.6, 1], 400, r =>
-    hr(ar1(r, 40, 0.3).map((e, i) => e + 0.05 * i)));
+  check(AR, '40 years with 25% missing, no trend, phi 0.6', 'false positives', [0.005, 0.085], 1500, r =>
+    found(ar1(r, 40, 0.6).map((v, i) => (i % 4 === 2 ? NaN : v)), 'ar1'));
+  check(AR, '40 years, no trend, AR(2) noise (0.3, 0.2)', 'false positives', [0.02, 0.15], 1500, r => {
+    const x = [r(), r()];
+    for (let i = 2; i < 100; i++) x.push(0.3 * x[i - 1] + 0.2 * x[i - 2] + r());
+    return found(x.slice(60), 'ar1');
+  });
+  check(AR, '40 years, trend 0.05 SD/year, phi 0.3', 'power', [0.45, 1], 600, r =>
+    found(ar1(r, 40, 0.3).map((e, i) => e + 0.05 * i), 'ar1'));
+  for (const [phi, gate] of [[0.3, [0.05, 0.16]], [0.6, [0.1, 0.3]]] as [number, [number, number]][]) {
+    check('Mann-Kendall, Hamed-Rao (optional)', `40 years, no trend, phi ${phi}`, 'false positives', gate, 800, r =>
+      found(ar1(r, 40, phi), 'hamed_rao'));
+  }
 
   for (const phi of [0, 0.6]) {
     check('Slope ± 1.96 standard errors (Explorer)', `20 years monthly, trend 0.05/year, phi ${phi}`, 'coverage',

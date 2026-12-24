@@ -11,6 +11,7 @@ import { detectOutliers, runDiagnostics } from '../src/services/statistics/diagn
 import { twoSampleTTest } from '../src/services/statistics/inferential';
 import { multipleOLS, robustIRLS } from '../src/services/statistics/regression';
 import {
+  ar1Persistence,
   cusumChangePoint,
   fitGEV,
   kolmogorovSurvival,
@@ -52,6 +53,29 @@ describe('trend tests', () => {
       if (c.factor > 1) expect(r.pValue).toBeCloseTo(c.p, 5);
     }
     expect(ref.hamed_rao.some((c: { factor: number }) => c.factor > 1)).toBe(true);
+  });
+
+  it('AR(1) persistence correction matches an independent transcription and the exact variance', () => {
+    for (const c of ref.ar1_trend) {
+      const x = series(c.x);
+      const fit = ar1Persistence(x);
+      expect(fit.rho).toBeCloseTo(c.rho, 9);
+      expect(relative(fit.varianceFactor, c.factor)).toBeLessThan(1e-9);
+      expect(relative(fit.varianceFactor, c.exact_factor)).toBeLessThan(0.05);
+      const r = seasonalMannKendall(x, 1, 'ar1');
+      expect(r.s).toBe(c.s);
+      expect(r.degreesOfFreedom).toBeCloseTo(c.df, 9);
+      expect(relative(r.pValue, c.p)).toBeLessThan(1e-6);
+    }
+    expect(ref.ar1_trend.some((c: { rho: number }) => c.rho > 0.4)).toBe(true);
+  });
+
+  it('AR(1) correction says when it cannot be applied', () => {
+    expect(seasonalMannKendall([1, 2, 3, 4, 5, 6], 1, 'ar1').warnings?.join()).toMatch(/fewer than 8/);
+    expect(seasonalMannKendall(Array.from({ length: 60 }, (_, i) => i % 12), 12, 'ar1').warnings?.join()).toMatch(/Hirsch-Slack/);
+    const persistent = ref.hamed_rao[1].x;
+    expect(seasonalMannKendall(persistent, 1, 'hamed_rao').warnings?.join()).toMatch(/too many trends/);
+    expect(seasonalMannKendall(persistent, 1, 'ar1').warnings).toBeUndefined();
   });
 
   it('Hirsch-Slack matches the reference, with and without gaps', () => {

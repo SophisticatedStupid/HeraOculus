@@ -227,7 +227,7 @@ function toMonthlyGrid(points: TimeSeriesPoint[], valueAt: (i: number) => number
  * Hirsch & Slack (1984) correction for month-to-month persistence. Months are
  * compared only with the same month in other years, so no anomaly baseline is
  * involved, and calendar gaps are respected. Series with one value per year use
- * the Hamed & Rao (1998) test instead.
+ * the Mann-Kendall test with an AR(1) persistence correction (ar1Persistence).
  */
 export function calculateSeasonalTrendTest(points: TimeSeriesPoint[]): SeasonalMKResult & { label: string } {
   const valid = points.filter(p => p.raw !== null && isFinite(p.raw));
@@ -237,7 +237,7 @@ export function calculateSeasonalTrendTest(points: TimeSeriesPoint[]): SeasonalM
     const last = Math.max(...valid.map(p => p.year));
     const annual = new Array<number>(last - first + 1).fill(NaN);
     for (const p of valid) annual[p.year - first] = p.raw as number;
-    return { ...seasonalMannKendall(annual, 1, 'hamed_rao'), label: 'Mann-Kendall (Hamed-Rao)' };
+    return { ...seasonalMannKendall(annual, 1, 'ar1'), label: 'Mann-Kendall (AR(1) persistence)' };
   }
   const grid = toMonthlyGrid(points, i => points[i].raw as number);
   const years = Math.floor(grid.length / 12);

@@ -230,7 +230,7 @@ export interface SpatialFdrRequest {
   seed?: number;
   timestamps?: string[];
   time_step_years?: number;
-  temporal_autocorr_correction?: 'none' | 'hamed_rao';
+  temporal_autocorr_correction?: 'none' | 'hamed_rao' | 'ar1';
 }
 
 export interface SpatialFdrResponse {

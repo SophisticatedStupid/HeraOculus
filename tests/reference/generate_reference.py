@@ -262,6 +262,36 @@ out["mauna_loa"] = {
     "seasonal_sen_per_year": float(np.nanmedian(pair)),
 }
 
+# ---- AR(1) persistence correction for annual trends. No library offers it, so
+# this is a separate transcription, plus the exact variance of S for Gaussian
+# AR(1) data (Hamed 2008) that its variance factor approximates.
+out["ar1_trend"] = []
+for n, phi, slope, gaps in [(20, 0.5, 0.0, 0), (40, 0.6, 0.05, 0), (40, 0.0, 0.03, 0), (45, 0.5, 0.05, 6)]:
+    x = np.round(ar1(n, phi) + slope * np.arange(n), 6)
+    if gaps:
+        x[rng.choice(np.arange(1, n - 1), gaps, replace=False)] = np.nan
+    t = np.flatnonzero(np.isfinite(x))
+    obs, m = x[t], len(t)
+    y = pd.Series(x - st.theilslopes(obs, t).slope * np.arange(n))
+    y -= y.mean()
+    adjacent = (y * y.shift(1)).dropna()
+    r1 = adjacent.mean() * (m - 1) / (y**2).sum()
+    rho = float(np.clip((m * r1 + 2) / (m - 4), 0, 0.95))
+    k = np.arange(1, m)
+    weights = (m - k) * (m - k - 1) * (m - k - 2.0)
+    factor = 1 + 2 * (weights * 6 / np.pi * np.arcsin(rho**k / 2)).sum() / (m * (m - 1) * (m - 2))
+    i, j = np.triu_indices(m, 1)
+    c = rho ** np.abs(np.subtract.outer(np.arange(m), np.arange(m)))
+    cross = c[np.ix_(j, j)] - c[np.ix_(i, j)] - c[np.ix_(j, i)] + c[np.ix_(i, i)]
+    scale = np.sqrt(2 * (1 - c[i, j]))
+    exact = (2 / np.pi * np.arcsin(np.clip(cross / np.outer(scale, scale), -1, 1))).sum()
+    base = m * (m - 1) * (2 * m + 5) / 18
+    s = float(np.sign(obs[j] - obs[i]).sum())
+    dof = max(2.0, m * (1 - rho) / (1 + rho) - 2)
+    z = (s - np.sign(s)) / np.sqrt(base * factor)
+    out["ar1_trend"].append({"x": clean(x), "s": s, "rho": rho, "factor": float(factor), "exact_factor": float(exact / base),
+                             "df": float(dof), "p": float(2 * st.t.sf(abs(z), dof))})
+
 target = Path(__file__).with_name("statistics.json")
 if "--check" not in sys.argv:
     target.write_text(json.dumps(out) + "\n")

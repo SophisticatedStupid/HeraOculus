@@ -88,6 +88,8 @@ class SpatialFdrRequest(BaseModel):
     """Run vectorized Mann-Kendall across a 3D (T, H, W) spatio-temporal grid.
 
     Temporal autocorrelation correction (per pixel, independent of spatial FDR):
+      - "ar1" (default): persistence modelled as AR(1) with a bias-corrected lag-1
+        estimate; keeps false alarms near 5% on short records.
       - "none": no correction; standard MK assumes temporal independence.
       - "hamed_rao": Hamed & Rao (1998) variance modification using detrended
         rank autocorrelation at consecutive-year lags. Missing/invalid data and
@@ -117,9 +119,9 @@ class SpatialFdrRequest(BaseModel):
         gt=0.0,
         description="Uniform time step between samples in years (e.g. 1/12 for monthly). If provided, temporal slope is computed on the correct decimal-year coordinate.",
     )
-    temporal_autocorr_correction: Literal["none", "hamed_rao"] = Field(
-        default="hamed_rao",
-        description="Temporal autocorrelation correction applied per-pixel before FDR. Options: 'none' (standard MK assumes independence); 'hamed_rao' (Hamed & Rao 1998 variance correction for autocorrelation).",
+    temporal_autocorr_correction: Literal["none", "hamed_rao", "ar1"] = Field(
+        default="ar1",
+        description="Temporal autocorrelation correction applied per-pixel before FDR. Options: 'ar1' (AR(1) persistence, bias-corrected; best on short records); 'none' (standard MK assumes independence); 'hamed_rao' (Hamed & Rao 1998 variance correction for autocorrelation).",
     )
 
 

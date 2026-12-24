@@ -114,5 +114,5 @@ def test_uploaded_cube_gets_no_invented_coordinates():
     cube = np.random.default_rng(0).normal(size=(15, 3, 4)).tolist()
     res = run_spatial_fdr_analysis(cube_input=cube, time_step_years=1.0)
     assert res["grid"]["latitudes"] is None and res["grid"]["longitudes"] is None
-    assert res["autocorrelation"]["temporal_correction"] == "hamed_rao"
-    assert SpatialFdrRequest().temporal_autocorr_correction == "hamed_rao"
+    assert res["autocorrelation"]["temporal_correction"] == "ar1"
+    assert SpatialFdrRequest().temporal_autocorr_correction == "ar1"

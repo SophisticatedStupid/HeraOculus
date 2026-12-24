@@ -438,15 +438,17 @@ export interface SeasonalMKResult {
   z: number;
   pValue: number;
   tau: number;
-  method: 'standard' | 'hamed_rao' | 'tfpw' | 'hirsch_slack';
+  method: 'standard' | 'hamed_rao' | 'tfpw' | 'hirsch_slack' | 'ar1';
   seasonCount: number;
   /**
    * Variance correction factor applied to the S statistic.
-   * For Hamed-Rao (n/n*) and Hirsch-Slack this is a variance ratio, not a correlation.
+   * For Hamed-Rao (n/n*), AR(1) and Hirsch-Slack this is a variance ratio, not a correlation.
    * For TFPW this is undefined (the correction is via pre-whitening, not a variance multiplier).
    * Undefined when no correction was applied.
    */
   autocorrelationCorrection?: number;
+  /** AR(1) method only: the p-value refers z to a t distribution with these degrees of freedom. */
+  degreesOfFreedom?: number;
   /**
    * TFPW lag-1 autocorrelation diagnostic (mean across seasons with sufficient consecutive pairs).
    * This is a correlation coefficient, NOT a variance multiplier. Only present for TFPW.

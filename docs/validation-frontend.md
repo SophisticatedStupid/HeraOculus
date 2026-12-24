@@ -27,10 +27,19 @@ AR(1) phi is the correlation between neighbouring values (persistence).
 | Seasonal Kendall, Hirsch-Slack (default, monthly) | 30 years, no trend, phi 0.8 | false positives | 8.5% ± 2.2% | 600 | 2.5% to 10.0% | LIMITATION: too many false alarms |
 | Seasonal Kendall, Hirsch-Slack (default, monthly) | 30 years, trend 0.03 SD/year, phi 0.3 | power | 87.0% ± 3.8% | 300 | 60.0% to 100.0% | - |
 | Seasonal Kendall, no correction | 30 years, no trend, phi 0.6 | false positives | 31.3% ± 4.5% | 400 | 20.0% to 50.0% | LIMITATION: too many false alarms |
-| Mann-Kendall, Hamed-Rao (default, annual) | 40 years, no trend, phi 0 | false positives | 4.0% ± 1.4% | 800 | 2.5% to 7.5% | OK |
-| Mann-Kendall, Hamed-Rao (default, annual) | 40 years, no trend, phi 0.3 | false positives | 12.4% ± 2.3% | 800 | 5.0% to 16.0% | LIMITATION: too many false alarms |
-| Mann-Kendall, Hamed-Rao (default, annual) | 40 years, no trend, phi 0.6 | false positives | 20.1% ± 2.8% | 800 | 10.0% to 30.0% | LIMITATION: too many false alarms |
-| Mann-Kendall, Hamed-Rao (default, annual) | 40 years, trend 0.05 SD/year, phi 0.3 | power | 82.3% ± 3.7% | 400 | 60.0% to 100.0% | - |
+| Mann-Kendall, AR(1) persistence (default, annual) | 20 years, no trend, phi 0 | false positives | 2.4% ± 0.8% | 1500 | 0.5% to 8.5% | Conservative |
+| Mann-Kendall, AR(1) persistence (default, annual) | 20 years, no trend, phi 0.3 | false positives | 4.2% ± 1.0% | 1500 | 0.5% to 8.5% | OK |
+| Mann-Kendall, AR(1) persistence (default, annual) | 20 years, no trend, phi 0.6 | false positives | 5.9% ± 1.2% | 1500 | 0.5% to 8.5% | OK |
+| Mann-Kendall, AR(1) persistence (default, annual) | 20 years, no trend, phi 0.8 | false positives | 7.0% ± 1.3% | 1500 | 0.5% to 8.5% | OK |
+| Mann-Kendall, AR(1) persistence (default, annual) | 40 years, no trend, phi 0 | false positives | 3.7% ± 1.0% | 1500 | 0.5% to 8.5% | OK |
+| Mann-Kendall, AR(1) persistence (default, annual) | 40 years, no trend, phi 0.3 | false positives | 4.8% ± 1.1% | 1500 | 0.5% to 8.5% | OK |
+| Mann-Kendall, AR(1) persistence (default, annual) | 40 years, no trend, phi 0.6 | false positives | 5.8% ± 1.2% | 1500 | 0.5% to 8.5% | OK |
+| Mann-Kendall, AR(1) persistence (default, annual) | 40 years, no trend, phi 0.8 | false positives | 4.8% ± 1.1% | 1500 | 0.5% to 8.5% | OK |
+| Mann-Kendall, AR(1) persistence (default, annual) | 40 years with 25% missing, no trend, phi 0.6 | false positives | 2.8% ± 0.8% | 1500 | 0.5% to 8.5% | OK |
+| Mann-Kendall, AR(1) persistence (default, annual) | 40 years, no trend, AR(2) noise (0.3, 0.2) | false positives | 10.4% ± 1.5% | 1500 | 2.0% to 15.0% | LIMITATION: too many false alarms |
+| Mann-Kendall, AR(1) persistence (default, annual) | 40 years, trend 0.05 SD/year, phi 0.3 | power | 54.5% ± 4.0% | 600 | 45.0% to 100.0% | - |
+| Mann-Kendall, Hamed-Rao (optional) | 40 years, no trend, phi 0.3 | false positives | 14.4% ± 2.4% | 800 | 5.0% to 16.0% | LIMITATION: too many false alarms |
+| Mann-Kendall, Hamed-Rao (optional) | 40 years, no trend, phi 0.6 | false positives | 18.9% ± 2.7% | 800 | 10.0% to 30.0% | LIMITATION: too many false alarms |
 | Slope ± 1.96 standard errors (Explorer) | 20 years monthly, trend 0.05/year, phi 0 | coverage | 97.2% ± 2.0% | 250 | 90.0% to 99.0% | OK |
 | Slope ± 1.96 standard errors (Explorer) | 20 years monthly, trend 0.05/year, phi 0.6 | coverage | 92.8% ± 3.2% | 250 | 85.0% to 98.0% | OK |
 | Trend acceleration flag | 20 years monthly, no curvature, phi 0.3 | false positives | 5.0% ± 2.1% | 400 | 1.0% to 10.0% | OK |

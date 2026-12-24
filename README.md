@@ -307,7 +307,7 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **Raster analysis** uses joint validity masking; nodata/NaN/Inf pixels are never zero-filled or included in volumes/areas.
 - **Synthetic demo data** is used as fallback when no live source covers a query location; it is clearly labeled `isLiveNasa: false` / `provenanceType: synthetic_demo` and never presented as a successful live measurement.
 - **Known statistical limits** (measured in [docs/validation-frontend.md](docs/validation-frontend.md) and [docs/validation-methods.md](docs/validation-methods.md)):
-  - Annual and gridded trend tests (Hamed-Rao, 40 values) give roughly 12-15% false alarms at persistence 0.3 and 20-23% at 0.6, not 5%.
+  - Annual and gridded trend tests model persistence as AR(1), which keeps false alarms near 5%. Noise with longer memory still gives about 10%, and a real trend is harder to detect: 40 years at persistence 0.3 with a trend of 0.05 SD/year is found about 55% of the time. The optional Hamed-Rao method gives 14-19% false alarms on such records.
   - Pettitt and CUSUM assume independent values; persistence of 0.6 gives about 40% false alarms.
   - GEV 95% return-level intervals from 40 annual maxima contain the true value about 85-90% of the time.
 

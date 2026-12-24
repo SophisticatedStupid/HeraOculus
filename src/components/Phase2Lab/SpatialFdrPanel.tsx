@@ -35,7 +35,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
   const [res, setRes] = useState<SpatialFdrResponse | null>(null);
   const [inspectedCell, setInspectedCell] = useState<{ r: number; c: number } | null>(null);
   const [cubeTimeStep, setCubeTimeStep] = useState(1.0);
-  const [tempAutocorrCorr, setTempAutocorrCorr] = useState<'none' | 'hamed_rao'>('hamed_rao');
+  const [tempAutocorrCorr, setTempAutocorrCorr] = useState<'none' | 'hamed_rao' | 'ar1'>('ar1');
 
   // Auto-detect time step from selected region preset or manual override
 
@@ -149,11 +149,12 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
           <span className="block text-silver-500 font-semibold">Temporal Autocorr. Correction</span>
           <select
             value={tempAutocorrCorr}
-            onChange={(e) => setTempAutocorrCorr(e.target.value as 'none' | 'hamed_rao')}
+            onChange={(e) => setTempAutocorrCorr(e.target.value as 'none' | 'hamed_rao' | 'ar1')}
             className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
           >
-            <option value="none">None (MK Independence)</option>
-            <option value="hamed_rao">Hamed-Rao (1998) Variance</option>
+            <option value="none">None (assumes independent values)</option>
+            <option value="ar1">AR(1) persistence (recommended)</option>
+            <option value="hamed_rao">Hamed-Rao (1998) variance</option>
           </select>
         </label>
 

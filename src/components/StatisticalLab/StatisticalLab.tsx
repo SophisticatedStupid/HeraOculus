@@ -100,9 +100,9 @@ export interface LabResultsBundle {
   };
 }
 
-/** Hirsch-Slack corrects between seasons, so annual series fall back to Hamed-Rao. */
+/** Hirsch-Slack corrects between seasons, so annual series use the AR(1) correction. */
 const trendMethodFor = (method: AnalysisConfig['trendMethod'], seasonLength: number) =>
-  seasonLength === 1 && method === 'hirsch_slack' ? 'hamed_rao' : method;
+  seasonLength === 1 && method === 'hirsch_slack' ? 'ar1' : method;
 
 interface StatisticalLabProps {
   onSendToPhase2?: (payload: { name: string; dates: string[]; values: (number | null)[] }) => void;

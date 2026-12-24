@@ -13,6 +13,14 @@ Trend tests and GEV fits have their own accuracy report in [validation.md](valid
 | Ordinary kriging, spherical: variance | covariance-form solution | 6.2e-15 | 1e-06 |
 | Ordinary kriging, gaussian: prediction | covariance-form solution | 3.9e-14 | 1e-06 |
 | Ordinary kriging, gaussian: variance | covariance-form solution | 4.9e-14 | 1e-06 |
+| AR(1) trend correction, 20 of 20 years: p-value | separate transcription | 5.6e-17 | 1e-09 |
+| AR(1) trend correction, 20 of 20 years: variance factor (relative) | exact variance for AR(1) data | 7.2e-03 | 0.05 |
+| AR(1) trend correction, 40 of 40 years: p-value | separate transcription | 0.0e+00 | 1e-09 |
+| AR(1) trend correction, 40 of 40 years: variance factor (relative) | exact variance for AR(1) data | 1.6e-03 | 0.05 |
+| AR(1) trend correction, 40 of 40 years: p-value | separate transcription | 0.0e+00 | 1e-09 |
+| AR(1) trend correction, 40 of 40 years: variance factor (relative) | exact variance for AR(1) data | 3.8e-03 | 0.05 |
+| AR(1) trend correction, 39 of 45 years: p-value | separate transcription | 1.1e-16 | 1e-09 |
+| AR(1) trend correction, 39 of 45 years: variance factor (relative) | exact variance for AR(1) data | 7.4e-03 | 0.05 |
 | Inverse distance weighting | direct formula | 3.6e-15 | 1e-09 |
 | Temporal linear gap filling, uneven dates | numpy.interp | 0.0e+00 | 1e-09 |
 | Land-cover transition counts | scikit-learn confusion matrix | 0.0e+00 | 0 |
@@ -34,10 +42,12 @@ Data with a known answer is simulated repeatedly. False positives should be near
 
 | Method | Simulated data | Measures | Result | Runs | Gate | Verdict |
 |---|---|---|---|---:|---|---|
-| Gridded Mann-Kendall, Hamed-Rao | 40 years, no trend, phi 0.0 | false positives | 7.4% ± 2.1% | 8 | 2.5% to 9.0% | OK |
-| Gridded Mann-Kendall, Hamed-Rao | 40 years, no trend, phi 0.3 | false positives | 14.5% ± 1.4% | 8 | 5.0% to 18.0% | LIMITATION: too many false alarms |
-| Gridded Mann-Kendall, Hamed-Rao | 40 years, no trend, phi 0.6 | false positives | 22.8% ± 1.9% | 8 | 10.0% to 32.0% | LIMITATION: too many false alarms |
-| Spatial FDR (Benjamini-Hochberg) | 30% of cells trending, phi 0; share of discoveries that are false | false positives | 7.0% ± 1.9% | 12 | 1.0% to 9.0% | OK |
+| Gridded Mann-Kendall, AR(1) persistence (default) | 40 years, no trend, phi 0.0 | false positives | 3.3% ± 0.8% | 12 | 1.0% to 8.5% | OK |
+| Gridded Mann-Kendall, AR(1) persistence (default) | 40 years, no trend, phi 0.3 | false positives | 4.3% ± 0.6% | 12 | 1.0% to 8.5% | OK |
+| Gridded Mann-Kendall, AR(1) persistence (default) | 40 years, no trend, phi 0.6 | false positives | 4.5% ± 0.9% | 12 | 1.0% to 8.5% | OK |
+| Gridded Mann-Kendall, Hamed-Rao (optional) | 40 years, no trend, phi 0.6 | false positives | 22.8% ± 1.9% | 8 | 10.0% to 32.0% | LIMITATION: too many false alarms |
+| Spatial FDR (Benjamini-Hochberg) | 30% of cells trending, phi 0.0; share of discoveries that are false | false positives | 1.4% ± 0.8% | 12 | 0.0% to 9.0% | Conservative |
+| Spatial FDR (Benjamini-Hochberg) | 30% of cells trending, phi 0.6; share of discoveries that are false | false positives | 4.4% ± 2.9% | 12 | 0.0% to 9.0% | OK |
 | GEV return-level 95% interval | 40 annual maxima, 20- and 100-year levels | coverage | 90.0% ± 7.3% | 60 | 75.0% to 97.0% | LIMITATION: too narrow |
 | Peaks-over-threshold 95% interval | 10 years daily, 20- and 100-year levels | coverage | 95.8% ± 4.8% | 60 | 83.0% to 99.0% | OK |
 | Bayesian AR(1) slope, 95% interval | 60 years, phi 0.0 | coverage | 97.5% ± 4.9% | 40 | 85.0% to 100.0% | OK |

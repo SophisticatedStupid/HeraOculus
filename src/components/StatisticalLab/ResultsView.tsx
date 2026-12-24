@@ -26,6 +26,7 @@ const TREND_METHOD_LABELS = {
   hamed_rao: 'Hamed-Rao',
   tfpw: 'pre-whitened',
   hirsch_slack: 'Hirsch-Slack',
+  ar1: 'AR(1) persistence',
 } as const;
 
 /** Assumption and data caveats that belong next to a result. */
