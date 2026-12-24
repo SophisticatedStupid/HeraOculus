@@ -663,10 +663,12 @@ export function pettittChangePoint(
   let cpIndex = 0;
   let runningU = 0;
 
+  // U_t compares every value up to t with every value after it. Moving t by one
+  // adds the new value's comparisons with the whole series, both sides.
   for (let t = 1; t < n; t++) {
     let count = 0;
     const gt = groupIds[t - 1];
-    for (let j = t; j < n; j++) {
+    for (let j = 0; j < n; j++) {
       count += tieSign(values[j], values[t - 1], groupIds[j], gt);
     }
     runningU += count;

@@ -451,6 +451,86 @@
       "status": "PASS"
     },
     {
+      "method": "Mann-Kendall",
+      "series": "real_mauna_loa_co2_annual_mean",
+      "statistic": "Z",
+      "ours": 9.4398093,
+      "reference": 9.4398093,
+      "abs_diff": 0.0,
+      "tolerance": 1e-06,
+      "status": "PASS"
+    },
+    {
+      "method": "Mann-Kendall",
+      "series": "real_mauna_loa_co2_annual_mean",
+      "statistic": "p",
+      "ours": 0.0,
+      "reference": 0.0,
+      "abs_diff": 0.0,
+      "tolerance": 1e-06,
+      "status": "PASS"
+    },
+    {
+      "method": "Mann-Kendall",
+      "series": "real_mauna_loa_co2_annual_mean",
+      "statistic": "S",
+      "ours": 903.0,
+      "reference": 903.0,
+      "abs_diff": 0.0,
+      "tolerance": 0.0,
+      "status": "PASS"
+    },
+    {
+      "method": "Mann-Kendall",
+      "series": "real_mauna_loa_co2_annual_mean",
+      "statistic": "var_S",
+      "ours": 9130.33333333,
+      "reference": 9130.33333333,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "status": "PASS"
+    },
+    {
+      "method": "Theil-Sen",
+      "series": "real_mauna_loa_co2_annual_mean",
+      "statistic": "slope",
+      "ours": 1.37633929,
+      "reference": 1.37633929,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "status": "PASS"
+    },
+    {
+      "method": "Hamed-Rao MK",
+      "series": "real_mauna_loa_co2_annual_mean",
+      "statistic": "Z",
+      "ours": 4.46533452,
+      "reference": 4.47043566,
+      "abs_diff": 0.00510114,
+      "tolerance": 0.05,
+      "status": "PASS"
+    },
+    {
+      "method": "Hamed-Rao MK",
+      "series": "real_mauna_loa_co2_annual_mean",
+      "statistic": "p",
+      "ours": 7.99e-06,
+      "reference": 7.81e-06,
+      "abs_diff": 1.9e-07,
+      "tolerance": 0.02,
+      "status": "PASS"
+    },
+    {
+      "method": "Hamed-Rao MK",
+      "series": "real_mauna_loa_co2_annual_mean",
+      "statistic": "var_S_ratio",
+      "ours": 4.46908324,
+      "reference": 4.45888986,
+      "abs_diff": 0.01019337,
+      "tolerance": 0.1,
+      "status": "PASS"
+    },
+    {
       "method": "GEV",
       "series": "synthetic_gev_block_1",
       "statistic": "shape_xi",
@@ -567,6 +647,46 @@
       "ours": 3.9721,
       "reference": 3.97173788,
       "abs_diff": 0.00036212,
+      "tolerance": 0.01,
+      "status": "PASS"
+    },
+    {
+      "method": "GEV",
+      "series": "real_mauna_loa_co2_annual_max",
+      "statistic": "shape_xi",
+      "ours": -0.1253,
+      "reference": -0.12527391,
+      "abs_diff": 2.609e-05,
+      "tolerance": 0.0005,
+      "status": "PASS"
+    },
+    {
+      "method": "GEV",
+      "series": "real_mauna_loa_co2_annual_max",
+      "statistic": "location_mu",
+      "ours": 2.617,
+      "reference": 2.61702898,
+      "abs_diff": 2.898e-05,
+      "tolerance": 0.001,
+      "status": "PASS"
+    },
+    {
+      "method": "GEV",
+      "series": "real_mauna_loa_co2_annual_max",
+      "statistic": "scale_sigma",
+      "ours": 0.713,
+      "reference": 0.71300671,
+      "abs_diff": 6.71e-06,
+      "tolerance": 0.001,
+      "status": "PASS"
+    },
+    {
+      "method": "GEV",
+      "series": "real_mauna_loa_co2_annual_max",
+      "statistic": "return_level_T50",
+      "ours": 4.8178,
+      "reference": 4.81764964,
+      "abs_diff": 0.00015036,
       "tolerance": 0.01,
       "status": "PASS"
     }

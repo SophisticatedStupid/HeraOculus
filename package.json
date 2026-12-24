@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "validate": "vitest run --config vitest.validation.config.ts",
     "lint": "tsc --noEmit"
   },
   "devDependencies": {

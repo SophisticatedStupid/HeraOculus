@@ -96,7 +96,7 @@ export function dagostinoTest(values: number[]): {
   const y = sqrtB1 * Math.sqrt(((n + 1) * (n + 3)) / (6 * (n - 2)));
   const beta2 = (3 * (n * n + 27 * n - 70) * (n + 1) * (n + 3)) / ((n - 2) * (n + 5) * (n + 7) * (n + 9));
   const w2 = -1 + Math.sqrt(2 * (beta2 - 1));
-  const delta = 1 / Math.sqrt(Math.max(1e-10, Math.log(w2)));
+  const delta = 1 / Math.sqrt(Math.max(1e-10, 0.5 * Math.log(w2)));
   const alpha = Math.sqrt(2 / Math.max(1e-10, w2 - 1));
   const z1 = delta * Math.asinh(y / alpha);
 
@@ -231,7 +231,7 @@ export function ljungBoxTest(
   return { q, pValue: Math.max(0, Math.min(1, pValue)), df: h };
 }
 
-/** Breusch-Pagan test for heteroskedasticity */
+/** Breusch-Pagan (1979) test for heteroskedasticity, assuming normal errors (not Koenker's variant). */
 export function breuschPaganTest(
   residuals: number[],
   X: number[][]

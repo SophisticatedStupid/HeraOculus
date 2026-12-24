@@ -16,7 +16,7 @@ from app.services.bayesian_service import (
 )
 
 try:
-    import arviz_stats as _azs
+    from arviz_stats.base import array_stats as _azs
 
     HAS_ARVIZ = True
 except ImportError:  # pragma: no cover - reference dependency may be absent

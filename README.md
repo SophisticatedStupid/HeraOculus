@@ -230,6 +230,19 @@ python -m pytest tests/ -v
 npm run test
 ```
 
+### Scientific validation
+
+Every pull request also runs a validation job that compares results with SciPy, statsmodels, pymannkendall, lmoments3, scikit-learn and ArviZ, and simulates data with known answers to measure false alarms, power and interval coverage. It includes real observations (Mauna Loa CO2, 1959-2001) and needs no network.
+
+```bash
+npm run validate                                        # about 30 s
+pip install -r backend/requirements-validation.txt -c backend/constraints.txt
+python tests/reference/generate_reference.py --check
+cd backend && python -m pytest tests/validation         # about 90 s on 4 cores
+```
+
+Reports: [browser statistics](docs/validation-frontend.md), [backend methods](docs/validation-methods.md), [trend and GEV accuracy](docs/validation.md).
+
 ### Type check / lint
 
 ```bash
@@ -293,7 +306,10 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **Bayesian MCMC** convergence diagnostics (R-hat, ESS) are reported per parameter; unconverged chains are flagged, not hidden.
 - **Raster analysis** uses joint validity masking; nodata/NaN/Inf pixels are never zero-filled or included in volumes/areas.
 - **Synthetic demo data** is used as fallback when no live source covers a query location; it is clearly labeled `isLiveNasa: false` / `provenanceType: synthetic_demo` and never presented as a successful live measurement.
-- No scientific claims of validation against external reference datasets are made beyond the unit/regression tests in `tests/` and `backend/tests/`.
+- **Known statistical limits** (measured in [docs/validation-frontend.md](docs/validation-frontend.md) and [docs/validation-methods.md](docs/validation-methods.md)):
+  - Annual and gridded trend tests (Hamed-Rao, 40 values) give roughly 12-15% false alarms at persistence 0.3 and 20-23% at 0.6, not 5%.
+  - Pettitt and CUSUM assume independent values; persistence of 0.6 gives about 40% false alarms.
+  - GEV 95% return-level intervals from 40 annual maxima contain the true value about 85-90% of the time.
 
 ## Directory structure
 

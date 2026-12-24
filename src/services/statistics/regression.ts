@@ -347,7 +347,7 @@ export function nonlinearRegression(
 
     if (model === 'exponential') {
       theta = [Math.max(1e-3, y[0] - yMin + 0.1 * ySpan), 0.25, yMin - 0.05 * ySpan];
-      bounds = [[1e-4, 20 * ySpan], [-8.0, 8.0], [yMin - 5 * ySpan, yMax + 2 * ySpan]];
+      bounds = [[-20 * ySpan, 20 * ySpan], [-8.0, 8.0], [yMin - 5 * ySpan, yMax + 2 * ySpan]];
       fNorm = (ui, p) => p[2] + p[0] * Math.exp(Math.max(-20, Math.min(20, p[1] * ui)));
     } else if (model === 'power') {
       theta = [ySpan, 1.0, yMin];
@@ -362,6 +362,29 @@ export function nonlinearRegression(
 
     const sse = (p: number[]) =>
       u.reduce((acc, ui, idx) => acc + (y[idx] - fNorm(ui, p)) ** 2, 0);
+
+    // A single starting point often ends in a poor local fit. For fixed shape
+    // parameters the scale and offset are a straight-line fit, so scan the shapes
+    // and start from the best one.
+    const scan = (lo: number, hi: number, steps: number) =>
+      Array.from({ length: steps }, (_, i) => lo + ((hi - lo) * i) / (steps - 1));
+    const shapes =
+      model === 'logistic'
+        ? scan(-24, 24, 25).flatMap(k => scan(-0.4, 1.4, 19).map(u0 => [k, u0]))
+        : scan(bounds[1][0], bounds[1][1], 40).map(b => [b]);
+    const offsetAt = bounds.length - 1;
+    const clamp = (p: number[]) => p.map((v, j) => Math.max(bounds[j][0], Math.min(bounds[j][1], v)));
+    for (const shape of shapes) {
+      const g = u.map(ui => fNorm(ui, [1, ...shape, 0]));
+      const gMean = g.reduce((s, v) => s + v, 0) / n;
+      const sgg = g.reduce((s, v) => s + (v - gMean) ** 2, 0);
+      if (!(sgg > 1e-20)) continue;
+      const scale = g.reduce((s, v, i) => s + (v - gMean) * (y[i] - yMean), 0) / sgg;
+      const start = [scale, ...shape, 0];
+      start[offsetAt] = yMean - scale * gMean;
+      const bounded = clamp(start);
+      if (sse(bounded) < sse(theta)) theta = bounded;
+    }
 
     let lambda = 1e-2;
     let bestErr = sse(theta);
