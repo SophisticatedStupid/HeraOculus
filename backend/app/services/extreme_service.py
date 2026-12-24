@@ -51,7 +51,8 @@ def _infer_temporal_frequency(
     """Infer temporal frequency from timestamps or explicit metadata.
 
     Returns a dict describing:
-      frequency: one of "daily", "monthly", "annual", "irregular", "unknown"
+      frequency: one of "daily", "monthly", "annual", "regular" (any other
+                 constant spacing), "irregular", "unknown"
       source: "metadata", "inferred", or "default"
       obs_per_year: expected observations per year
       median_spacing_days: median gap between consecutive points
@@ -106,18 +107,18 @@ def _infer_temporal_frequency(
 
     # Regularity threshold: CV < 0.3 means "regular enough" to classify
     if cv < 0.3:
-        if median_spacing <= 1.5:
+        if 0.9 <= median_spacing <= 1.5:
             frequency = "daily"
             obs_per_year = 365.25
-        elif median_spacing <= 62.0:  # 28-62 days covers monthly variants
+        elif 25.0 <= median_spacing <= 35.0:
             frequency = "monthly"
             obs_per_year = 12.0
-        elif median_spacing <= 400.0:
+        elif 330.0 <= median_spacing <= 400.0:
             frequency = "annual"
             obs_per_year = 1.0
-        else:
-            frequency = "irregular"
-            obs_per_year = None
+        else:  # hourly, weekly, quarterly, ...: regular, without a name
+            frequency = "regular"
+            obs_per_year = 365.25 / median_spacing
     else:
         frequency = "irregular"
         obs_per_year = None
@@ -180,8 +181,17 @@ def _analyze_temporal_axis(
     }
 
     if dates is None or len(dates) == 0:
+        if observation_frequency is not None and observation_frequency != "irregular":
+            info = _infer_temporal_frequency(np.array([]), explicit_freq=observation_frequency)
+            result["frequency"] = info["frequency"]
+            result["source"] = "metadata"
+            result["obs_per_year"] = info["obs_per_year"]
+            result["exposure_years"] = round(n_valid / info["obs_per_year"], 4)
+            notes.append(f"No timestamps supplied; spacing taken as {observation_frequency} from the request.")
+            return result
+        result["return_period_unit"] = "blocks"
         notes.append("No timestamps supplied; cannot determine temporal frequency.")
-        notes.append("Return periods are expressed in 'years' but cannot be justified annually.")
+        notes.append("Return periods are counted in blocks, not years.")
         return result
 
     # Parse dates
@@ -231,14 +241,12 @@ def _analyze_temporal_axis(
     else:
         result["coverage_ratio"] = None
 
-    # Exposure duration (years actually covered by valid observations)
-    # For irregular data: use span_years as exposure (conservative).
-    # For regular data: exposure = span_years (valid slots counted via coverage).
-    if result["span_years"] is not None:
-        if freq_info["frequency"] == "irregular" or freq_info["obs_per_year"] is None:
-            result["exposure_years"] = round(result["span_years"], 4)
-        else:
-            result["exposure_years"] = round(result["span_years"], 4)
+    # Exposure: time actually observed. Each valid value of a regular series
+    # stands for one sampling interval, so gaps do not count as observed time.
+    if freq_info["obs_per_year"]:
+        result["exposure_years"] = round(n_valid / freq_info["obs_per_year"], 4)
+    elif result["span_years"] is not None:
+        result["exposure_years"] = result["span_years"]
 
     # Gap detection for regular frequencies
     n_gaps = 0
@@ -271,7 +279,7 @@ def _analyze_temporal_axis(
         if freq_info["frequency"] == "irregular":
             notes.append("Irregular sampling detected; return periods carry additional uncertainty.")
         if n_gaps > 0:
-            notes.append(f"{n_gaps} gap(s) detected in the observation period; exposure may be overstated.")
+            notes.append(f"{n_gaps} gap(s) detected in the observation period.")
 
     return result
 
@@ -289,6 +297,63 @@ def _block_duration_years(
     if obs_per_year is None or obs_per_year <= 0:
         return None
     return block_size / obs_per_year
+
+
+def _block_maxima(
+    arr: np.ndarray,
+    dates: Optional[list[str]],
+    block_size: int,
+    obs_per_year: Optional[float],
+) -> tuple[list[float], list[str], float, int]:
+    """Split a series into blocks: (maxima, labels, block length, blocks dropped).
+
+    With dates, a block length of about one year (or irregular sampling) means
+    calendar years; any other length means consecutive time windows of
+    ``block_size`` sampling intervals. Block length is in years, or 1.0 (one
+    block) when no time basis is known. Blocks with fewer than two thirds of
+    their expected values are dropped, since their maximum is biased low.
+    """
+    duration = _block_duration_years(block_size, obs_per_year)
+    groups: dict[int, list[int]] = {}
+    if dates is not None and len(dates) == len(arr):
+        dates_arr, _ = _parse_date_strings(dates)
+        index = pd.DatetimeIndex(dates_arr)
+        if duration is None or abs(duration - 1.0) < 0.05:
+            duration = 1.0
+            keys = index.year.to_numpy()
+            expected = float(obs_per_year) if obs_per_year else float(np.median(np.unique(keys, return_counts=True)[1]))
+            label = str
+        else:
+            if (obs_per_year or 0) <= 12.0:
+                step = round(12.0 * duration)  # whole months
+                months = index.year.to_numpy() * 12 + index.month.to_numpy() - 1
+                keys = (months - months.min()) // max(1, step)
+            else:
+                days = (index - index.min()).total_seconds().to_numpy() / 86400.0
+                keys = np.floor(days / (duration * 365.25) + 1e-9).astype(int)
+            expected = float(block_size)
+            label = None
+        for i, key in enumerate(keys):
+            groups.setdefault(int(key), []).append(i)
+    else:
+        expected = float(block_size)
+        label = lambda key: f"Block {key + 1}"  # noqa: E731
+        for i in range((len(arr) // block_size) * block_size):
+            groups.setdefault(i // block_size, []).append(i)
+
+    maxima: list[float] = []
+    labels: list[str] = []
+    dropped = 0
+    for key in sorted(groups):
+        members = groups[key]
+        vals = arr[members]
+        vals = vals[np.isfinite(vals)]
+        if len(vals) == 0 or len(vals) < (2.0 / 3.0) * expected - 1e-9:
+            dropped += 1
+            continue
+        maxima.append(float(np.max(vals)))
+        labels.append(label(key) if label is not None else str(dates[members[0]])[:10])
+    return maxima, labels, duration if duration is not None else 1.0, dropped
 
 
 def _bootstrap_return_ci(
@@ -357,7 +422,7 @@ def run_extreme_value_analysis(
     *,
     dates: Optional[list[str]] = None,
     mode: Literal["gev_block_maxima", "gpd_pot"] = "gev_block_maxima",
-    block_size: int = 12,
+    block_size: Optional[int] = None,
     observation_frequency: Optional[str] = None,
     threshold_quantile: float = 0.85,
     return_periods: Optional[list[float]] = None,
@@ -367,12 +432,13 @@ def run_extreme_value_analysis(
     Return periods are expressed in **years**. The temporal interpretation depends on
     the detected observation frequency:
 
-      * Daily data   : block_size should be ~365 (annual maxima from daily blocks).
-      * Monthly data : block_size should be 12 (annual maxima from monthly blocks).
-      * Annual data  : block_size should be 1 (each observation is a yearly maximum).
+      * ``block_size`` counts observations per block. When omitted, blocks are one
+        year long (annual maxima), or 12 values if the sampling rate is unknown.
+      * Without dates or a stated frequency, return periods count blocks, not years.
 
-    If dates are supplied, the actual observation period is used to compute exposure
-    duration rather than assuming `len(values) / block_size` years.
+    A fit needs at least 5 usable blocks. With fewer, a ValueError is raised: the
+    block length defines what a return period means, so it is never changed
+    silently.
     """
     periods = return_periods or [2.0, 5.0, 10.0, 20.0, 50.0, 100.0]
     arr = np.array([np.nan if v is None else float(v) for v in values], dtype=float)
@@ -385,45 +451,25 @@ def run_extreme_value_analysis(
     obs_per_year = temporal["obs_per_year"]
     exposure_years = temporal["exposure_years"]
 
+    if block_size is None:
+        block_size = max(1, round(obs_per_year)) if obs_per_year else 12
+
     if mode == "gev_block_maxima":
-        # Determine effective block duration in years
-        block_duration = _block_duration_years(block_size, obs_per_year)
-
-        # If dates supplied, build blocks by time; otherwise fall back to positional blocks
-        block_maxima: list[float] = []
-        block_labels: list[str] = []
-
-        if dates is not None and len(dates) == len(arr):
-            # Build blocks grouped by year (or by detected frequency block)
-            dates_arr, _ = _parse_date_strings(dates)
-            # Group by calendar year for annual maxima semantics
-            years = pd.DatetimeIndex(dates_arr.astype("datetime64[ns]")).year
-            unique_years = np.unique(years)
-            for yr in unique_years:
-                mask = years == yr
-                yearly_vals = arr[mask]
-                yearly_ok = yearly_vals[np.isfinite(yearly_vals)]
-                if len(yearly_ok) >= max(2, int(block_size // 3)):
-                    block_maxima.append(float(np.max(yearly_ok)))
-                    block_labels.append(str(yr))
-        else:
-            # Positional blocks (legacy behavior), respecting block_size
-            n_blocks = len(arr) // block_size
-            for b in range(n_blocks):
-                sl = arr[b * block_size : (b + 1) * block_size]
-                sl_ok = sl[np.isfinite(sl)]
-                if len(sl_ok) >= max(2, block_size // 3):
-                    block_maxima.append(float(np.max(sl_ok)))
-                    if dates and b * block_size < len(dates):
-                        block_labels.append(str(dates[b * block_size])[:4])
-                    else:
-                        block_labels.append(f"Block {b + 1}")
-
+        block_maxima, block_labels, d, n_dropped = _block_maxima(arr, dates, block_size, obs_per_year)
         if len(block_maxima) < 5:
-            # Adaptive fallback chunking into 6-8 blocks when total length is modest
-            chunk = max(2, len(valid) // 8)
-            block_maxima = [float(np.max(valid[i : i + chunk])) for i in range(0, len(valid) - chunk + 1, chunk)]
-            block_labels = [f"Block {i + 1}" for i in range(len(block_maxima))]
+            unit = "year" if temporal["return_period_unit"] == "years" else "block"
+            raise ValueError(
+                f"Extreme-value analysis needs at least 5 usable blocks, but this series gives {len(block_maxima)} "
+                f"(block length {d:.3g} {unit}, {n_dropped} dropped as incomplete). Use a longer record, shorter "
+                "blocks, or the peaks-over-threshold method."
+            )
+        if n_dropped:
+            temporal["warnings"].append(f"{n_dropped} block(s) dropped with less than two thirds of their values.")
+        if len(block_maxima) < 20:
+            temporal["warnings"].append(
+                f"Only {len(block_maxima)} blocks: the shape parameter is poorly constrained and long return "
+                "periods are extrapolation."
+            )
 
         bm = np.asarray(block_maxima, dtype=float)
         c, loc, scale = stats.genextreme.fit(bm)
@@ -432,7 +478,6 @@ def run_extreme_value_analysis(
         ks_stat, ks_p = stats.kstest(bm, "genextreme", args=(c, loc, scale))
 
         # Return level: p = 1 - d/T where d = block duration in years
-        d = block_duration if block_duration is not None else 1.0
         levels = [
             float(stats.genextreme.ppf(max(1e-6, min(0.99999, 1.0 - d / max(T, d + 1e-6))), c, loc=loc, scale=scale))
             for T in periods
@@ -487,7 +532,7 @@ def run_extreme_value_analysis(
             "temporal": {
                 "frequency": temporal["frequency"],
                 "frequency_source": temporal["source"],
-                "block_duration_years": round(block_duration, 4) if block_duration is not None else None,
+                "block_duration_years": round(d, 4) if temporal["return_period_unit"] == "years" else None,
                 "obs_per_year": obs_per_year,
                 "span_years": temporal["span_years"],
                 "exposure_years": temporal["exposure_years"],
@@ -508,7 +553,11 @@ def run_extreme_value_analysis(
     threshold = float(np.quantile(valid, threshold_quantile))
     exceedances = valid[valid > threshold] - threshold
     if len(exceedances) < 5:
-        threshold = float(np.quantile(valid, 0.70))
+        temporal["warnings"].append(
+            f"Fewer than 5 values exceed the {threshold_quantile:.2f} quantile; the 0.70 quantile was used instead."
+        )
+        threshold_quantile = 0.70
+        threshold = float(np.quantile(valid, threshold_quantile))
         exceedances = valid[valid > threshold] - threshold
     if len(exceedances) < 4:
         raise ValueError("Insufficient exceedances above threshold for GPD fit.")
@@ -523,8 +572,7 @@ def run_extreme_value_analysis(
         # Fallback: no temporal basis; use observations-per-block assumption, flagged.
         rate_per_year = len(exceedances) / max(len(arr) / float(block_size), 1.0)
         temporal["warnings"].append(
-            "exposure_years could not be determined; exceedance rate uses len/block_size "
-            "assumption and may not represent an annual rate."
+            f"Observation period unknown; the exceedance rate and return periods are per block of {block_size} values."
         )
 
     levels = []

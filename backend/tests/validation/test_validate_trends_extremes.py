@@ -7,7 +7,7 @@ implementations:
 * Theil-Sen (Sen's) slope                 -> pymannkendall.sens_slope
 * Hamed-Rao (1998) autocorrelation-corrected MK
                                           -> pymannkendall.hamed_rao_modification_test
-* GEV block-maxima fit (shape/loc/scale)  -> scipy.stats.genextreme.fit
+* GEV block-maxima fit (shape/loc/scale)  -> maximum likelihood written out in this file
 
 Tested on a fixed set of seeded synthetic series and, when network is
 available, at least one real public dataset (NOAA Mauna Loa monthly CO2).
@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from scipy import stats
+from scipy import optimize, stats
 
 pytestmark = pytest.mark.network
 
@@ -59,12 +59,12 @@ TOL = {
     "hrao_p": 0.02,
     "hrao_z": 0.05,
     "hrao_var_s_ratio": 0.10,
-    # GEV: in-house calls scipy.stats.genextreme.fit directly, so parameters
-    # should match the reference to rounding precision.
-    "gev_xi": 1e-6,
-    "gev_mu": 1e-6,
-    "gev_sigma": 1e-6,
-    "gev_return_level": 1e-4,
+    # GEV: two independent optimisers on the same likelihood. The service rounds
+    # to 4 decimals and SciPy's default stopping tolerance is about 1e-4.
+    "gev_xi": 5e-4,
+    "gev_mu": 1e-3,
+    "gev_sigma": 1e-3,
+    "gev_return_level": 1e-2,
 }
 
 RESULTS: list[dict] = []  # one row per comparison
@@ -196,10 +196,37 @@ def _ref_hrao(values: np.ndarray) -> tuple[float, float, float]:
     return float(res.z), float(res.p), float(res.var_s)
 
 
-def _ref_gev(block_maxima: np.ndarray) -> tuple[float, float, float]:
-    """scipy.stats.genextreme.fit -> (c, loc, scale). xi = -c."""
-    c, loc, scale = stats.genextreme.fit(block_maxima)
-    return float(-c), float(loc), float(scale)
+def _ref_gev(block_maxima: np.ndarray) -> tuple[float, float, float, float]:
+    """Independent maximum-likelihood GEV fit: (xi, mu, sigma, 50-year level).
+
+    The likelihood is written out here and maximised with Nelder-Mead, so no
+    code is shared with the app, which uses scipy.stats.genextreme.
+    """
+    x = np.asarray(block_maxima, dtype=float)
+
+    def nll(theta: np.ndarray) -> float:
+        xi, mu, log_sigma = theta
+        z = (x - mu) / np.exp(log_sigma)
+        if abs(xi) < 1e-8:
+            return float(np.sum(log_sigma + z + np.exp(-z)))
+        w = 1.0 + xi * z
+        if np.any(w <= 0):
+            return np.inf
+        return float(np.sum(log_sigma + (1.0 + 1.0 / xi) * np.log(w) + w ** (-1.0 / xi)))
+
+    sigma0 = np.std(x) * np.sqrt(6) / np.pi
+    best = None
+    for xi0 in (-0.2, 0.05, 0.2):
+        start = np.array([xi0, np.mean(x) - 0.5772 * sigma0, np.log(sigma0)])
+        fit = optimize.minimize(
+            nll, start, method="Nelder-Mead", options={"xatol": 1e-9, "fatol": 1e-11, "maxiter": 20000, "maxfev": 20000}
+        )
+        if best is None or fit.fun < best.fun:
+            best = fit
+    xi, mu, sigma = float(best.x[0]), float(best.x[1]), float(np.exp(best.x[2]))
+    y = -np.log(1.0 - 1.0 / 50.0)
+    level = mu - sigma * np.log(y) if abs(xi) < 1e-8 else mu + sigma * (y ** (-xi) - 1.0) / xi
+    return xi, mu, sigma, float(level)
 
 
 # ---------------------------------------------------------------------------
@@ -209,9 +236,12 @@ def _ih_sen(values: np.ndarray, time: np.ndarray) -> float:
     return float(svc._sen_slope_1d(values, time))
 
 
-def _ih_gev(block_maxima: np.ndarray) -> tuple[float, float, float]:
-    c, loc, scale = stats.genextreme.fit(block_maxima)
-    return float(-c), float(loc), float(scale)
+def _ih_gev(block_maxima: np.ndarray) -> tuple[float, float, float, float]:
+    """The app's own GEV endpoint logic: (xi, mu, sigma, 50-year level)."""
+    dates = [str(1900 + i) for i in range(len(block_maxima))]
+    res = evs.run_extreme_value_analysis([float(v) for v in block_maxima], dates=dates, return_periods=[50.0])
+    par = res["parameters"]
+    return par["shape_xi"], par["location_mu"], par["scale_sigma"], res["return_levels"][0]["return_level"]
 
 
 def _ih_mk_full(vals: np.ndarray, time: np.ndarray, correct: bool) -> tuple[float, float, float, float]:
@@ -286,48 +316,24 @@ def _run_mk_sen_hrao(series: dict[str, tuple[np.ndarray, np.ndarray]]) -> None:
             )
 
 
+def _record_gev(name: str, maxima: np.ndarray) -> None:
+    ours, ref = _ih_gev(maxima), _ref_gev(maxima)
+    for i, (stat, tol) in enumerate(
+        [("shape_xi", "gev_xi"), ("location_mu", "gev_mu"), ("scale_sigma", "gev_sigma"), ("return_level_T50", "gev_return_level")]
+    ):
+        _record("GEV", name, stat, ours[i], ref[i], TOL[tol])
+
+
 def _run_gev(synthetic_blocks: list[np.ndarray], real_series: tuple[np.ndarray, np.ndarray] | None) -> None:
-    # Synthetic block maxima (GEV-suitable)
-    rng = np.random.default_rng(777)
     for i, bm in enumerate(synthetic_blocks):
-        name = f"synthetic_gev_block_{i + 1}"
-        xi_o, mu_o, sig_o = _ih_gev(np.asarray(bm, dtype=float))
-        xi_r, mu_r, sig_r = _ref_gev(np.asarray(bm, dtype=float))
-        _record("GEV", name, "shape_xi", xi_o, xi_r, TOL["gev_xi"])
-        _record("GEV", name, "location_mu", mu_o, mu_r, TOL["gev_mu"])
-        _record("GEV", name, "scale_sigma", sig_o, sig_r, TOL["gev_sigma"])
-        # return level at T=50, block duration = 1 year
-        d = 1.0
-        p = max(1e-6, min(0.99999, 1.0 - d / 50.0))
-        c = -xi_o
-        rl_o = float(stats.genextreme.ppf(p, c, loc=mu_o, scale=sig_o))
-        c_r = -xi_r
-        rl_r = float(stats.genextreme.ppf(p, c_r, loc=mu_r, scale=sig_r))
-        _record("GEV", name, "return_level_T50", rl_o, rl_r, TOL["gev_return_level"])
+        _record_gev(f"synthetic_gev_block_{i + 1}", np.asarray(bm, dtype=float))
 
     # Real public dataset -> annual maxima of monthly CO2 (block duration 1 yr)
     if real_series is not None:
         dates, vals = real_series
         years = np.floor(dates).astype(int)
-        annual_max = []
-        for yr in np.unique(years):
-            seg = vals[years == yr]
-            if seg.size >= 2:
-                annual_max.append(float(np.max(seg)))
-        if len(annual_max) >= 5:
-            name = "real_mauna_loa_co2_annual_max"
-            xi_o, mu_o, sig_o = _ih_gev(np.asarray(annual_max, dtype=float))
-            xi_r, mu_r, sig_r = _ref_gev(np.asarray(annual_max, dtype=float))
-            _record("GEV", name, "shape_xi", xi_o, xi_r, TOL["gev_xi"])
-            _record("GEV", name, "location_mu", mu_o, mu_r, TOL["gev_mu"])
-            _record("GEV", name, "scale_sigma", sig_o, sig_r, TOL["gev_sigma"])
-            d = 1.0
-            p = max(1e-6, min(0.99999, 1.0 - d / 50.0))
-            rl_o = float(stats.genextreme.ppf(p, -xi_o, loc=mu_o, scale=sig_o))
-            rl_r = float(stats.genextreme.ppf(p, -xi_r, loc=mu_r, scale=sig_r))
-            _record("GEV", name, "return_level_T50", rl_o, rl_r, TOL["gev_return_level"])
-        else:
-            print("[real-dataset] insufficient annual maxima for GEV:", len(annual_max))
+        annual_max = [float(np.max(vals[years == yr])) for yr in np.unique(years) if np.sum(years == yr) >= 2]
+        _record_gev("real_mauna_loa_co2_annual_max", np.asarray(annual_max))
 
 
 # ---------------------------------------------------------------------------
@@ -349,6 +355,12 @@ def write_markdown(out_path: Path) -> None:
     lines.append("implementations on seeded synthetic series and (when network is available) a")
     lines.append("real public dataset (NOAA Mauna Loa monthly CO2).")
     lines.append("")
+    if any(r["series"].startswith("real_") for r in RESULTS):
+        lines.append("Real dataset: included in this run.")
+    else:
+        lines.append("Real dataset: **NOT included in this run** (NOAA was unreachable). Only synthetic")
+        lines.append("series were compared; rerun with network access to add it.")
+    lines.append("")
     lines.append("## Documented tolerances")
     lines.append("")
     lines.append("Tolerances are fixed and are never loosened to hide a mismatch. Any row")
@@ -361,7 +373,7 @@ def write_markdown(out_path: Path) -> None:
     lines.append("")
     lines.append("- Mann-Kendall / Theil-Sen / Hamed-Rao: [`pymannkendall`](https://pypi.org/project/pymannkendall/) "
                  "(original_test, sens_slope, hamed_rao_modification_test)")
-    lines.append("- GEV: [`scipy.stats.genextreme.fit`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.genextreme.html)")
+    lines.append("- GEV: a separate maximum-likelihood fit (own likelihood, Nelder-Mead); the app itself uses SciPy")
     lines.append("")
     lines.append("## Results")
     lines.append("")

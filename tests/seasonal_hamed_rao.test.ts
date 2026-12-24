@@ -18,7 +18,6 @@ import {
 import {
   hamedRaoCorrection,
   seasonalMannKendall,
-  senSlopeExact,
 } from '../src/services/statistics/timeseries';
 
 const SEASON_LENGTH = 12;
@@ -46,72 +45,11 @@ function buildMonthly(
   return vals;
 }
 
-/** Average ranks with ties (independent re-implementation for cross-check). */
-function averageRanks(values: number[]): number[] {
-  const indexed = values.map((v, i) => ({ v, i }));
-  indexed.sort((a, b) => a.v - b.v);
-  const ranks = new Array(values.length);
-  let i = 0;
-  while (i < indexed.length) {
-    let j = i;
-    while (j < indexed.length && indexed[j].v === indexed[i].v) j++;
-    const avgRank = (i + j - 1) / 2 + 1;
-    for (let k = i; k < j; k++) ranks[indexed[k].i] = avgRank;
-    i = j;
-  }
-  return ranks;
-}
-
-/** Independent recomputation of the Hamed-Rao per-lag rho using same-season
- *  pairing by scanning (no year-only map).  Used to verify that the
- *  index-map-based implementation pairs exactly the intended observations. */
-function independentHamedRaoRho(
-  vals: number[],
-  seasonLength: number
-): number[] {
-  const n = vals.length;
-  const validObs = vals
-    .map((v, i) => ({
-      year: Math.floor(i / seasonLength),
-      season: i % seasonLength,
-      idx: i,
-      value: v,
-    }))
-    .filter((o) => !isNaN(o.value) && isFinite(o.value));
-  const mLen = validObs.length;
-  if (mLen < 6) return [];
-  const years = validObs.map((o) => o.year);
-  const valuesArr = validObs.map((o) => o.value);
-  const beta = senSlopeExact(valuesArr, years);
-  const detrended = validObs.map((o) => o.value - beta * o.year);
-  const ranks = averageRanks(detrended);
-  const meanRank = ranks.reduce((a, b) => a + b, 0) / mLen;
-  const centered = ranks.map((r) => r - meanRank);
-  const denom = centered.reduce((s, r) => s + r * r, 0);
-  const out: number[] = [];
-  if (denom <= 1e-12) return out;
-  const maxLag = Math.min(12, Math.floor(mLen / 4));
-  for (let lag = 1; lag <= maxLag; lag++) {
-    let num = 0;
-    let pairCount = 0;
-    const step = lag * seasonLength;
-    for (let i = 0; i < mLen; i++) {
-      const partner = validObs.findIndex(
-        (o) => o.idx === validObs[i].idx + step
-      );
-      if (partner >= 0) {
-        num += centered[i] * centered[partner];
-        pairCount++;
-      }
-    }
-    out.push(pairCount > 0 ? num / denom : 0);
-  }
-  return out;
-}
-
 describe('seasonal Mann-Kendall / Hamed-Rao temporal indexing', () => {
   it('independent seasonal observations are not flagged as a trend', () => {
-    const vals = buildMonthly(20, () => lcg(7)());
+    const rand = lcg(7); // one generator: calling lcg(7)() per value gives a constant series
+    const vals = buildMonthly(20, rand);
+    expect(new Set(vals).size).toBeGreaterThan(200);
     const hr = hamedRaoCorrection(vals, SEASON_LENGTH);
     expect(hr.pValue).toBeGreaterThan(0.05);
     // Independent data => no autocorrelation correction applied.
@@ -127,8 +65,9 @@ describe('seasonal Mann-Kendall / Hamed-Rao temporal indexing', () => {
   });
 
   it('strong seasonal structure without a trend is not significant', () => {
+    const rand = lcg(11);
     const vals = buildMonthly(20, (y, m) =>
-      10 + 5 * Math.sin((2 * Math.PI * m) / SEASON_LENGTH) + 0.5 * lcg(11)()
+      10 + 5 * Math.sin((2 * Math.PI * m) / SEASON_LENGTH) + 0.5 * rand()
     );
     const hr = hamedRaoCorrection(vals, SEASON_LENGTH);
     expect(hr.pValue).toBeGreaterThan(0.05);
@@ -174,81 +113,47 @@ describe('seasonal Mann-Kendall / Hamed-Rao temporal indexing', () => {
     expect(hr.pValue).toBeLessThanOrEqual(1);
   });
 
-  it('same-season pairing captures within-season autocorrelation', () => {
-    const nYears = 20;
+  /** 40 years in which January carries over to the next January, and so on. */
+  function yearToYearPersistence(): number[] {
     const rand = lcg(999);
-    const vals: number[] = [];
-    let janState = 0;
-    for (let y = 0; y < nYears; y++) {
-      for (let m = 0; m < SEASON_LENGTH; m++) {
-        if (m === 0) {
-          janState = 0.9 * janState + rand() * 0.5; // strongly autocorrelated
-          vals.push(janState);
-        } else if (m === 1) {
-          vals.push(rand()); // independent noise
-        } else {
-          vals.push(0.0); // constant
-        }
-      }
-    }
+    const state = new Array<number>(SEASON_LENGTH).fill(0);
+    return buildMonthly(40, (_, m) => (state[m] = 0.8 * state[m] + rand()));
+  }
+
+  it('year-to-year persistence within a season inflates the variance', () => {
+    const vals = yearToYearPersistence();
     const std = seasonalMannKendall(vals, SEASON_LENGTH, 'standard');
     const hr = hamedRaoCorrection(vals, SEASON_LENGTH);
-    // Same-season pairing must detect January's lag-1 autocorrelation and
-    // inflate the variance relative to the standard test.
-    expect(hr.varS).toBeGreaterThan(std.varS);
-    expect(hr.autocorrelationCorrection).toBeGreaterThan(1.0);
-    // rho at lag 1 (same season, one year apart) must be clearly positive,
-    // reflecting January's year-over-year autocorrelation.
-    expect(hr.hamedRaoRhoDiagnostic?.[0]).toBeGreaterThan(0.2);
+    expect(hr.varS).toBeGreaterThan(1.5 * std.varS);
+    expect(hr.hamedRaoRhoDiagnostic?.[0]).toBeGreaterThan(0.4);
   });
 
-  it('cross-season observations are NOT paired (shuffle destroys signal)', () => {
-    const nYears = 20;
-    const rand = lcg(999);
-    const original: number[] = [];
-    let janState = 0;
-    for (let y = 0; y < nYears; y++) {
-      for (let m = 0; m < SEASON_LENGTH; m++) {
-        if (m === 0) {
-          janState = 0.9 * janState + rand() * 0.5;
-          original.push(janState);
-        } else if (m === 1) {
-          original.push(rand());
-        } else {
-          original.push(0.0);
-        }
+  it('observations of different seasons are never paired', () => {
+    // Permuting the years of each month independently destroys same-month
+    // persistence but keeps every value in its own calendar month.
+    const vals = yearToYearPersistence();
+    const rand = lcg(5);
+    const shuffled = [...vals];
+    for (let m = 0; m < SEASON_LENGTH; m++) {
+      for (let y = 39; y > 0; y--) {
+        const k = Math.floor((rand() + 0.5) * (y + 1));
+        const [a, b] = [y * SEASON_LENGTH + m, k * SEASON_LENGTH + m];
+        [shuffled[a], shuffled[b]] = [shuffled[b], shuffled[a]];
       }
     }
-    const base = hamedRaoCorrection(original, SEASON_LENGTH);
-    // Shuffle January and February within each year: this destroys January's
-    // same-season year-over-year autocorrelation while preserving the yearly
-    // structure, so cross-season pairing must not rescue it.
-    const shuffled = [...original];
-    for (let y = 0; y < nYears; y++) {
-      const janIdx = y * 12 + 0;
-      const febIdx = y * 12 + 1;
-      [shuffled[janIdx], shuffled[febIdx]] = [
-        shuffled[febIdx],
-        shuffled[janIdx],
-      ];
-    }
-    const shuffledHr = hamedRaoCorrection(shuffled, SEASON_LENGTH);
-    expect(shuffledHr.autocorrelationCorrection).toBeLessThanOrEqual(
-      base.autocorrelationCorrection
-    );
-    expect(shuffledHr.varS).toBeLessThanOrEqual(base.varS);
+    expect(Math.abs(hamedRaoCorrection(shuffled, SEASON_LENGTH).hamedRaoRhoDiagnostic![0])).toBeLessThan(0.15);
   });
 
-  it('Hamed-Rao rho matches an independent same-season pairing computation', () => {
-    const vals = buildMonthly(15, (y, m) =>
-      y + 0.3 * m + 0.8 * Math.sin((2 * Math.PI * m) / 12) + lcg(2024)()
-    );
-    const hr = hamedRaoCorrection(vals, SEASON_LENGTH);
-    const ref = independentHamedRaoRho(vals, SEASON_LENGTH);
-    expect(hr.hamedRaoRhoDiagnostic).toBeDefined();
-    expect(hr.hamedRaoRhoDiagnostic!.length).toBe(ref.length);
-    for (let i = 0; i < ref.length; i++) {
-      expect(hr.hamedRaoRhoDiagnostic![i]).toBeCloseTo(ref[i], 6);
-    }
+  it('the seasonal cycle itself does not change the result', () => {
+    // The earlier implementation ranked all months together, mistook the annual
+    // cycle for persistence and lost almost all power to detect a trend.
+    const rand = lcg(2024);
+    const noise = buildMonthly(20, (y) => 0.03 * y + rand());
+    const withCycle = noise.map((v, i) => v + 50 * Math.sin((2 * Math.PI * i) / 12));
+    const a = hamedRaoCorrection(noise, SEASON_LENGTH);
+    const b = hamedRaoCorrection(withCycle, SEASON_LENGTH);
+    expect(b.s).toBe(a.s);
+    expect(b.varS).toBeCloseTo(a.varS, 6);
+    expect(b.pValue).toBeLessThan(0.001);
   });
 });

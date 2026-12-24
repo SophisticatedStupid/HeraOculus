@@ -45,6 +45,7 @@ export const RasterChangePanel: React.FC = () => {
   const [windowSize, setWindowSize] = useState(5);
   const [thresholdDb, setThresholdDb] = useState(3.0);
   const [thresholdMode, setThresholdMode] = useState<'fixed' | 'otsu'>('fixed');
+  const [sarUnits, setSarUnits] = useState<'auto' | 'linear' | 'db'>('auto');
   const [sarFiles, setSarFiles] = useState<{ before: File | null; after: File | null }>({
     before: null,
     after: null,
@@ -85,6 +86,7 @@ export const RasterChangePanel: React.FC = () => {
               window_size: windowSize,
               threshold_db: thresholdDb,
               threshold_mode: thresholdMode,
+              input_units: sarUnits,
             })
           );
         } else {
@@ -391,6 +393,19 @@ export const RasterChangePanel: React.FC = () => {
               Run SAR Ratio
             </button>
 
+            <label className="text-[11px] text-silver-300 space-y-1 lg:col-span-6">
+              <span className="block text-silver-500 font-semibold">Units of uploaded backscatter</span>
+              <select
+                value={sarUnits}
+                onChange={(e) => setSarUnits(e.target.value as 'auto' | 'linear' | 'db')}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
+              >
+                <option value="auto">Detect from the values</option>
+                <option value="linear">Linear power</option>
+                <option value="db">Decibels (dB)</option>
+              </select>
+            </label>
+
             <label className="text-[11px] text-silver-300 space-y-1 lg:col-span-3">
               <span className="block text-silver-500 font-semibold">Optional Pre-Event SAR GeoTIFF</span>
               <input
@@ -429,7 +444,7 @@ export const RasterChangePanel: React.FC = () => {
                 <MetricTile
                   label="Threshold"
                   value={sarRes.threshold_mode === "fixed" ? `Fixed (±${sarRes.user_threshold_db} dB)` : `Otsu (${sarRes.otsu_suggested_threshold_db} dB)`}
-                  sub={`Applied: ±${sarRes.applied_threshold_db} dB`}
+                  sub={`Applied: ±${sarRes.applied_threshold_db} dB · input ${sarRes.input_units === 'db' ? 'in dB' : 'in linear power'}${sarRes.input_units_source === 'detected' ? ' (detected)' : ''}`}
                   accent="text-gold-300"
                 />
                 <MetricTile

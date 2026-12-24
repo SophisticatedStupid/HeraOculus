@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { DataIngestion, DataColumn } from './DataIngestion';
+import { DataIngestion } from './DataIngestion';
+import {
+  DataColumn,
+  ParsedTable,
+  TimeAxis,
+  senSlopeOf,
+  toRegularSeries,
+  toTrendInput,
+} from '../../services/csvTable';
 import { AnalysisPanel, AnalysisConfig } from './AnalysisPanel';
 import { ResultsView } from './ResultsView';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
@@ -17,8 +25,8 @@ import {
   nonlinearRegression,
   pcaAnalysis,
   seasonalMannKendall,
-  senSlopeExact,
   trendAcceleration,
+  deseasonalize,
   fitGEV,
   pettittChangePoint,
   cusumChangePoint,
@@ -68,9 +76,13 @@ export interface LabResultsBundle {
   pca?: PCAResult;
   trend?: SeasonalMKResult & {
     slope: number;
+    slopeUnit: string;
+    notes: string[];
+    accelerationP?: number;
     acceleration?: number;
     isAccelerating?: boolean;
-    reversalPoint?: number;
+    /** Label of the midpoint at which the slope changes sign. */
+    reversalPoint?: string;
   };
   gev?: GEVResult;
   changePoint?: ChangePointResult;
@@ -88,12 +100,19 @@ export interface LabResultsBundle {
   };
 }
 
+/** Hirsch-Slack corrects between seasons, so annual series fall back to Hamed-Rao. */
+const trendMethodFor = (method: AnalysisConfig['trendMethod'], seasonLength: number) =>
+  seasonLength === 1 && method === 'hirsch_slack' ? 'hamed_rao' : method;
+
 interface StatisticalLabProps {
   onSendToPhase2?: (payload: { name: string; dates: string[]; values: (number | null)[] }) => void;
 }
 
 export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }) => {
   const [columns, setColumns] = useState<DataColumn[]>([]);
+  const [time, setTime] = useState<TimeAxis | null>(null);
+  const [timeNote, setTimeNote] = useState<string>('');
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [datasetName, setDatasetName] = useState<string>('No Data Loaded');
   const [activeTab, setActiveTab] = useState<'data' | 'analysis' | 'diagnostics'>('data');
 
@@ -103,8 +122,14 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
   const [outlierMethod, setOutlierMethod] = useState<'iqr' | 'zscore' | 'grubbs'>('iqr');
   const [isRunning, setIsRunning] = useState<boolean>(false);
 
-  const handleDataLoaded = (cols: DataColumn[], name: string) => {
-    setColumns(cols);
+  const handleDataLoaded = (table: ParsedTable, name: string) => {
+    setColumns(table.columns);
+    setTime(table.time);
+    setTimeNote(table.timeNote);
+    setLastConfig(null);
+    setAnalysisResults({});
+    setDiagnosticsResult(null);
+    setAnalysisError(null);
     setDatasetName(name);
     setActiveTab('analysis'); // Auto switch to analysis
   };
@@ -112,12 +137,17 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
   const handleRunAnalysis = async (config: AnalysisConfig) => {
     setIsRunning(true);
     setLastConfig(config);
+    setAnalysisError(null);
 
     try {
       const primaryCol = columns.find(c => c.name === config.primaryCol);
       if (!primaryCol) return;
 
+      // One entry per row, NaN where missing; the order-dependent methods below
+      // use `ordered`, which also has a slot for every absent month or year.
       const primaryVals = primaryCol.values;
+      const observed = primaryVals.filter(v => isFinite(v));
+      const ordered = time ? toRegularSeries(time, primaryVals) : null;
       const newResults: LabResultsBundle = {};
       let workerUsed = false;
       let totalWorkerMs = 0;
@@ -134,20 +164,20 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
         const [descExec, bootExec] = await Promise.all([
           runStatsWorkerTask<DescriptiveStats>(
             'descriptive',
-            { values: primaryVals },
-            () => computeDescriptiveStats(primaryVals)
+            { values: observed },
+            () => computeDescriptiveStats(observed)
           ),
           runStatsWorkerTask<BootstrapResult>(
             'bootstrap',
             {
-              values: primaryVals,
+              values: observed,
               statFn: config.bootstrapStat,
               B: config.bootstrapIter,
               alpha: config.alpha,
             },
             () =>
               bootstrapCI(
-                primaryVals,
+                observed,
                 config.bootstrapStat === 'median' ? medianFn : undefined,
                 config.bootstrapIter,
                 config.alpha
@@ -262,16 +292,19 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
           newResults.twoWayAnova = twoWayAnova(obs, factorCols[0].name, factorCols[1].name);
         } else {
           // Automatic epoch (Early vs Late) x Phase (Warm/Peak vs Cool/Trough) factorial design
-          const half = Math.floor(primaryVals.length / 2);
-          for (let i = 0; i < primaryVals.length; i++) {
-            if (!isFinite(primaryVals[i])) continue;
-            const mod = i % 12;
-            obs.push({
-              value: primaryVals[i],
-              levelA: i < half ? 'Early Epoch' : 'Late Epoch',
-              levelB: mod >= 3 && mod <= 8 ? 'Warm/Peak Season' : 'Cool/Shoulder Season',
-            });
+          const half = Math.floor((ordered?.values.length ?? 0) / 2);
+          if (!time || time.step === 'year' || !ordered) {
+            throw new Error('Select two factor columns. The automatic early/late by season design needs monthly or daily dates.');
           }
+          ordered.values.forEach((value, i) => {
+            if (!isFinite(value)) return;
+            const month = Number(ordered.labels[i].slice(5, 7));
+            obs.push({
+              value,
+              levelA: i < half ? 'Early half' : 'Late half',
+              levelB: month >= 4 && month <= 9 ? 'April-September' : 'October-March',
+            });
+          });
           newResults.twoWayAnova = twoWayAnova(obs, 'Epoch Half', 'Seasonal Phase');
         }
         setDiagnosticsResult(runDiagnostics(primaryVals, undefined, undefined, outlierMethod));
@@ -306,17 +339,21 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
       // 5b. Nonlinear Regression Curve Fitting (offloaded via statsWorker)
       else if (config.type === 'nonlinear') {
         const xCol = columns.find(c => config.secondaryCols[0] === c.name);
-        const xVals = xCol ? xCol.values : primaryVals.map((_, idx) => idx + 1);
+        const complete = primaryVals
+          .map((y, i) => ({ x: xCol ? xCol.values[i] : i + 1, y }))
+          .filter(p => isFinite(p.x) && isFinite(p.y));
+        const xVals = complete.map(p => p.x);
+        const yVals = complete.map(p => p.y);
         const nlExec = await runStatsWorkerTask<NonlinearRegressionResult>(
           'nonlinear',
-          { x: xVals, y: primaryVals, model: config.nonlinearModel },
-          () => nonlinearRegression(xVals, primaryVals, config.nonlinearModel)
+          { x: xVals, y: yVals, model: config.nonlinearModel },
+          () => nonlinearRegression(xVals, yVals, config.nonlinearModel)
         );
         workerUsed = nlExec.viaWorker;
         totalWorkerMs = nlExec.durationMs;
         workerTasks.push(`nonlinear(${config.nonlinearModel})`);
         newResults.nonlinear = nlExec.result;
-        setDiagnosticsResult(runDiagnostics(primaryVals, nlExec.result.residuals, undefined, outlierMethod));
+        setDiagnosticsResult(runDiagnostics(yVals, nlExec.result.residuals, undefined, outlierMethod));
       }
 
       // 6. PCA (offloaded via statsWorker)
@@ -345,21 +382,18 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
 
       // 7. Trend (offloaded via statsWorker: seasonalMK + theilSenFull) + Acceleration & Entropy
       else if (config.type === 'trend') {
-        const times = primaryVals.map((_, i) => i);
+        const input = toTrendInput(time, primaryVals, config.seasonLength);
+        const method = trendMethodFor(config.trendMethod, input.seasonLength);
         const [mkExec, slopeExec] = await Promise.all([
           runStatsWorkerTask<SeasonalMKResult>(
             'seasonalMK',
-            {
-              values: primaryVals,
-              seasonLength: config.seasonLength,
-              method: config.trendMethod,
-            },
-            () => seasonalMannKendall(primaryVals, config.seasonLength, config.trendMethod)
+            { values: input.values, seasonLength: input.seasonLength, method },
+            () => seasonalMannKendall(input.values, input.seasonLength, method)
           ),
           runStatsWorkerTask<number>(
             'theilSenFull',
-            { times, values: primaryVals },
-            () => senSlopeExact(primaryVals)
+            { values: deseasonalize(input.values, input.seasonLength), times: input.years },
+            () => senSlopeOf(input)
           ),
         ]);
 
@@ -367,13 +401,16 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
         totalWorkerMs = mkExec.durationMs + slopeExec.durationMs;
         workerTasks.push('seasonalMK', 'theilSenFull');
 
-        const accel = trendAcceleration(primaryVals);
+        const accel = trendAcceleration(input.values, input.seasonLength, config.alpha);
         newResults.trend = {
           ...mkExec.result,
           slope: slopeExec.result,
-          acceleration: accel.acceleration,
+          slopeUnit: input.slopeUnit,
+          notes: [...input.notes, ...(mkExec.result.warnings ?? [])],
+          acceleration: accel.acceleration * input.stepsPerUnit,
+          accelerationP: accel.pValue,
           isAccelerating: accel.isAccelerating,
-          reversalPoint: accel.reversalPoint,
+          reversalPoint: accel.reversalPoint === undefined ? undefined : input.labels[accel.reversalPoint],
         };
         newResults.entropy = {
           shannon: shannonEntropy(primaryVals),
@@ -386,8 +423,8 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
       else if (config.type === 'extremes') {
         const gevExec = await runStatsWorkerTask<GEVResult>(
           'gev',
-          { values: primaryVals, blockSize: config.gevBlockSize },
-          () => fitGEV(primaryVals, config.gevBlockSize)
+          { values: ordered?.values ?? primaryVals, blockSize: config.gevBlockSize },
+          () => fitGEV(ordered?.values ?? primaryVals, config.gevBlockSize)
         );
         workerUsed = gevExec.viaWorker;
         totalWorkerMs = gevExec.durationMs;
@@ -398,17 +435,18 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
 
       // 8. Change-Point (Pettitt via statsWorker + CUSUM comparison)
       else if (config.type === 'changepoint') {
+        const series = ordered?.values ?? primaryVals;
         const pettittExec = await runStatsWorkerTask<ChangePointResult>(
           'pettitt',
-          { values: primaryVals },
-          () => pettittChangePoint(primaryVals)
+          { values: series, dates: ordered?.labels },
+          () => pettittChangePoint(series, ordered?.labels)
         );
         workerUsed = pettittExec.viaWorker;
         totalWorkerMs = pettittExec.durationMs;
         workerTasks.push('pettitt');
 
         newResults.changePoint = pettittExec.result;
-        newResults.cusumChangePoint = cusumChangePoint(primaryVals);
+        newResults.cusumChangePoint = cusumChangePoint(series, ordered?.labels);
         setDiagnosticsResult(runDiagnostics(primaryVals));
       }
 
@@ -419,7 +457,12 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
           ...columns.filter(c => c.type === 'numeric' && config.secondaryCols.includes(c.name)),
         ];
         const items = targetCols.map(col => {
-          const mk = seasonalMannKendall(col.values, config.seasonLength, config.trendMethod);
+          const input = toTrendInput(time, col.values, config.seasonLength);
+          const mk = seasonalMannKendall(
+            input.values,
+            input.seasonLength,
+            trendMethodFor(config.trendMethod, input.seasonLength)
+          );
           return { name: col.name, tau: mk.tau, z: mk.z, rawP: mk.pValue };
         });
         const rawPValues = items.map(item => item.rawP);
@@ -442,7 +485,8 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
 
       setAnalysisResults(newResults);
     } catch (err) {
-      console.error('Analysis error:', err);
+      setAnalysisResults({});
+      setAnalysisError(err instanceof Error ? err.message : String(err));
     } finally {
       setIsRunning(false);
     }
@@ -536,11 +580,18 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
         <div className="space-y-6">
           <AnalysisPanel
             columns={columns}
+            time={time}
             onRunAnalysis={handleRunAnalysis}
             isRunning={isRunning}
           />
 
-          {lastConfig && primaryColObj && (
+          {analysisError && (
+            <div role="alert" className="p-3 bg-gold-400/10 border border-gold-400/40 rounded-xl text-xs text-gold-300">
+              This analysis could not be run: {analysisError}
+            </div>
+          )}
+
+          {lastConfig && primaryColObj && !analysisError && (
             <ResultsView
               config={lastConfig}
               data={{
@@ -549,18 +600,15 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
                 secondaryColsData: secondaryColsObj.map(c => ({ name: c.name, values: c.values })),
               }}
               results={analysisResults}
+              phase2Note={time ? undefined : `Forecasting needs real dates. ${timeNote}`}
               onSendToPhase2={
-                onSendToPhase2
+                onSendToPhase2 && time
                   ? () => {
-                      const dates = primaryColObj.values.map((_, idx) => {
-                        const yr = 2000 + Math.floor(idx / 12);
-                        const mo = (idx % 12) + 1;
-                        return `${yr}-${String(mo).padStart(2, '0')}`;
-                      });
+                      const series = toRegularSeries(time, primaryColObj.values);
                       onSendToPhase2({
                         name: `${datasetName} — ${primaryColObj.name}`,
-                        dates,
-                        values: primaryColObj.values.map(v => (isFinite(v) ? v : null)),
+                        dates: series.labels,
+                        values: series.values.map(v => (isFinite(v) ? v : null)),
                       });
                     }
                   : undefined

@@ -1,36 +1,21 @@
-import { twoWayAnova } from './inferential';
-import type { TwoWayAnovaResult } from '../../types/earthScience';
-
-let failures = 0;
-let passes = 0;
+import { expect, it } from 'vitest';
+import { twoWayAnova } from '../src/services/statistics/inferential';
+import type { TwoWayAnovaResult } from '../src/types/earthScience';
 
 function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passes++;
-  } else {
-    failures++;
-    console.error(`FAIL: ${message}`);
-  }
+  expect(condition, message).toBe(true);
 }
 
 function assertClose(actual: number, expected: number, tol: number, message: string): void {
-  const ok = Number.isFinite(actual) && Number.isFinite(expected) && Math.abs(actual - expected) <= tol;
-  if (ok) {
-    passes++;
-  } else {
-    failures++;
-    console.error(`FAIL: ${message} (actual=${actual}, expected=${expected}, tol=${tol})`);
-  }
+  expect(Math.abs(actual - expected), `${message} (actual=${actual}, expected=${expected})`).toBeLessThanOrEqual(tol);
 }
 
 function assertNull(v: unknown, message: string): void {
-  if (v === null) passes++;
-  else { failures++; console.error(`FAIL: ${message} (got ${JSON.stringify(v)})`); }
+  expect(v, message).toBeNull();
 }
 
 function assertNotNull(v: unknown, message: string): void {
-  if (v !== null) passes++;
-  else { failures++; console.error(`FAIL: ${message} (got null)`); }
+  expect(v, message).not.toBeNull();
 }
 
 function rowName(r: TwoWayAnovaResult['factorA']) {
@@ -41,7 +26,6 @@ function obs(...rows: { value: number; levelA: string; levelB: string }[]) {
   return rows;
 }
 
-// ── 1. Balanced 2x2 with replication (reference, matches R/statsmodels) ────
 // Cells:
 //   A1B1: 10, 11  (mean 10.5)   A1B2: 12, 13  (mean 12.5)
 //   A2B1: 14, 15  (mean 14.5)   A2B2: 16, 17  (mean 16.5)
@@ -50,7 +34,7 @@ function obs(...rows: { value: number; levelA: string; levelB: string }[]) {
 // df: A=1, B=1, AB=1, error=4. MS_error=0.5
 // F_A=64, F_B=16, F_AB=0. p_AB=1, p_A<0.01, 0.001<p_B<0.05
 // All three types identical for balanced designs.
-{
+it('1. Balanced 2x2 with replication (reference, matches R/statsmodels)', () => {
   const data = obs(
     { value: 10, levelA: 'A1', levelB: 'B1' },
     { value: 11, levelA: 'A1', levelB: 'B1' },
@@ -97,10 +81,9 @@ function obs(...rows: { value: number; levelA: string; levelB: string }[]) {
   assertClose(rI.factorA.ss, rII.factorA.ss, 1e-9, 'balanced: Type I ssA == Type II ssA');
   assertClose(rI.factorA.ss, rIII.factorA.ss, 1e-9, 'balanced: Type I ssA == Type III ssA');
   assertClose(rI.interaction.ss, rIII.interaction.ss, 1e-9, 'balanced: Type I ssAB == Type III ssAB');
-}
+});
 
-// ── 2. Unbalanced complete 2x2: types differ; all effects estimable ────────
-{
+it('2. Unbalanced complete 2x2: types differ; all effects estimable', () => {
   const data = obs(
     { value: 10, levelA: 'A1', levelB: 'B1' },
     { value: 12, levelA: 'A1', levelB: 'B1' },
@@ -134,11 +117,10 @@ function obs(...rows: { value: number; levelA: string; levelB: string }[]) {
     rI.factorB.ss !== rII.factorB.ss ||
     rI.interaction.ss !== rIII.interaction.ss;
   assert(differ, 'unbalanced: Type I/II/III produce different SS');
-}
+});
 
-// ── 3. Rank-deficient design (empty cell): interaction not estimable ───────
 // A2B2 cell missing → rank < 4 → interaction not independently estimable.
-{
+it('3. Rank-deficient design (empty cell): interaction not estimable', () => {
   const data = obs(
     { value: 10, levelA: 'A1', levelB: 'B1' },
     { value: 11, levelA: 'A1', levelB: 'B1' },
@@ -157,10 +139,9 @@ function obs(...rows: { value: number; levelA: string; levelB: string }[]) {
   // Main effects may still be estimable depending on design; just check no crash
   assert(Number.isFinite(r.factorA.ss), 'rank-deficient: ssA finite');
   assert(Number.isFinite(r.factorB.ss), 'rank-deficient: ssB finite');
-}
+});
 
-// ── 4. Constant response: zero residual variance → F unavailable ────────────
-{
+it('4. Constant response: zero residual variance → F unavailable', () => {
   const data = obs(
     { value: 5, levelA: 'A1', levelB: 'B1' },
     { value: 5, levelA: 'A1', levelB: 'B1' },
@@ -179,11 +160,10 @@ function obs(...rows: { value: number; levelA: string; levelB: string }[]) {
   assert(r.factorB.f === null, 'constant: fB null');
   assert(r.interaction.f === null, 'constant: fAB null');
   assert(r.warnings.length > 0, 'constant: warning emitted');
-}
+});
 
-// ── 5. Significant interaction ─────────────────────────────────────────────
 // Cell means far from additive → interaction detectable.
-{
+it('5. Significant interaction', () => {
   const data = obs(
     { value: 10, levelA: 'A1', levelB: 'B1' },
     { value: 11, levelA: 'A1', levelB: 'B1' },
@@ -202,10 +182,9 @@ function obs(...rows: { value: number; levelA: string; levelB: string }[]) {
   if (r.interaction.pValue !== null) {
     assert(r.interaction.pValue < 0.05, 'interaction: p < 0.05 (significant departure from additivity)');
   }
-}
+});
 
-// ── 6. No interaction (additive) → interaction p = 1 ───────────────────────
-{
+it('6. No interaction (additive) → interaction p = 1', () => {
   const data = obs(
     { value: 10, levelA: 'A1', levelB: 'B1' },
     { value: 12, levelA: 'A1', levelB: 'B1' },
@@ -220,22 +199,17 @@ function obs(...rows: { value: number; levelA: string; levelB: string }[]) {
   assert(r.error === null, 'additive: no error');
   assertClose(r.interaction.ss, 0, 1e-6, 'additive: ssAB = 0');
   assertClose(r.interaction.pValue!, 1, 1e-9, 'additive: p_AB = 1');
-}
+});
 
-// ── 7. Insufficient levels → error result ──────────────────────────────────
-{
+it('7. Insufficient levels → error result', () => {
   const r = twoWayAnova([{ value: 1, levelA: 'A1', levelB: 'B1' }], 'A', 'B');
   assert(r.error !== null && r.error!.length > 0, 'insufficient: error message');
   assertNull(r.factorA.f, 'insufficient: fA null');
   assert(r.factorA.estimable === false, 'insufficient: not estimable');
-}
+});
 
-// ── 8. No observations → error result ──────────────────────────────────────
-{
+it('8. No observations → error result', () => {
   const r = twoWayAnova([], 'A', 'B');
   assert(r.error !== null && r.error!.length > 0, 'empty: error message');
   assertNull(r.factorA.f, 'empty: fA null');
-}
-
-// ── Summary ────────────────────────────────────────────────────────────────
-console.log(`\n${passes} passed, ${failures} failed`);
+});

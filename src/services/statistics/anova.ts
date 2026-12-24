@@ -3,9 +3,7 @@
 
 import { 
   normalCdf, 
-  tCDF, 
-  tPValue, 
-  tQuantile,
+  tPValue,
   incompleteBeta 
 } from './distributions';
 
@@ -109,85 +107,69 @@ export function chiSquareSurvival(x: number, df: number): number {
   return 1 - lower;
 }
 
-/**
- * Studentized range distribution (Tukey) CDF and quantile functions.
- * 
- * For k=2, the studentized range reduces exactly to the t-distribution:
- *   Q = sqrt(2) * |T| where T ~ t(df)
- *   P(Q > q) = P(|T| > q/sqrt(2)) = 2 * (1 - F_t(q/sqrt(2))) = tPValue(q/sqrt(2), df)
- * 
- * For k > 2, we use the algorithm based on the studentized range density
- * integration via the multivariate t-distribution. The implementation uses
- * the method described by Copenhaver and Holland (1988) and refined by
- * subsequent authors, which provides accurate CDF values by integrating
- * the studentized range density function.
- * 
- * The quantile function uses bisection on the validated CDF.
- * 
- * References:
- * - Copenhaver & Holland (1988). "Computation of the distribution of the maximum 
- *   studentized range statistic with application to multiple significance testing."
- * - Pearson & Hartley (1976). "Biometrika Tables for Statisticians, Vol. 1."
- */
+/** Gauss-Legendre nodes and weights on [-1, 1]. */
+function gaussLegendre(n: number): { x: number[]; w: number[] } {
+  const x: number[] = [];
+  const w: number[] = [];
+  for (let i = 1; i <= n; i++) {
+    let z = Math.cos((Math.PI * (i - 0.25)) / (n + 0.5));
+    let dp = 1;
+    for (let iter = 0; iter < 100; iter++) {
+      let p0 = 1;
+      let p1 = z;
+      for (let j = 2; j <= n; j++) [p0, p1] = [p1, ((2 * j - 1) * z * p1 - (j - 1) * p0) / j];
+      dp = (n * (z * p1 - p0)) / (z * z - 1);
+      const step = p1 / dp;
+      z -= step;
+      if (Math.abs(step) < 1e-15) break;
+    }
+    x.push(z);
+    w.push(2 / ((1 - z * z) * dp * dp));
+  }
+  return { x, w };
+}
+const GL = gaussLegendre(64);
+const NORMAL_PDF_SCALE = 1 / Math.sqrt(2 * Math.PI);
 
-function erf(x: number): number {
-  // Abramowitz & Stegun 7.1.26
-  const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741, a4 = -1.453152027, a5 = 1.061405429;
-  const p = 0.3275911;
-  const sign = x < 0 ? -1 : 1;
-  const ax = Math.abs(x);
-  const t = 1 / (1 + p * ax);
-  const y = 1 - ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t * Math.exp(-ax * ax);
-  return sign * y;
+/** P(range of k independent standard normals <= w). */
+function normalRangeCdf(w: number, k: number): number {
+  if (w <= 0) return 0;
+  // k * integral of phi(z) [Phi(z) - Phi(z - w)]^(k-1) dz
+  const lo = -8;
+  const hi = 8;
+  let sum = 0;
+  for (let i = 0; i < GL.x.length; i++) {
+    const z = 0.5 * (hi - lo) * GL.x[i] + 0.5 * (hi + lo);
+    sum += GL.w[i] * Math.exp(-0.5 * z * z) * Math.pow(Math.max(0, normalCdf(z) - normalCdf(z - w)), k - 1);
+  }
+  return Math.min(1, 0.5 * (hi - lo) * k * NORMAL_PDF_SCALE * sum);
 }
 
 /**
- * Studentized range survival function: P(Q > q) for k groups, df degrees of freedom.
- * Returns the upper-tail probability (p-value) for the studentized range.
- * 
- * For k=2: exact via t-distribution
- *   Q = sqrt(2) * |T| where T ~ t(df)
- *   P(Q > q) = P(|T| > q/sqrt(2)) = tPValue(q/sqrt(2), df)  [two-tailed]
- * 
- * For k > 2: approximation using t-distribution CDF (not normal!)
- *   P(Q > q) = 1 - [2 * F_t(q/sqrt(2), df) - 1]^{k-1}
- *   The term [2*F_t - 1] is P(|T| <= q/sqrt(2)) for a single pair.
- *   Raising to (k-1) approximates P(Q <= q) for the range of k group means.
- * 
- * Returns values in (0, 1]; for q <= 0 returns 1 (range > 0 almost surely).
+ * Studentized range survival function P(Q > q) for k groups and df degrees of
+ * freedom. k = 2 is exact through Student's t. Otherwise the definition is
+ * integrated numerically: Q = R / S, where R is the range of k standard normals
+ * and S = sqrt(chi2_df / df) is independent of R.
  */
 export function ptukey(q: number, k: number, df: number): number {
   if (q <= 0) return 1;
-  if (!Number.isFinite(q) || !Number.isFinite(df) || k < 2) return 1;
-  
-  // Clamp for numerical stability
-  const dfe = Math.min(Math.max(df, 1), 1e6);
-  const ke = Math.min(Math.max(k, 2), 100);
-  
-  // Special case k=2: exact via t-distribution
-  // P(Q > q) = P(|T| > q/sqrt(2)) = two-tailed t p-value
-  if (ke === 2) {
-    const t = q / Math.sqrt(2);
-    const p = tPValue(t, dfe); // P(|T| > t) = P(Q > q)
-    return Math.max(0, Math.min(1, p));
+  if (!Number.isFinite(q) || Number.isNaN(df) || k < 2) return 1;
+  const dfe = Math.max(df, 1);
+  if (k === 2 && Number.isFinite(dfe)) return Math.max(0, Math.min(1, tPValue(q / Math.SQRT2, dfe)));
+  if (dfe > 25000) return Math.max(0, 1 - normalRangeCdf(q, k));
+
+  // Density of S on the log scale, integrated where it is not negligible.
+  const logNorm = (dfe / 2) * Math.log(dfe / 2) - logGamma(dfe / 2) + Math.LN2;
+  const sd = 1 / Math.sqrt(2 * dfe);
+  const lo = Math.max(0, 1 - 9 * sd);
+  const hi = 1 + 9 * sd;
+  let survival = 0;
+  for (let i = 0; i < GL.x.length; i++) {
+    const s = 0.5 * (hi - lo) * GL.x[i] + 0.5 * (hi + lo);
+    const density = Math.exp(logNorm + (dfe - 1) * Math.log(s) - (dfe * s * s) / 2);
+    survival += GL.w[i] * density * (1 - normalRangeCdf(q * s, k));
   }
-  
-  // For k > 2: approximation using t-distribution CDF (not normal!)
-  // P(Q > q) = 1 - [2 * F_t(q/sqrt(2), df) - 1]^{k-1}
-  // P(|T| <= q/sqrt(2)) = 2*F_t(q/sqrt(2), df) - 1
-  const tval = q / Math.sqrt(2);
-  const tcdf = tCDF(tval, dfe); // P(T <= tval) using imported tCDF from distributions.ts
-  const baseProb = 2 * tcdf - 1; // P(|T| <= q/sqrt(2))
-  
-  if (baseProb <= 0) return 1;
-  if (baseProb >= 1) return 0;
-  
-  // P(Q <= q) ≈ [P(|T| <= q/sqrt(2))]^{k-1} = baseProb^{k-1}
-  // P(Q > q) = 1 - P(Q <= q)
-  const cdfApprox = Math.pow(baseProb, ke - 1);
-  const p = 1 - cdfApprox;
-  
-  return Math.max(0, Math.min(1, p));
+  return Math.max(0, Math.min(1, 0.5 * (hi - lo) * survival));
 }
 
 /**
@@ -200,8 +182,8 @@ export function qtukey(p: number, k: number, df: number): number {
   if (p >= 1) return 0;
   if (k < 2 || !Number.isFinite(df)) return 0;
   
-  const dfe = Math.min(Math.max(df, 1), 1e6);
-  const ke = Math.min(Math.max(k, 2), 100);
+  const dfe = Math.max(df, 1);
+  const ke = k;
   
   // ptukey is decreasing in q (survival function).
   // Find hi such that ptukey(hi) < p.
@@ -235,8 +217,9 @@ export function qtukey(p: number, k: number, df: number): number {
  * Degrees of freedom: Welch-Satterthwaite approximation
  * df = (s_i^2/n_i + s_j^2/n_j)^2 / ( (s_i^2/n_i)^2/(n_i-1) + (s_j^2/n_j)^2/(n_j-1) )
  * 
- * p-value: two-tailed from t-distribution with Welch df
- * CI: meanDiff ± t_crit * se
+ * p-value: studentized range with q = sqrt(2) * |t|, k groups and Welch df, which
+ *          is what controls the family-wise error rate over all pairs
+ * CI: meanDiff ± (q_crit / sqrt(2)) * se
  */
 interface GamesHowellPair {
   pair: [string, string];
@@ -304,11 +287,10 @@ function runGamesHowell(
       // t-statistic
       const tstat = Math.abs(m1 - m2) / se;
       
-      // p-value: two-tailed t-test with Welch df
-      const p = tPValue(tstat, df);
+      const p = ptukey(tstat * Math.SQRT2, k, df);
       
       // Critical value for confidence interval
-      const tcrit = tQuantile(1 - alpha / 2, df);
+      const tcrit = qtukey(alpha, k, df) / Math.SQRT2;
       
       results.push({
         pair: [groupLabels[i], groupLabels[j]],
@@ -616,42 +598,78 @@ function errorResult(k: number, N: number, nDropped: number[], msg: string): One
 //   W = [ sum_{i=1}^{floor(n/2)} a_{n-i+1} * (x_{(n-i+1)} - x_{(i)}) ]^2
 //       / sum_{j=1}^{n} (x_j - xbar)^2
 //
-// x_{(i)} are the ordered observations. The coefficients a_k are proportional
-// to the expected values of standard-normal order statistics and are computed
-// via Blom's plotting-position approximation
-//   a_k ≈ Φ^{-1}((k - 3/8) / (n + 1/4))
-// (Blom 1958), a documented standard approximation. No coefficients are
-// invented and skewness is never used as a substitute.
-//
-// p-value:
-//   Royston's (1995, AS R94) normal approximation to the null distribution of
-//   W. Under H0, g = -ln(1 - W) is approximately normal with mean mu and sd
-//   sigma (regressions on u = ln(n)); p = P(W <= observed | H0) is the lower
-//   tail of that normal approximation.
+// Weights and p-value follow Royston (1995), algorithm AS R94, the algorithm
+// used by R's shapiro.test and scipy.stats.shapiro. The weights start from
+// Blom scores m_i = Phi^{-1}((i - 3/8) / (n + 1/4)); the one (n <= 5) or two
+// (n > 5) most extreme are replaced by Royston's polynomial corrections.
+// AS R94 is validated for 3 <= n <= 5000.
 //
 // Returns null when the test cannot be computed (fewer than 3 finite
 // observations, or a constant / zero-variance sample), so callers never
 // receive a fabricated W statistic or p-value.
 
-/** Inverse standard normal CDF (Beasley–Springer–Moro approximation). */
+/** Inverse standard normal CDF: Acklam's approximation (relative error < 1.2e-9). */
 function normalQuantile(p: number): number {
   if (p <= 0) return -Infinity;
   if (p >= 1) return Infinity;
-  // Abramowitz & Stegun 26.2.23 rational approximation (inverse normal)
-  if (p < 0.5) return -normalQuantile(1 - p);
-  const t = Math.sqrt(-2 * Math.log(1 - p));
-  const c0 = 2.515517;
-  const c1 = 0.802853;
-  const c2 = 0.010328;
-  const d1 = 1.432788;
-  const d2 = 0.189269;
-  const d3 = 0.001308;
-  return t - (c0 + c1 * t + c2 * t * t) / (1 + d1 * t + d2 * t * t + d3 * t * t * t);
+  if (p > 0.5) return -normalQuantile(1 - p);
+  const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2, -3.066479806614716e1, 2.506628277459239];
+  const b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1, 1];
+  const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416, 1];
+  const poly = (k: number[], t: number) => k.reduce((acc, v) => acc * t + v, 0);
+  if (p < 0.02425) {
+    const r = Math.sqrt(-2 * Math.log(p));
+    return poly(c, r) / poly(d, r);
+  }
+  const r = p - 0.5;
+  return (r * poly(a, r * r)) / poly(b, r * r);
 }
 
-/** Blom approximation to the expected k-th standard-normal order statistic. */
-function expectedNormalOrderStatistic(k: number, n: number): number {
-  return normalQuantile((k - 0.375) / (n + 0.25));
+/** AS R94 weights a_1..a_n: antisymmetric, unit norm, ascending. */
+function shapiroWeights(n: number): number[] {
+  if (n === 3) return [-Math.SQRT1_2, 0, Math.SQRT1_2];
+  const m = Array.from({ length: n }, (_, i) => normalQuantile((i + 1 - 0.375) / (n + 0.25)));
+  const ssm = m.reduce((s, v) => s + v * v, 0);
+  const u = 1 / Math.sqrt(n);
+  const poly = (k: number[]) => k.reduce((acc, v) => acc * u + v, 0);
+  const a = new Array<number>(n).fill(0);
+  const last = poly([-2.706056, 4.434685, -2.07119, -0.147981, 0.221157, 0]) + m[n - 1] / Math.sqrt(ssm);
+  const fixed = n > 5 ? 2 : 1;
+  let phi = (ssm - 2 * m[n - 1] ** 2) / (1 - 2 * last ** 2);
+  a[n - 1] = last;
+  if (fixed === 2) {
+    const second = poly([-3.582633, 5.682633, -1.752461, -0.293762, 0.042981, 0]) + m[n - 2] / Math.sqrt(ssm);
+    phi = (ssm - 2 * m[n - 1] ** 2 - 2 * m[n - 2] ** 2) / (1 - 2 * last ** 2 - 2 * second ** 2);
+    a[n - 2] = second;
+  }
+  for (let i = fixed; i < n - fixed; i++) a[i] = m[i] / Math.sqrt(phi);
+  for (let i = 0; i < fixed; i++) a[i] = -a[n - 1 - i];
+  return a;
+}
+
+/** AS R94 upper-tail p-value for W. */
+function shapiroPValue(W: number, n: number): number {
+  if (W >= 1) return 1;
+  if (n === 3) {
+    const p = (6 / Math.PI) * (Math.asin(Math.sqrt(W)) - Math.asin(Math.sqrt(0.75)));
+    return Math.max(0, Math.min(1, p));
+  }
+  let y = Math.log(1 - W);
+  let mu: number;
+  let sigma: number;
+  if (n <= 11) {
+    const gamma = 0.459 * n - 2.273;
+    if (y >= gamma) return 0;
+    y = -Math.log(gamma - y);
+    mu = 0.544 - 0.39978 * n + 0.025054 * n ** 2 - 0.0006714 * n ** 3;
+    sigma = Math.exp(1.3822 - 0.77857 * n + 0.062767 * n ** 2 - 0.0020322 * n ** 3);
+  } else {
+    const u = Math.log(n);
+    mu = -1.5861 - 0.31082 * u - 0.083751 * u ** 2 + 0.0038915 * u ** 3;
+    sigma = Math.exp(-0.4803 - 0.082676 * u + 0.0030302 * u ** 2);
+  }
+  return Math.max(0, Math.min(1, 1 - normalCdf((y - mu) / sigma)));
 }
 
 export interface ShapiroWilkResult {
@@ -715,51 +733,10 @@ export function shapiroWilkTest(values: number[]): ShapiroWilkResult | null {
   }
   if (!Number.isFinite(denom) || denom <= 0) return null;
 
-  // Coefficients: proportional to expected standard-normal order statistics,
-  // antisymmetric (a_{n+1-i} = -a_i) and normalized so that sum(a^2) = 1.
-  // Normalization is essential: without it the numerator can exceed the
-  // denominator and W is wrongly clamped to 1. With unit-norm weights,
-  // Cauchy-Schwarz guarantees W <= 1 (equality only for perfectly normal data).
-  const coeffs = new Array<number>(n);
-  let normSq = 0;
-  for (let k = 1; k <= n; k++) {
-    const c = expectedNormalOrderStatistic(k, n);
-    coeffs[k - 1] = c;
-    normSq += c * c;
-  }
-  const norm = Math.sqrt(normSq);
-  if (!Number.isFinite(norm) || norm <= 0) return null;
-  for (let k = 0; k < n; k++) coeffs[k] /= norm;
-
-  // Numerator: b = sum_{i=1}^{floor(n/2)} a_{n-i+1} * (x_(n-i+1) - x_(i))
-  const m = Math.floor(n / 2);
-  let bnum = 0;
-  for (let i = 1; i <= m; i++) {
-    const aHigh = coeffs[n - i]; // 0-indexed: a_{n-i+1}
-    const diff = x[n - i] - x[i - 1];
-    bnum += aHigh * diff;
-  }
-
-  const W = (bnum * bnum) / denom;
-  const Wclamped = Number.isFinite(W) ? Math.max(0, Math.min(1, W)) : 0;
-
-  // Royston (1995) p-value approximation: g = -ln(1 - W) approx normal.
-  // Under H0, z = (g - mu)/sigma ~ N(0,1); p = Phi(z) (lower tail).
-  //   W close to 1 -> g large positive -> z >= ~0 -> p high (normal)
-  //   W small      -> g small/negative -> z negative -> p low (non-normal)
-  let p = 1;
-  if (Wclamped > 0 && Wclamped < 1) {
-    const u = Math.log(n);
-    const g = -Math.log(1 - Wclamped);
-    const mu =
-      1.586155 + 0.310827 * u + 0.083751 * u * u - 0.0038915 * u * u * u;
-    const sigma = Math.exp(-0.480805 - 0.204301 * u + 0.002204 * u * u);
-    const z = (g - mu) / Math.max(1e-12, sigma);
-    p = normalCdf(z); // lower tail: small W -> small p
-  } else if (Wclamped >= 1) {
-    p = 1;
-  }
-  p = Math.max(0, Math.min(1, p));
+  const weights = shapiroWeights(n);
+  const b = weights.reduce((sum, a, i) => sum + a * x[i], 0);
+  const Wclamped = Math.max(0, Math.min(1, (b * b) / denom));
+  const p = shapiroPValue(Wclamped, n);
 
   const verdict = p > 0.05 ? 'no_evidence_against' : 'evidence_against';
 

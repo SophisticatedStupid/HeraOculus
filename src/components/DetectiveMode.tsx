@@ -7,6 +7,7 @@ import { DetectiveCase } from '../types/earthScience';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { SignificanceBadge } from './SignificanceBadge';
 import { IrisGauge } from './IrisGauge';
+import { SyntheticDataNotice } from './SyntheticDataNotice';
 import {
   Search,
   Award,
@@ -15,7 +16,7 @@ import {
   XCircle,
   ArrowRight,
   RotateCcw,
-  ShieldCheck,
+  FlaskConical,
   FileText,
 } from 'lucide-react';
 
@@ -39,7 +40,11 @@ export const DetectiveMode: React.FC = () => {
   }, [region, variable]);
 
   const stats = React.useMemo(() => {
-    return analyzeTrend(points, variable.id, variable.name, variable.unit, region.name, region.coordinates, true);
+    return {
+      ...analyzeTrend(points, variable.id, variable.name, variable.unit, region.name, region.coordinates, true),
+      provenance: 'synthetic_demo' as const,
+      provenanceSource: 'Synthetic demonstration series',
+    };
   }, [points, variable, region]);
 
   const handleSelectAnswer = (qIndex: number, optionIndex: number) => {
@@ -83,13 +88,13 @@ export const DetectiveMode: React.FC = () => {
               <Search className="h-3 w-3" />
               <span>Interactive student mission</span>
             </span>
-            <span className="text-xs text-silver-500">Become a NASA data detective</span>
+            <span className="text-xs text-silver-500">Practice cases on synthetic data</span>
           </div>
           <h2 className="font-display text-2xl font-semibold tracking-tight text-silver-100">
             Earth science mystery dossiers
           </h2>
           <p className="max-w-2xl text-xs text-silver-300 sm:text-sm">
-            Learn how space scientists separate seasonal noise from genuine climate trends, test statistical significance, and solve real-world planetary mysteries.
+            Learn how space scientists separate seasonal noise from genuine climate trends, test statistical significance, and practise on cases modelled on real places.
           </p>
         </div>
 
@@ -113,6 +118,8 @@ export const DetectiveMode: React.FC = () => {
           ))}
         </div>
       </div>
+
+      <SyntheticDataNotice />
 
       {/* Case header */}
       <div className="space-y-4 rounded-2xl border border-ink-700 bg-ink-900 p-6">
@@ -179,7 +186,7 @@ export const DetectiveMode: React.FC = () => {
             }`}
           >
             <span className="block text-[10px] text-silver-500">Step 2</span>
-            <span className="block text-xs font-semibold">Satellite evidence</span>
+            <span className="block text-xs font-semibold">Demonstration series</span>
           </button>
 
           <button
@@ -245,7 +252,7 @@ export const DetectiveMode: React.FC = () => {
               onClick={() => setCurrentStep(2)}
               className="flex items-center gap-2 rounded-xl bg-gold-400 px-5 py-2.5 text-xs font-semibold text-ink-950 transition-colors hover:bg-gold-400/90 focus-visible:outline-none"
             >
-              <span>Examine satellite evidence</span>
+              <span>Examine the demonstration series</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
@@ -305,7 +312,7 @@ export const DetectiveMode: React.FC = () => {
               <span>Detective verification questions</span>
             </h4>
             <p className="text-xs text-silver-500">
-              Answer the questions below based on your observation of the satellite time-series.
+              Answer the questions below based on the demonstration series.
             </p>
           </div>
 
@@ -370,7 +377,7 @@ export const DetectiveMode: React.FC = () => {
             <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-silver-500/40 bg-ink-950 p-5 sm:flex-row">
               <div>
                 <h5 className="text-sm font-semibold text-silver-100">All clues verified. Ready to issue the scientific verdict?</h5>
-                <p className="text-xs text-silver-500">Your mathematical analysis matches peer-reviewed satellite observations.</p>
+                <p className="text-xs text-silver-500">Your answers match the case notes. The series itself is synthetic.</p>
               </div>
               <button
                 type="button"
@@ -378,7 +385,7 @@ export const DetectiveMode: React.FC = () => {
                 className="flex items-center gap-2 rounded-xl bg-silver-500 px-6 py-3 text-xs font-semibold text-ink-950 transition-colors hover:bg-silver-300 focus-visible:outline-none"
               >
                 <Award className="h-4 w-4" />
-                <span>Issue official verdict</span>
+                <span>Close the case</span>
               </button>
             </div>
           )}
@@ -391,17 +398,17 @@ export const DetectiveMode: React.FC = () => {
                 </div>
                 <div>
                   <span className="block text-[10px] font-semibold text-silver-500">
-                    NASA Earth science investigation resolved
+                    Practice case completed
                   </span>
                   <h4 className="font-display text-lg font-semibold text-silver-100">
-                    Official detective certification: {selectedCase.title}
+                    {selectedCase.title}
                   </h4>
                 </div>
               </div>
 
               <div className="space-y-2 rounded-xl border border-ink-700 bg-ink-900 p-4 text-xs leading-relaxed text-silver-300">
                   <div className="flex items-center justify-between border-b border-ink-700 pb-2">
-                    <span className="text-silver-500">Statistical significance:</span>
+                    <span className="text-silver-500">Significance (synthetic series):</span>
                     <IrisGauge
                       pValue={stats.mkPValue}
                       direction={
@@ -436,8 +443,8 @@ export const DetectiveMode: React.FC = () => {
                 </button>
 
                 <div className="flex items-center gap-1 text-xs text-silver-500">
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>Dossier verified with NASA Earth science data standards</span>
+                  <FlaskConical className="h-4 w-4" />
+                  <span>Practice exercise on synthetic data, not a scientific finding</span>
                 </div>
               </div>
             </div>

@@ -34,6 +34,7 @@ from typing import Literal, Optional
 import warnings
 
 import numpy as np
+import pandas as pd
 from scipy import stats as st
 from scipy.special import erf
 from scipy.fftpack import next_fast_len
@@ -601,10 +602,27 @@ def _summarize_param(chains: np.ndarray) -> dict:
     return summary
 
 
+def _calendar_years(dates: list[str]) -> np.ndarray:
+    """Decimal years on a calendar basis, so that equal months are equally spaced."""
+    out = np.empty(len(dates), dtype=float)
+    for i, d in enumerate(dates):
+        try:
+            ts = pd.Timestamp(d)
+            if pd.isna(ts):
+                raise ValueError("empty date")
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise ValueError(f"Could not read date '{d}'. Use YYYY, YYYY-MM or YYYY-MM-DD.") from exc
+        day = ts.day - 1 + ts.hour / 24.0 + ts.minute / 1440.0
+        out[i] = ts.year + (ts.month - 1 + day / ts.days_in_month) / 12.0
+    return out
+
+
 def _run_robust_ar1_mcmc(
     t_years: np.ndarray,
     y: np.ndarray,
     *,
+    step_years: float,
+    seasonal: bool,
     chains: int,
     draws: int,
     burn_in: int,
@@ -618,11 +636,13 @@ def _run_robust_ar1_mcmc(
 
     x_std = (t_years - t_mean) / t_sd
     y_std = (y - y_mean) / y_sd
-    dt_steps = np.maximum(1.0, np.round(np.diff(t_years) * 12.0))
+    dt_steps = np.maximum(1.0, np.round(np.diff(t_years) / step_years))
     nu = 5.0
 
-    sin_ann = np.sin(2.0 * np.pi * t_years)
-    cos_ann = np.cos(2.0 * np.pi * t_years)
+    # With one value per year the annual harmonics are constant and would only
+    # trade off against the intercept, so they are switched off.
+    sin_ann = np.sin(2.0 * np.pi * t_years) if seasonal else np.zeros_like(t_years)
+    cos_ann = np.cos(2.0 * np.pi * t_years) if seasonal else np.zeros_like(t_years)
     X_full = np.column_stack([np.ones_like(x_std), x_std, sin_ann, cos_ann])
     ols_beta, _, _, _ = np.linalg.lstsq(X_full, y_std, rcond=None)
     init_resid = y_std - X_full @ ols_beta
@@ -771,7 +791,11 @@ def _run_robust_ar1_mcmc(
 
     return {
         "model_type": "robust_ar1",
-        "model_description": "Bayesian Student-t (df=5) Deseasonalized Linear Trend with Irregular-Gap AR(1) Persistence",
+        "model_description": (
+            "Bayesian Student-t (df=5) "
+            + ("Deseasonalized " if seasonal else "")
+            + "Linear Trend with Irregular-Gap AR(1) Persistence"
+        ),
         "diagnostics": {
             "chains": chains,
             "draws_per_chain": draws,
@@ -831,6 +855,7 @@ def _run_changepoint_mcmc(
     y: np.ndarray,
     dates: list[str],
     *,
+    step_years: float,
     chains: int,
     draws: int,
     burn_in: int,
@@ -921,8 +946,22 @@ def _run_changepoint_mcmc(
     )
 
     tau_med_frac = float(np.median(tau_frac_chains))
-    tau_idx = int(np.clip(round(tau_med_frac * (len(dates) - 1)), 0, len(dates) - 1))
+    # tau is a fraction of elapsed time, not of the observation count.
+    tau_idx = int(np.argmin(np.abs(t_norm - tau_med_frac)))
     stride = max(1, draws // 160)
+
+    model_warnings: list[str] = []
+    resid = y - np.mean(lines, axis=0)
+    adjacent = np.round(np.diff(t_years) / step_years) <= 1
+    denom = float(np.sum((resid - resid.mean()) ** 2))
+    if denom > 0 and int(adjacent.sum()) >= 10:
+        r = resid - resid.mean()
+        lag1 = float(np.sum((r[1:] * r[:-1])[adjacent]) / denom)
+        if lag1 > 1.96 / np.sqrt(len(y)):
+            model_warnings.append(
+                f"Residuals are autocorrelated (lag-1 r = {lag1:.2f}; a seasonal cycle has the same "
+                "effect). This model assumes independent errors, so its intervals are too narrow."
+            )
 
     return {
         "model_type": "changepoint",
@@ -933,6 +972,7 @@ def _run_changepoint_mcmc(
             "burn_in": burn_in,
             "mean_acceptance_rate": round(float(np.mean(accept_rates)), 3),
             "converged": _split_rhat(delta_yr_chains) < 1.06 and _split_rhat(tau_frac_chains) < 1.08,
+            "all_warnings": model_warnings,
         },
         "parameters": {
             "pre_slope_per_year": _summarize_param(b1_yr_chains),
@@ -975,15 +1015,31 @@ def run_bayesian_mcmc(
     burn_in: int = 450,
     seed: int = 42,
 ) -> dict:
-    """Run Bayesian MCMC on an environmental time series (ignoring missing slots while preserving time spacing)."""
+    """Run Bayesian MCMC on an environmental time series.
+
+    Time comes from ``dates``, so slopes are per calendar year at any sampling
+    interval. AR(1) persistence is per typical sampling step. Missing values
+    are skipped while their spacing in time is preserved.
+    """
     if len(dates) != len(values):
         raise ValueError("dates and values must match in length.")
+
+    all_years = _calendar_years(dates)
+    order = np.argsort(all_years, kind="stable")
+    all_years = all_years[order]
+    dates = [dates[i] for i in order]
+    values = [values[i] for i in order]
+    steps = np.diff(all_years)
+    if np.any(steps <= 1e-9):
+        raise ValueError("Each date may appear only once; average duplicate observations first.")
 
     valid_idx = [i for i, v in enumerate(values) if v is not None and np.isfinite(float(v))]
     if len(valid_idx) < 12:
         raise ValueError(f"At least 12 valid observations are required for Bayesian MCMC (got {len(valid_idx)}).")
 
-    t_years = np.array([i / 12.0 for i in valid_idx], dtype=float)
+    step_years = float(np.median(steps))
+    seasonal = step_years < 0.3  # at least quarterly sampling resolves an annual cycle
+    t_years = all_years[valid_idx] - all_years[0]
     y = np.array([float(values[i]) for i in valid_idx], dtype=float)
     valid_dates = [dates[i] for i in valid_idx]
 
@@ -992,6 +1048,7 @@ def run_bayesian_mcmc(
             t_years,
             y,
             valid_dates,
+            step_years=step_years,
             chains=chains,
             draws=draws,
             burn_in=burn_in,
@@ -1001,12 +1058,15 @@ def run_bayesian_mcmc(
         res = _run_robust_ar1_mcmc(
             t_years,
             y,
+            step_years=step_years,
+            seasonal=seasonal,
             chains=chains,
             draws=draws,
             burn_in=burn_in,
             seed=seed,
         )
 
+    res["sampling_step_years"] = round(step_years, 5)
     res["n_total"] = len(values)
     res["n_valid"] = len(valid_idx)
     res["n_missing"] = len(values) - len(valid_idx)

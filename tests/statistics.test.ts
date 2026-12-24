@@ -107,7 +107,10 @@ describe('analyzeTrend / analyzeTrendSafe — missing data and significance', ()
     expect(summary.missingCount).toBe(2);
     expect(summary.sampleCount).toBe(58);
     expect(Math.abs(summary.slopePerDecade - 1.2)).toBeLessThan(0.25);
-    expect(summary.mkPValue).toBeLessThan(0.001);
+    // Five years whose twelve months all repeat the same signal hold only about
+    // five independent comparisons, so p cannot be tiny (it was, uncorrected).
+    expect(summary.mkPValue).toBeLessThan(0.05);
+    expect(summary.trendTestMethod).toContain('Hirsch-Slack');
     expect(summary.tPValue).toBeLessThan(0.001);
   });
 
@@ -137,6 +140,44 @@ describe('analyzeTrend / analyzeTrendSafe — missing data and significance', ()
     expect(response.state).toBe('ready');
     expect(response.result).toBeDefined();
     expect(response.result!.variableId).toBe('temp_air');
+  });
+});
+
+describe('analyzeTrend — reported uncertainty', () => {
+  const next = (() => {
+    let s = 42;
+    return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5);
+  })();
+  let e = 0;
+  const raw = Array.from({ length: 240 }, (_, i) => {
+    e = 0.6 * e + next();
+    return {
+      date: `${2000 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`,
+      value: i >= 60 && i < 72 ? null : 10 * Math.sin((2 * Math.PI * i) / 12) + e + 0.02 * i,
+    };
+  });
+  const response = analyzeTrendSafe(processTimeSeries(raw), 'temp_air', 'Air Temp', '°C', 'Region', [0, 0]);
+  const r = response.result!;
+
+  it('analyses a series with a gap and reports its true extent', () => {
+    expect(response.state).toBe('ready');
+    expect(r.missingCount).toBe(12);
+    expect(r.endDate).toBe('2019-12');
+  });
+
+  it('separates the slope error from the residual spread and widens it for persistence', () => {
+    expect(r.lag1Autocorrelation).toBeGreaterThan(0.4);
+    expect(r.effectiveSampleSize).toBeLessThan(120);
+    const years = 20;
+    const naive = (r.standardError / Math.sqrt((r.sampleCount * years ** 2) / 12)) * 10;
+    expect(r.slopeStandardErrorPerDecade!).toBeGreaterThan(1.4 * naive);
+    expect(r.slopeStandardErrorPerDecade!).toBeLessThan(3 * naive);
+    expect(r.plainEnglishVerdict).toContain(`${r.slopeStandardErrorPerDecade!.toFixed(3)} °C/decade`);
+  });
+
+  it('the seasonal test does not depend on the anomaly baseline', () => {
+    expect(r.mkPValue).toBeLessThan(0.05);
+    expect(Math.abs(r.slopePerDecade - 2.4)).toBeLessThan(0.3);
   });
 });
 

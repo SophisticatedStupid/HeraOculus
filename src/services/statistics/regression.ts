@@ -115,45 +115,87 @@ export function multipleOLS(X: number[][], y: number[]): RegressionResult {
   };
 }
 
-/** Robust Iteratively Reweighted Least Squares (IRLS) with Huber M-estimator */
-export function robustIRLS(X: number[][], y: number[], maxIter = 50): RegressionResult {
+/**
+ * Robust regression: Huber M-estimator fitted by iteratively reweighted least
+ * squares (k = 1.345, scale = MAD / 0.6745 about zero). Every column of the
+ * design matrix, the intercept included, is weighted. Standard errors use
+ * Huber's asymptotic covariance with his small-sample factor (Huber 1981,
+ * eq. 7.6.8), the default of statsmodels' RLM. R-squared is computed from the
+ * unweighted residuals, so it is comparable with (and never above) the OLS one.
+ */
+export function robustIRLS(X: number[][], y: number[], maxIter = 200): RegressionResult {
+  const ols = multipleOLS(X, y); // validates the input and gives the start values
   const n = y.length;
-
-  let ols = multipleOLS(X, y);
+  const p = X[0].length + 1;
   const k = 1.345;
-  let weights = new Array(n).fill(1.0);
+  const design = new Matrix(X.map(row => [1, ...row]));
+  const target = Matrix.columnVector(y);
+
+  let beta = [ols.intercept, ...ols.coefficients];
+  let residuals = ols.residuals;
+  let scale = 0;
+  const madScale = (r: number[]) => {
+    const s = r.map(Math.abs).sort((a, b) => a - b);
+    const mid = Math.floor(n / 2);
+    return (n % 2 === 0 ? (s[mid - 1] + s[mid]) / 2 : s[mid]) / 0.6744897501960817;
+  };
+  const spread = Math.max(...y) - Math.min(...y);
 
   for (let iter = 0; iter < maxIter; iter++) {
-    const sortedAbsRes = ols.residuals.map(r => Math.abs(r)).sort((a, b) => a - b);
-    const mad = (sortedAbsRes[Math.floor(n / 2)] || 1.0) / 0.6745;
-    if (mad < 1e-10) break;
-
-    let weightChange = 0;
+    scale = madScale(residuals);
+    if (scale <= 1e-12 * spread) return ols; // at least half the points fit exactly
+    const weighted = design.clone();
     for (let i = 0; i < n; i++) {
-      const u = Math.abs(ols.residuals[i]) / mad;
-      const newW = u <= k ? 1.0 : k / u;
-      weightChange += Math.abs(newW - weights[i]);
-      weights[i] = newW;
+      const u = Math.abs(residuals[i]) / scale;
+      weighted.mulRow(i, u <= k ? 1 : k / u);
     }
-
-    const XWeighted: number[][] = [];
-    const yWeighted: number[] = [];
-    for (let i = 0; i < n; i++) {
-      const sw = Math.sqrt(weights[i]);
-      XWeighted.push(X[i].map(x => x * sw));
-      yWeighted.push(y[i] * sw);
-    }
-
-    try {
-      ols = multipleOLS(XWeighted, yWeighted);
-    } catch {
-      break;
-    }
-
-    if (weightChange / n < 1e-4) break;
+    const next = inverse(weighted.transpose().mmul(design)).mmul(weighted.transpose().mmul(target)).to1DArray();
+    const change = Math.max(...next.map((b, j) => Math.abs(b - beta[j]) / (Math.abs(beta[j]) + 1e-12)));
+    beta = next;
+    const fitted = design.mmul(Matrix.columnVector(beta)).to1DArray();
+    residuals = y.map((v, i) => v - fitted[i]);
+    if (change < 1e-10) break;
   }
+  scale = madScale(residuals);
 
-  return ols;
+  const df = n - p;
+  const psi = residuals.map(r => Math.max(-k, Math.min(k, r / scale)));
+  const inside = residuals.filter(r => Math.abs(r / scale) <= k).length / n; // mean of psi'
+  const correction = 1 + (p / n) * ((1 - inside) / inside);
+  const variance =
+    (correction ** 2 * psi.reduce((s, v) => s + v * v, 0) * scale ** 2) / df / inside ** 2;
+  const covariance = inverse(design.transpose().mmul(design)).mul(variance);
+
+  const standardErrors = beta.map((_, j) => Math.sqrt(Math.max(0, covariance.get(j, j))));
+  const tStatistics = beta.map((b, j) => (standardErrors[j] > 0 ? b / standardErrors[j] : 0));
+  const tPValues = tStatistics.map(t => 2 * (1 - tCDF(Math.abs(t), df)));
+
+  // Wald test that all slopes are zero.
+  const slopes = Matrix.columnVector(beta.slice(1));
+  const slopeCov = covariance.subMatrix(1, p - 1, 1, p - 1);
+  const fStatistic = slopes.transpose().mmul(inverse(slopeCov)).mmul(slopes).get(0, 0) / (p - 1);
+
+  const yMean = y.reduce((s, v) => s + v, 0) / n;
+  const ssTot = y.reduce((s, v) => s + (v - yMean) ** 2, 0);
+  const ssRes = residuals.reduce((s, r) => s + r * r, 0);
+  const rSquared = ssTot > 0 ? Math.max(0, 1 - ssRes / ssTot) : 0;
+  let dw = 0;
+  for (let i = 1; i < n; i++) dw += (residuals[i] - residuals[i - 1]) ** 2;
+
+  return {
+    coefficients: beta.slice(1),
+    intercept: beta[0],
+    rSquared,
+    adjustedRSquared: 1 - ((1 - rSquared) * (n - 1)) / df,
+    fStatistic,
+    fPValue: Math.max(0, Math.min(1, 1 - fCDF(fStatistic, p - 1, df))),
+    standardErrors,
+    tStatistics,
+    tPValues,
+    residuals,
+    predictedValues: y.map((v, i) => v - residuals[i]),
+    durbinWatson: ssRes > 0 ? dw / ssRes : 2,
+  };
 }
 
 /** Principal Component Analysis (PCA) via SVD */

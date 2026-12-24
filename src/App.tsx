@@ -150,10 +150,8 @@ export const App: React.FC = () => {
 
   // Time series generation
   const activePoints = useMemo(() => {
-    if (customPoints) {
-      // Filter out invalid points before returning
-      return customPoints.filter(p => p.raw !== null && isFinite(p.raw));
-    }
+    // Missing months stay in the series so gaps are drawn, counted and exported.
+    if (customPoints) return customPoints;
     return generateCuratedTimeSeries(selectedRegion, selectedVariable);
   }, [selectedRegion, selectedVariable, customPoints]);
 
@@ -285,7 +283,7 @@ export const App: React.FC = () => {
       setIsLiveNasa(res.isLiveNasa);
       setProvenanceTier(res.isLiveNasa ? 'reanalysis_model' : 'synthetic_demo');
       setProvenanceSource(
-        res.isLiveNasa ? 'NASA POWER MERRA-2 Reanalysis' : 'Calibrated Demonstration Series'
+        res.isLiveNasa ? 'NASA POWER MERRA-2 Reanalysis' : 'Synthetic demonstration series'
       );
       setStatusMessage(res.statusMessage);
       if (res.requestedRange) setRequestedRange(res.requestedRange);
@@ -323,7 +321,7 @@ export const App: React.FC = () => {
     setUploadedCsvText(null);
     setIsLiveNasa(false);
     setProvenanceTier('synthetic_demo');
-    setProvenanceSource('Calibrated Demonstration Series');
+    setProvenanceSource('Synthetic demonstration series');
     setStatusMessage(undefined);
     setRequestedRange(undefined);
     setActualRange(undefined);
@@ -664,7 +662,7 @@ export const App: React.FC = () => {
                       <span>4. Statistical significance & rate of change</span>
                     </h2>
                     <p className="text-xs text-silver-500">
-                      Rigorous Mann-Kendall rank correlation, Theil-Sen slope, and Student's t-test evaluations
+                      Seasonal Kendall trend test, Theil-Sen slope and regression, all corrected for month-to-month persistence
                     </p>
                   </div>
 

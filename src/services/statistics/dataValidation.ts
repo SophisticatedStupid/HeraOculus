@@ -100,7 +100,9 @@ export function validateTimeSeriesForAnalysis(
   const valueMessages = validateValues(points);
   const monotonicMessages = checkMonotonicTimestamps(points);
   
-  const allMessages = [...timestampMessages, ...valueMessages, ...monotonicMessages];
+  // Missing values are reported but do not block analysis: every method skips them.
+  const fatalMessages = [...timestampMessages, ...monotonicMessages];
+  const allMessages = [...fatalMessages, ...valueMessages];
   
   const totalPoints = points.length;
   const validCount = countValid(points, useAnomaly);
@@ -111,7 +113,7 @@ export function validateTimeSeriesForAnalysis(
     state = 'empty';
   } else if (validCount < minRequired) {
     state = 'unavailable';
-  } else if (allMessages.length > 0) {
+  } else if (fatalMessages.length > 0) {
     state = 'error';
   } else {
     state = 'ready';
@@ -146,7 +148,8 @@ export function validateTimeSeriesForSeasonalMK(
   const timestampMessages = validateTimestamps(points);
   const valueMessages = validateValues(points);
   
-  const allMessages = [...timestampMessages, ...valueMessages];
+  const fatalMessages = timestampMessages;
+  const allMessages = [...fatalMessages, ...valueMessages];
   
   const totalPoints = points.length;
   const validCount = points.filter(p => p.raw !== null && isFinite(p.raw)).length;
@@ -157,7 +160,7 @@ export function validateTimeSeriesForSeasonalMK(
     state = 'empty';
   } else if (validCount < minRequired) {
     state = 'unavailable';
-  } else if (allMessages.length > 0) {
+  } else if (fatalMessages.length > 0) {
     state = 'error';
   } else {
     state = 'ready';
@@ -203,7 +206,8 @@ export function validateTimeSeriesForANOVA(
   const timestampMessages = validateTimestamps(points);
   const valueMessages = validateValues(points);
   
-  const allMessages = [...timestampMessages, ...valueMessages];
+  const fatalMessages = timestampMessages;
+  const allMessages = [...fatalMessages, ...valueMessages];
   
   const totalPoints = points.length;
   const validCount = points.filter(p => p.raw !== null && isFinite(p.raw)).length;
@@ -214,7 +218,7 @@ export function validateTimeSeriesForANOVA(
     state = 'empty';
   } else if (validCount < minRequired) {
     state = 'unavailable';
-  } else if (allMessages.length > 0) {
+  } else if (fatalMessages.length > 0) {
     state = 'error';
   } else {
     state = 'ready';

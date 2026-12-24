@@ -1,5 +1,6 @@
 import { SeasonalMKResult, ChangePointResult, GEVResult } from '../../types/earthScience';
-import { normalCdf, normalPValue } from './distributions';
+import { normalPValue, tPValue } from './distributions';
+import { multipleOLS } from './regression';
 
 // ── Canonical tie handling for Mann-Kendall family statistics ─────────────
 
@@ -62,25 +63,37 @@ export function tieSign(a: number, b: number, groupIdA: number, groupIdB: number
   return a > b ? 1 : -1;
 }
 
+/** Autocorrelation treatments available for the seasonal Mann-Kendall test. */
+export type SeasonalMKMethod = 'standard' | 'hamed_rao' | 'tfpw' | 'hirsch_slack';
+
 /**
- * Standard Seasonal Mann-Kendall test (Hirsch, Slack & Smith 1982)
- * Includes exact centered detrended Hamed-Rao (1998) variance modification and
- * true Yue et al. (2002) Trend-Free Pre-Whitening (TFPW).
- * 
- * Critical fix: preserves original time indices throughout autocorrelation calculations.
- * Never calculates lag-1 correlation across a missing temporal interval as though it were
- * a consecutive observation. Validates regular-spacing assumption and warns when violated.
+ * Seasonal Mann-Kendall test (Hirsch, Slack & Smith 1982).
+ *
+ * `method` selects how serial dependence is handled:
+ *  - 'standard'     : none. p-values are too small when observations persist.
+ *  - 'hirsch_slack' : Hirsch & Slack (1984). Adds the between-season covariance
+ *                     of the seasonal S statistics, so month-to-month
+ *                     persistence is accounted for. Assumes different years are
+ *                     independent; at least 10 years are recommended.
+ *  - 'hamed_rao'    : Hamed & Rao (1998) applied within each season. Accounts
+ *                     for YEAR-to-year persistence only. With seasonLength = 1
+ *                     this is the ordinary Hamed-Rao test.
+ *  - 'tfpw'         : Yue et al. (2002) trend-free pre-whitening per season.
+ *
+ * values[i] must lie on a regular grid (season = i % seasonLength); missing
+ * slots must be NaN, never dropped.
  */
 export function seasonalMannKendall(
   values: number[],
   seasonLength = 12,
-  method: 'standard' | 'hamed_rao' | 'tfpw' = 'standard',
+  method: SeasonalMKMethod = 'standard',
   tieTolerance: number = MANN_KENDALL_TIE_TOLERANCE
 ): SeasonalMKResult {
   const n = values.length;
-  const nYears = Math.floor(n / seasonLength);
+  // A partial final year still contributes the seasons it contains.
+  const nYears = Math.ceil(n / seasonLength);
 
-  if (nYears < 3) {
+  if (Math.floor(n / seasonLength) < 3) {
     return {
       s: 0,
       varS: 1,
@@ -222,16 +235,11 @@ export function seasonalMannKendall(
       'TFPW: some seasons have fewer than 2 consecutive-year pairs; lag-1 autocorrelation is unreliable for those seasons and pre-whitening is skipped.'
     );
   }
-  if (method === 'hamed_rao' && nYears > 3) {
-    const validObsCount = workingValues.filter(v => !isNaN(v) && isFinite(v)).length;
-    if (validObsCount < 6) {
-      warnings.push('Hamed-Rao: insufficient valid observations (<6) for variance correction.');
-    }
-  }
-
   let totalS = 0;
   let totalVarS = 0;
   let totalPairs = 0;
+  const seasonVar = new Array<number>(seasonLength).fill(0);
+  const seasonCounts = new Array<number>(seasonLength).fill(0);
 
   for (let m = 0; m < seasonLength; m++) {
     const seasonValues: number[] = [];
@@ -264,91 +272,43 @@ export function seasonalMannKendall(
 
     const varS = Math.max(0, (ns * (ns - 1) * (2 * ns + 5) - tieTerm) / 18);
     totalVarS += varS;
+    seasonVar[m] = varS;
+    seasonCounts[m] = ns;
     totalPairs += (ns * (ns - 1)) / 2;
   }
 
+  const independentVarS = totalVarS;
   let autoCorrection = 1.0;
   let hamedRaoRhoDiagnostic: number[] = []; // per-lag rho values for diagnostics
 
-  // Hamed & Rao (1998): centered detrended rank autocorrelation variance factor.
-  //
-  // Each valid observation is keyed by its ORIGINAL ARRAY INDEX, which encodes
-  // both year (Math.floor(i / seasonLength)) and season (i % seasonLength).
-  // Using the year alone as a key (the previous approach) caused observations
-  // from different seasons in the same year to overwrite one another, and it
-  // paired observations at "year + lag" regardless of season -- e.g. January
-  // could be correlated with February merely because they fall in adjacent
-  // years.
-  //
-  // Here an observation at index `i` is paired only with the observation of
-  // the SAME season exactly `lag` years later, at index `i + lag * seasonLength`.
-  // Missing observations are absent from the index map, so no spurious pair is
-  // created across a gap, and actual temporal spacing is preserved.
-  if (method === 'hamed_rao' && nYears > 3) {
-    const validObs: {
-      year: number;
-      season: number;
-      idx: number;
-      value: number;
-    }[] = [];
-    for (let i = 0; i < workingValues.length; i++) {
-      if (!isNaN(workingValues[i]) && isFinite(workingValues[i])) {
-        validObs.push({
-          year: Math.floor(i / seasonLength),
-          season: i % seasonLength,
-          idx: i,
-          value: workingValues[i],
-        });
-      }
+  if (method === 'hamed_rao') {
+    const hr = seasonalHamedRaoVariance(workingValues, seasonLength, nYears, seasonVar, seasonCounts);
+    totalVarS = hr.varS;
+    hamedRaoRhoDiagnostic = hr.rho;
+    if (hr.varS === independentVarS && Math.max(...seasonCounts) < 6) {
+      warnings.push('Hamed-Rao: fewer than 6 valid years per season; no variance correction could be estimated.');
     }
-    const mLen = validObs.length;
-    if (mLen >= 6) {
-      // Detrend using original year indices
-      const years = validObs.map((o) => o.year);
-      const valuesArr = validObs.map((o) => o.value);
-      const overallBeta = senSlopeExact(valuesArr, years);
-      const detrended = validObs.map((o) => o.value - overallBeta * o.year);
-      const ranks = rankArray(detrended);
-      const meanRank = ranks.reduce((a, b) => a + b, 0) / mLen;
-      const centered = ranks.map((r) => r - meanRank);
-      const denom = centered.reduce((s, r) => s + r * r, 0);
+  } else if (method === 'hirsch_slack' && seasonLength > 1) {
+    const withCov = independentVarS + hirschSlackCovariance(workingValues, seasonLength, nYears, tieTolerance);
+    // The covariance estimate is unbiased, not bounded; a non-positive total is
+    // an estimation failure on a short record, not a real variance.
+    if (withCov > 0) totalVarS = withCov;
+    else warnings.push('Hirsch-Slack: covariance estimate was not usable; variance assumes independent seasons.');
+    const yearsWithData = Math.max(...seasonCounts);
+    if (yearsWithData < 10) {
+      warnings.push(`Hirsch-Slack: only ${yearsWithData} years with data; at least 10 are recommended for a reliable p-value.`);
+    }
+  } else if (method === 'hirsch_slack') {
+    warnings.push('Hirsch-Slack needs more than one season per year; with annual data use Hamed-Rao instead.');
+  }
+  if (independentVarS > 0) autoCorrection = totalVarS / independentVarS;
 
-      if (denom > 1e-12) {
-        let correctionSum = 0;
-        const maxLag = Math.min(12, Math.floor(mLen / 4));
-        const crit = 1.96 / Math.sqrt(mLen);
-
-        // Map from original array index (year + season) to position in validObs.
-        const indexToPosition = new Map<number, number>();
-        validObs.forEach((o, pos) => indexToPosition.set(o.idx, pos));
-
-        for (let lag = 1; lag <= maxLag; lag++) {
-          let num = 0;
-          let pairCount = 0;
-          // Same season, exactly `lag` years apart.
-          const step = lag * seasonLength;
-          for (let i = 0; i < mLen; i++) {
-            const targetIdx = validObs[i].idx + step;
-            const j = indexToPosition.get(targetIdx);
-            if (j !== undefined) {
-              num += centered[i] * centered[j];
-              pairCount++;
-            }
-          }
-          const rho = pairCount > 0 ? num / denom : 0;
-          hamedRaoRhoDiagnostic.push(rho);
-          // Weight by the actual number of same-season pairs at this lag.
-          if (Math.abs(rho) > crit && pairCount >= 2) {
-            correctionSum +=
-              pairCount * (pairCount - 1) * (pairCount - 2) * rho;
-          }
-        }
-
-        const nOverNStar =
-          1 + (2 / (mLen * (mLen - 1) * (mLen - 2))) * correctionSum;
-        autoCorrection = Math.max(0.5, Math.min(6.0, nOverNStar));
-        totalVarS *= autoCorrection;
-      }
+  if (seasonLength > 1 && method !== 'hirsch_slack') {
+    const r1 = deseasonalizedLag1(values, seasonLength);
+    if (r1.significant) {
+      warnings.push(
+        `Neighbouring seasons are autocorrelated (lag-1 r = ${r1.r.toFixed(2)}), which this method does not correct; the p-value is too small. Use the Hirsch-Slack method.`
+      );
     }
   }
 
@@ -380,10 +340,8 @@ export function seasonalMannKendall(
     seasonCount: seasonLength,
     // autocorrelationCorrection is a variance correction factor, not a correlation
     autocorrelationCorrection:
-      method === 'hamed_rao'
-        ? autoCorrection !== 1.0
-          ? autoCorrection
-          : undefined
+      (method === 'hamed_rao' || method === 'hirsch_slack') && autoCorrection !== 1.0
+        ? autoCorrection
         : undefined, // TFPW does not have a variance correction factor; it pre-whitens
     ...diagnostics,
     warnings: warnings.length > 0 ? warnings : undefined,
@@ -391,6 +349,177 @@ export function seasonalMannKendall(
 }
 
 
+/**
+ * Hamed & Rao (1998) variance correction applied season by season.
+ *
+ * Each season is detrended (Sen slope) and ranked on its own, so the annual
+ * cycle can never be mistaken for persistence. The rank autocorrelation at a
+ * lag of k YEARS is pooled over seasons for stability. Lags whose |rho| is
+ * below the 95% white-noise bound are ignored, as in the original paper.
+ * The factor is not allowed below 1: apparent negative autocorrelation in a
+ * short detrended record is mostly estimation bias and would shrink p-values.
+ */
+function seasonalHamedRaoVariance(
+  values: number[],
+  seasonLength: number,
+  nYears: number,
+  seasonVar: number[],
+  seasonCounts: number[]
+): { varS: number; rho: number[] } {
+  const centered = new Array<number>(values.length).fill(NaN);
+  let denom = 0;
+  let total = 0;
+  for (let m = 0; m < seasonLength; m++) {
+    const idx: number[] = [];
+    for (let i = m; i < values.length; i += seasonLength) if (isFinite(values[i])) idx.push(i);
+    if (idx.length < 6) continue;
+    const years = idx.map(i => Math.floor(i / seasonLength));
+    const obs = idx.map(i => values[i]);
+    const beta = senSlopeExact(obs, years);
+    const ranks = rankArray(obs.map((v, k) => v - beta * years[k]));
+    const mean = (idx.length + 1) / 2;
+    idx.forEach((i, k) => {
+      centered[i] = ranks[k] - mean;
+      denom += centered[i] ** 2;
+    });
+    total += idx.length;
+  }
+  const independent = seasonVar.reduce((a, b) => a + b, 0);
+  if (denom < 1e-12) return { varS: independent, rho: [] };
+
+  const crit = 1.96 / Math.sqrt(total);
+  const rho: number[] = [];
+  for (let lag = 1; lag < nYears; lag++) {
+    let num = 0;
+    for (let i = 0; i + lag * seasonLength < values.length; i++) {
+      const product = centered[i] * centered[i + lag * seasonLength];
+      if (isFinite(product)) num += product;
+    }
+    rho.push(num / denom);
+  }
+
+  let varS = 0;
+  for (let m = 0; m < seasonLength; m++) {
+    const ns = seasonCounts[m];
+    let sum = 0;
+    if (ns >= 6) {
+      for (let lag = 1; lag < Math.min(ns, nYears); lag++) {
+        if (Math.abs(rho[lag - 1]) > crit) {
+          sum += (ns - lag) * (ns - lag - 1) * (ns - lag - 2) * rho[lag - 1];
+        }
+      }
+      sum *= 2 / (ns * (ns - 1) * (ns - 2));
+    }
+    varS += seasonVar[m] * Math.max(1, 1 + sum);
+  }
+  return { varS, rho };
+}
+
+/**
+ * Hirsch & Slack (1984) / Dietz & Killeen (1981): total covariance between the
+ * seasonal Kendall S statistics, summed over all ordered pairs of seasons.
+ * Missing values receive the season's mid-rank, as in the original paper.
+ */
+function hirschSlackCovariance(
+  values: number[],
+  seasonLength: number,
+  nYears: number,
+  tieTolerance: number
+): number {
+  const at = (y: number, g: number) => values[y * seasonLength + g] ?? NaN;
+  // sgn[g][i][j] = sign(x_jg - x_ig), 0 when tied or missing.
+  const sgn: number[][][] = [];
+  const ranks: number[][] = [];
+  const counts: number[] = [];
+  for (let g = 0; g < seasonLength; g++) {
+    const present: number[] = [];
+    for (let y = 0; y < nYears; y++) if (isFinite(at(y, g))) present.push(y);
+    const { groupIds } = computeTieGroups(present.map(y => at(y, g)), tieTolerance);
+    const matrix = Array.from({ length: nYears }, () => new Array<number>(nYears).fill(0));
+    present.forEach((yi, a) =>
+      present.forEach((yj, b) => {
+        matrix[yi][yj] = Math.sign(groupIds[b] - groupIds[a]);
+      })
+    );
+    sgn.push(matrix);
+    counts.push(present.length);
+    // R_j = [n_g + 1 + sum_i sgn(x_j - x_i)] / 2
+    ranks.push(
+      Array.from({ length: nYears }, (_, j) => {
+        let sum = 0;
+        for (let i = 0; i < nYears; i++) sum += matrix[i][j];
+        return (counts[g] + 1 + sum) / 2;
+      })
+    );
+  }
+
+  let covariance = 0;
+  for (let g = 0; g < seasonLength; g++) {
+    for (let h = g + 1; h < seasonLength; h++) {
+      if (counts[g] < 2 || counts[h] < 2) continue;
+      let k = 0;
+      let r = 0;
+      for (let j = 0; j < nYears; j++) {
+        r += ranks[g][j] * ranks[h][j];
+        for (let i = 0; i < j; i++) k += sgn[g][i][j] * sgn[h][i][j];
+      }
+      covariance += (2 * (k + 4 * r - nYears * (counts[g] + 1) * (counts[h] + 1))) / 3;
+    }
+  }
+  return covariance;
+}
+
+/** Remove each season's mean. NaN slots stay NaN. */
+export function deseasonalize(values: number[], seasonLength: number): number[] {
+  if (seasonLength <= 1) return [...values];
+  const sum = new Array<number>(seasonLength).fill(0);
+  const count = new Array<number>(seasonLength).fill(0);
+  values.forEach((v, i) => {
+    if (isFinite(v)) {
+      sum[i % seasonLength] += v;
+      count[i % seasonLength]++;
+    }
+  });
+  return values.map((v, i) => v - sum[i % seasonLength] / count[i % seasonLength]);
+}
+
+/** Lag-1 autocorrelation over adjacent slots only; pairs across a gap are skipped. */
+export function gapAwareLag1(values: number[]): number {
+  const valid = values.filter(v => isFinite(v));
+  if (valid.length < 3) return 0;
+  const mean = valid.reduce((s, v) => s + v, 0) / valid.length;
+  const variance = valid.reduce((s, v) => s + (v - mean) ** 2, 0) / valid.length;
+  let num = 0;
+  let pairs = 0;
+  for (let i = 1; i < values.length; i++) {
+    if (isFinite(values[i]) && isFinite(values[i - 1])) {
+      num += (values[i] - mean) * (values[i - 1] - mean);
+      pairs++;
+    }
+  }
+  if (pairs < 2 || variance <= 0) return 0;
+  return Math.max(-1, Math.min(1, num / valid.length / variance));
+}
+
+/** Lag-1 autocorrelation after removing the seasonal cycle and the linear trend. */
+function deseasonalizedLag1(values: number[], seasonLength: number): { r: number; significant: boolean } {
+  const anomalies = deseasonalize(values, seasonLength);
+  const beta = senSlopeExact(anomalies);
+  const r = gapAwareLag1(anomalies.map((v, i) => v - beta * i));
+  const n = values.filter(v => isFinite(v)).length;
+  return { r, significant: n >= 10 && r > 1.96 / Math.sqrt(n) };
+}
+
+/**
+ * Hamed & Rao (1998) variance inflation factor n/n* for a single series on a
+ * regular grid (NaN = missing). Uses every lag whose rank autocorrelation
+ * exceeds the 95% white-noise bound. Never below 1; see seasonalHamedRaoVariance.
+ */
+export function hamedRaoVarianceFactor(values: number[]): number {
+  const n = values.filter(v => isFinite(v)).length;
+  if (n < 6) return 1;
+  return seasonalHamedRaoVariance(values, 1, values.length, [1], [n]).varS;
+}
 
 /** Hamed-Rao modified Mann-Kendall */
 export function hamedRaoCorrection(values: number[], seasonLength = 12): SeasonalMKResult {
@@ -427,40 +556,91 @@ export function senSlopeExact(values: number[], times?: number[]): number {
   return slopes.length % 2 === 0 ? (slopes[mid - 1] + slopes[mid]) / 2 : slopes[mid];
 }
 
-/** Trend acceleration and reversal detection */
-export function trendAcceleration(values: number[]): {
+/**
+ * Trend acceleration and reversal detection.
+ *
+ * `acceleration` is the difference between the Sen slopes of the two halves.
+ * Whether it is distinguishable from noise is decided by `pValue`: the test of
+ * the quadratic term in a least-squares fit to the deseasonalized series, with
+ * the standard error widened for AR(1) residuals via the effective sample size.
+ */
+export function trendAcceleration(
+  values: number[],
+  seasonLength = 1,
+  alpha = 0.05
+): {
   acceleration: number;
   isAccelerating: boolean;
+  pValue: number;
   reversalPoint?: number;
 } {
   const n = values.length;
-  if (n < 6) return { acceleration: 0, isAccelerating: false };
+  const series = deseasonalize(values, seasonLength);
+  const idx = series.map((_, i) => i).filter(i => isFinite(series[i]));
+  if (idx.length < 6) return { acceleration: 0, isAccelerating: false, pValue: 1 };
 
   const half = Math.floor(n / 2);
-  const firstHalf = values.slice(0, half);
-  const secondHalf = values.slice(half);
-
-  const slope1 = senSlopeExact(firstHalf);
-  const slope2 = senSlopeExact(secondHalf);
-
+  const slope1 = senSlopeExact(series.slice(0, half));
+  const slope2 = senSlopeExact(series.slice(half));
   const acceleration = slope2 - slope1;
-  const isAccelerating = Math.abs(acceleration) > 0.05 * (Math.abs(slope1) + 1e-4);
 
-  // Check for slope sign reversal
-  let reversalPoint: number | undefined;
-  if ((slope1 > 0 && slope2 < 0) || (slope1 < 0 && slope2 > 0)) {
-    reversalPoint = half;
+  const u = (i: number) => (2 * i) / (n - 1) - 1; // centred time in [-1, 1]
+  const y = idx.map(i => series[i]);
+  const fit = multipleOLS(idx.map(i => [u(i), u(i) ** 2]), y);
+  const quadratic = fit.coefficients[1];
+  const range = Math.max(...y) - Math.min(...y);
+  const rmse = Math.sqrt(fit.residuals.reduce((ss, r) => ss + r * r, 0) / y.length);
+
+  let pValue: number;
+  if (rmse <= 1e-9 * range || range === 0) {
+    pValue = Math.abs(quadratic) > 1e-9 * range ? 0 : 1; // noise-free input
+  } else {
+    const residuals = new Array<number>(n).fill(NaN);
+    idx.forEach((i, k) => { residuals[i] = fit.residuals[k]; });
+    const nEff = effectiveSampleSize(idx.length, gapAwareLag1(residuals));
+    const se = fit.standardErrors[2] * Math.sqrt((idx.length - 3) / Math.max(1, nEff - 3));
+    pValue = tPValue(quadratic / se, Math.max(1, nEff - 3));
   }
+  const isAccelerating = pValue < alpha;
 
-  return { acceleration, isAccelerating, reversalPoint };
+  // A sign change only counts as a reversal when the curvature is itself real.
+  const reversalPoint = isAccelerating && slope1 * slope2 < 0 ? half : undefined;
+  return { acceleration, isAccelerating, pValue, reversalPoint };
+}
+
+/**
+ * Effective number of independent observations for an AR(1) series,
+ * n (1 - r1) / (1 + r1) (e.g. Santer et al. 2008). Negative r1 is ignored.
+ */
+export function effectiveSampleSize(n: number, r1: number): number {
+  const r = Math.max(0, Math.min(0.99, r1));
+  return (n * (1 - r)) / (1 + r);
+}
+
+/** Change-point p-values assume independent data; say so when that is untrue. */
+function changePointWarnings(values: number[], firstAfter: number): string[] | undefined {
+  const before = values.slice(0, firstAfter).filter(v => isFinite(v));
+  const after = values.slice(firstAfter).filter(v => isFinite(v));
+  if (before.length === 0 || after.length === 0) return undefined;
+  const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
+  const mb = avg(before);
+  const ma = avg(after);
+  const r1 = gapAwareLag1(values.map((v, i) => v - (i < firstAfter ? mb : ma)));
+  const n = before.length + after.length;
+  if (r1 <= 1.96 / Math.sqrt(n)) return undefined;
+  return [
+    `Values are autocorrelated around the two means (lag-1 r = ${r1.toFixed(2)}; a seasonal cycle has the same effect). This test assumes independence, so its p-value is too small.`,
+  ];
 }
 
 /** Pettitt's non-parametric change-point test */
 export function pettittChangePoint(
-  values: number[],
+  series: number[],
   dates?: string[],
   tieTolerance: number = MANN_KENDALL_TIE_TOLERANCE
 ): ChangePointResult {
+  const position = series.map((_, i) => i).filter(i => isFinite(series[i]));
+  const values = position.map(i => series[i]);
   const n = values.length;
   if (n < 4) {
     return {
@@ -514,19 +694,37 @@ export function pettittChangePoint(
 
   return {
     method: 'Pettitt',
-    changePointIndex: cpIndex,
-    changePointDate: dates?.[cpIndex] || `index_${cpIndex}`,
+    changePointIndex: position[cpIndex],
+    changePointDate: dates?.[position[cpIndex]] || `index_${position[cpIndex]}`,
     testStatistic: maxK,
     pValue,
     significanceLevel,
     meanBefore,
     meanAfter,
     shift,
+    warnings: changePointWarnings(series, position[cpIndex]),
   };
 }
 
+/**
+ * P(sup |Brownian bridge| > x), the Kolmogorov distribution. This is the null
+ * distribution of max|CUSUM| / (s sqrt(n)) for independent data.
+ */
+export function kolmogorovSurvival(x: number): number {
+  if (x < 0.2) return 1; // the alternating series is 1 to machine precision here
+  let sum = 0;
+  for (let k = 1; k <= 100; k++) {
+    const term = Math.exp(-2 * k * k * x * x);
+    sum += (k % 2 === 1 ? 1 : -1) * term;
+    if (term < 1e-16) break;
+  }
+  return Math.max(0, Math.min(1, 2 * sum));
+}
+
 /** CUSUM change point detection */
-export function cusumChangePoint(values: number[], dates?: string[]): ChangePointResult {
+export function cusumChangePoint(series: number[], dates?: string[]): ChangePointResult {
+  const position = series.map((_, i) => i).filter(i => isFinite(series[i]));
+  const values = position.map(i => series[i]);
   const n = values.length;
   if (n < 4) {
     return {
@@ -557,7 +755,7 @@ export function cusumChangePoint(values: number[], dates?: string[]): ChangePoin
 
   const s = Math.sqrt(values.reduce((ss, v) => ss + (v - mean) ** 2, 0) / (n - 1));
   const testStat = s > 0 ? maxAbsC / (s * Math.sqrt(n)) : 0;
-  const pValue = Math.min(1.0, 2 * (1 - normalCdf(testStat)));
+  const pValue = kolmogorovSurvival(testStat);
 
   const before = values.slice(0, cpIndex + 1);
   const after = values.slice(cpIndex + 1);
@@ -566,14 +764,15 @@ export function cusumChangePoint(values: number[], dates?: string[]): ChangePoin
 
   return {
     method: 'CUSUM',
-    changePointIndex: cpIndex,
-    changePointDate: dates?.[cpIndex] || `index_${cpIndex}`,
+    changePointIndex: position[cpIndex],
+    changePointDate: dates?.[position[cpIndex]] || `index_${position[cpIndex]}`,
     testStatistic: testStat,
     pValue,
     significanceLevel: pValue < 0.05 ? 'Significant' : 'Not Significant',
     meanBefore,
     meanAfter,
     shift: meanAfter - meanBefore,
+    warnings: changePointWarnings(series, position[cpIndex] + 1),
   };
 }
 
@@ -664,6 +863,8 @@ function rankArray(values: number[]): number[] {
 /**
  * Hosking (1990) L-Moments Generalized Extreme Value (GEV) Block-Maxima Fit
  * Fits location (mu), scale (sigma), and shape (xi = -kappa) with return levels.
+ * Throws when fewer than 5 complete blocks exist: the block length defines what
+ * a return period means, so it is never changed behind the caller's back.
  */
 export function fitGEV(
   values: number[],
@@ -673,32 +874,26 @@ export function fitGEV(
   const blockMaxima: number[] = [];
   for (let i = 0; i + blockSize <= values.length; i += blockSize) {
     const slice = values.slice(i, i + blockSize).filter(v => !isNaN(v) && isFinite(v));
-    if (slice.length >= Math.max(2, Math.floor(blockSize / 3))) {
+    if (slice.length >= Math.min(blockSize, Math.max(2, Math.floor(blockSize / 3)))) {
       blockMaxima.push(Math.max(...slice));
     }
   }
 
   if (blockMaxima.length < 5) {
-    const clean = values.filter(v => !isNaN(v) && isFinite(v));
-    const step = Math.max(2, Math.floor(clean.length / 8));
-    blockMaxima.length = 0;
-    for (let i = 0; i + step <= clean.length; i += step) {
-      blockMaxima.push(Math.max(...clean.slice(i, i + step)));
-    }
+    throw new Error(
+      `Extreme-value analysis needs at least 5 blocks, but block size ${blockSize} gives only ${blockMaxima.length}. Use a longer record or a smaller block size.`
+    );
+  }
+  const warnings: string[] = [];
+  if (blockMaxima.length < 20) {
+    warnings.push(
+      `Only ${blockMaxima.length} blocks: the shape parameter is poorly constrained, and return levels beyond about ${2 * blockMaxima.length} periods are extrapolation.`
+    );
   }
 
   const x = [...blockMaxima].sort((a, b) => a - b);
   const n = x.length;
-  if (n < 3) {
-    return {
-      shapeXi: 0,
-      locationMu: x[0] ?? 0,
-      scaleSigma: 1,
-      family: 'Gumbel (light-tailed)',
-      blockMaxima,
-      returnLevels: returnPeriods.map(p => ({ period: p, level: x[0] ?? 0 })),
-    };
-  }
+  if (x[0] === x[n - 1]) throw new Error('All block maxima are identical; a GEV distribution cannot be fitted.');
 
   // Unbiased Probability Weighted Moments b0, b1, b2 (Hosking & Wallis 1997)
   let b0 = 0;
@@ -718,10 +913,24 @@ export function fitGEV(
   const l3 = 6 * b2 - 6 * b1 + b0;
   const t3 = l2 > 1e-12 ? l3 / l2 : 0;
 
-  // Hosking rational approximation for GEV shape kappa (xi = -kappa)
-  const c = (2 / Math.max(1e-6, 3 + t3)) - Math.log(2) / Math.log(3);
-  const kappa = 7.859 * c + 2.9554 * c * c;
-  const xi = Math.max(-0.5, Math.min(0.5, -kappa));
+  // Solve t3 = 2(1 - 3^-k)/(1 - 2^-k) - 3 for kappa (xi = -kappa). t3 falls
+  // monotonically with kappa, from 1 (kappa -> -1) towards -1.
+  const tau3 = (k: number) =>
+    Math.abs(k) < 1e-9
+      ? (2 * Math.log(3)) / Math.log(2) - 3
+      : (2 * (1 - Math.pow(3, -k))) / (1 - Math.pow(2, -k)) - 3;
+  let lo = -0.999;
+  let hi = 30;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (tau3(mid) > t3) lo = mid;
+    else hi = mid;
+  }
+  const kappa = (lo + hi) / 2;
+  const xi = -kappa;
+  if (xi > 0.5) {
+    warnings.push(`Estimated shape xi = ${xi.toFixed(2)} implies infinite variance; return levels are very uncertain.`);
+  }
 
   // Gamma approximation via Lanczos or Euler constant fallback for kappa near 0
   const gammaApprox = (z: number): number => {
@@ -773,5 +982,6 @@ export function fitGEV(
     family,
     blockMaxima,
     returnLevels,
+    warnings: warnings.length > 0 ? warnings : undefined,
   };
 }

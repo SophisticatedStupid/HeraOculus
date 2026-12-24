@@ -16,9 +16,16 @@ export * from './dataValidation';
 
 // ── Backward compatibility exports for existing codebase ─────────────
 
-import { TimeSeriesPoint, TrendAnalysisResult, TrendAnalysisResponse, VariableId } from '../../types/earthScience';
+import { SeasonalMKResult, TimeSeriesPoint, TrendAnalysisResult, TrendAnalysisResponse, VariableId } from '../../types/earthScience';
 import { normalPValue, tCDF, tQuantile } from './distributions';
-import { computeTieGroups, tieSign, MANN_KENDALL_TIE_TOLERANCE } from './timeseries';
+import {
+  computeTieGroups,
+  effectiveSampleSize,
+  gapAwareLag1,
+  seasonalMannKendall,
+  tieSign,
+  MANN_KENDALL_TIE_TOLERANCE,
+} from './timeseries';
 import { validateTimeSeriesForAnalysis, DataValidationResult } from './dataValidation';
 
 /**
@@ -65,7 +72,7 @@ export function processTimeSeries(rawPoints: { date: string; value: number | nul
       continue;
     }
     const baseline = monthlyMeans[p.month] || 0;
-    p.anomaly = +(p.raw - baseline).toFixed(3);
+    p.anomaly = +(p.raw - baseline).toFixed(6);
   }
 
   const windowSize = 12;
@@ -139,6 +146,9 @@ export function calculateTheilSenSlope(points: TimeSeriesPoint[], useAnomaly = t
 /**
  * Perform Mann-Kendall Non-Parametric Trend Test
  *
+ * Assumes serially independent observations, which monthly climate data rarely
+ * are. analyzeTrend uses calculateSeasonalTrendTest instead.
+ *
  * Tie handling: a single canonical tie grouping (computeTieGroups) is used for
  * both the S statistic and the tie-corrected variance, so ties are defined
  * identically everywhere. No arbitrary rounding is applied to the measurements;
@@ -199,6 +209,45 @@ export function calculateMannKendall(
   return { s, varS, z, tau, pValue };
 }
 
+/** Place values on a gap-free monthly grid; months without data are NaN. */
+function toMonthlyGrid(points: TimeSeriesPoint[], valueAt: (i: number) => number): number[] {
+  const slot = (p: TimeSeriesPoint) => p.year * 12 + p.month - 1;
+  const slots = points.map(slot);
+  // Start in January so that index % 12 is the calendar month.
+  const start = Math.floor(Math.min(...slots) / 12) * 12;
+  const grid = new Array<number>(Math.max(...slots) - start + 1).fill(NaN);
+  points.forEach((p, i) => {
+    if (p.raw !== null && isFinite(p.raw)) grid[slots[i] - start] = valueAt(i);
+  });
+  return grid;
+}
+
+/**
+ * Trend test used for reported significance: the seasonal Kendall test with the
+ * Hirsch & Slack (1984) correction for month-to-month persistence. Months are
+ * compared only with the same month in other years, so no anomaly baseline is
+ * involved, and calendar gaps are respected. Series with one value per year use
+ * the Hamed & Rao (1998) test instead.
+ */
+export function calculateSeasonalTrendTest(points: TimeSeriesPoint[]): SeasonalMKResult & { label: string } {
+  const valid = points.filter(p => p.raw !== null && isFinite(p.raw));
+  const months = new Set(valid.map(p => p.month));
+  if (months.size === 1) {
+    const first = Math.min(...valid.map(p => p.year));
+    const last = Math.max(...valid.map(p => p.year));
+    const annual = new Array<number>(last - first + 1).fill(NaN);
+    for (const p of valid) annual[p.year - first] = p.raw as number;
+    return { ...seasonalMannKendall(annual, 1, 'hamed_rao'), label: 'Mann-Kendall (Hamed-Rao)' };
+  }
+  const grid = toMonthlyGrid(points, i => points[i].raw as number);
+  const years = Math.floor(grid.length / 12);
+  const result = seasonalMannKendall(grid, 12, 'hirsch_slack');
+  if (years < 3) {
+    result.warnings = ['The record is shorter than 3 years, so no trend test was possible.'];
+  }
+  return { ...result, label: 'Seasonal Kendall (Hirsch-Slack)' };
+}
+
 /**
  * Complete Statistical Trend Analysis
  * Throws on empty or insufficient data — use analyzeTrendSafe for no-throw behavior.
@@ -256,17 +305,30 @@ export function analyzeTrend(
   const df = Math.max(1, n - 2);
   const sErrSq = ssRes / df;
   const standardError = Math.sqrt(sErrSq);
-  const slopeSE = ssXX > 0 ? Math.sqrt(sErrSq / ssXX) : 0;
+
+  // Monthly residuals persist, so n overstates the information available.
+  // Use the AR(1) effective sample size (Santer et al. 2008).
+  const lag1 = gapAwareLag1(
+    toMonthlyGrid(points, i => {
+      const p = points[i];
+      const y = useAnomaly && p.anomaly !== undefined ? p.anomaly : (p.raw as number);
+      return y - (olsSlope * (p.year + (p.month - 1) / 12) + olsIntercept);
+    })
+  );
+  const nEff = effectiveSampleSize(n, lag1);
+  const dfEff = Math.max(1, nEff - 2);
+  const persistence = Math.sqrt(df / dfEff);
+  const slopeSE = ssXX > 0 ? Math.sqrt(sErrSq / ssXX) * persistence : 0;
 
   const tStatistic = slopeSE > 0 ? olsSlope / slopeSE : 0;
-  const tPValue = 2 * (1 - tCDF(Math.abs(tStatistic), df));
+  const tPValue = 2 * (1 - tCDF(Math.abs(tStatistic), dfEff));
 
   const sensSlopePerYear = calculateTheilSenSlope(points, useAnomaly);
   const sensSlopePerDecade = sensSlopePerYear * 10;
 
-  const mk = calculateMannKendall(points, useAnomaly);
+  const mk = calculateSeasonalTrendTest(points);
 
-  const rawTCrit = tQuantile(0.975, df);
+  const rawTCrit = tQuantile(0.975, dfEff);
   const tCritical = isFinite(rawTCrit) ? rawTCrit : 1.96;
   for (let i = 0; i < totalSlots; i++) {
     const t = points[i].year + (points[i].month - 1) / 12;
@@ -275,7 +337,7 @@ export function analyzeTrend(
 
     const marginOfError =
       ssXX > 0
-        ? tCritical * standardError * Math.sqrt(1 / n + Math.pow(t - meanT, 2) / ssXX)
+        ? tCritical * standardError * persistence * Math.sqrt(1 / n + Math.pow(t - meanT, 2) / ssXX)
         : 0;
     points[i].ciUpper = +(trendVal + marginOfError).toFixed(3);
     points[i].ciLower = +(trendVal - marginOfError).toFixed(3);
@@ -321,17 +383,18 @@ export function analyzeTrend(
     significanceColor = '#94A3B8';
   }
 
-  const dirText = direction === 'Increasing' ? 'an upward (increasing)' : direction === 'Decreasing' ? 'a downward (decreasing)' : 'a neutral (stable)';
+  const dirText = direction === 'Increasing' ? 'upward (increasing)' : direction === 'Decreasing' ? 'downward (decreasing)' : 'flat';
   const rateFmt = Math.abs(slopePerDecade).toFixed(2);
+  const testNote = mk.warnings ? ` Note: ${mk.warnings.join(' ')}` : '';
   const pFmt = p < 0.001 ? '< 0.001' : `= ${p.toFixed(3)}`;
 
   let plainEnglishVerdict = '';
   if (significanceLevel === 'Extremely Significant' || significanceLevel === 'Highly Significant' || significanceLevel === 'Significant') {
-    plainEnglishVerdict = `A statistically detectable monotonic ${dirText} trend was detected in ${variableName} for ${regionName}. Over the analysis period (${Math.round(totalDurationYears)} years), the estimated change is ${totalChange > 0 ? '+' : ''}${totalChange.toFixed(2)} ${unit} (rate of ${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p ${pFmt}). The estimated slope has an approximate standard error of ${standardError.toFixed(3)} ${unit}/year; treat the magnitude as an estimate with uncertainty, not an exact value. Statistical significance indicates the observed pattern is unlikely under a null hypothesis of no trend; it does not establish causality or identify a specific physical mechanism. Natural variability cannot be ruled out as a partial contributor.`;
+    plainEnglishVerdict = `A statistically detectable monotonic ${dirText} trend was detected in ${variableName} for ${regionName}. Over the analysis period (${Math.round(totalDurationYears)} years), the estimated change is ${totalChange > 0 ? '+' : ''}${totalChange.toFixed(2)} ${unit} (rate of ${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p ${pFmt}, ${mk.label}). The standard error of that rate is ${(slopeSE * 10).toFixed(3)} ${unit}/decade, allowing for month-to-month persistence; treat the magnitude as an estimate with uncertainty, not an exact value. Statistical significance indicates the observed pattern is unlikely under a null hypothesis of no trend; it does not establish causality or identify a specific physical mechanism. Natural variability cannot be ruled out as a partial contributor.${testNote}`;
   } else if (significanceLevel === 'Marginally Significant') {
-    plainEnglishVerdict = `A weak or emerging ${dirText} trend is visible (${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p = ${p.toFixed(3)}), but it falls slightly short of conventional 95% certainty (p < 0.05). The evidence is suggestive but not conclusive; additional observational years would help distinguish a directional signal from natural decadal variability.`;
+    plainEnglishVerdict = `A weak or emerging ${dirText} trend is visible (${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p = ${p.toFixed(3)}), but it falls slightly short of conventional 95% certainty (p < 0.05). The evidence is suggestive but not conclusive; additional observational years would help distinguish a directional signal from natural decadal variability.${testNote}`;
   } else {
-    plainEnglishVerdict = `No statistically significant monotonic trend was detected in ${variableName} for ${regionName} (p = ${p.toFixed(3)}). This does not prove the absence of change; it indicates the data do not provide sufficient evidence to conclude a directional trend is present beyond random variation. Observed variations may reflect natural seasonal cycles and inter-annual oscillations, which cannot be ruled out.`;
+    plainEnglishVerdict = `No statistically significant monotonic trend was detected in ${variableName} for ${regionName} (p = ${p.toFixed(3)}). This does not prove the absence of change; it indicates the data do not provide sufficient evidence to conclude a directional trend is present beyond random variation. Observed variations may reflect natural seasonal cycles and inter-annual oscillations, which cannot be ruled out.${testNote}`;
   }
 
   const scientificImplication = generateScientificImplication(variableId, direction, significanceLevel, slopePerDecade, unit, regionName);
@@ -343,7 +406,7 @@ export function analyzeTrend(
     regionName,
     coordinates,
     startDate: points[0].date,
-    endDate: points[n - 1].date,
+    endDate: points[totalSlots - 1].date,
     sampleCount: n,
     missingCount,
     slopePerYear: +slopePerYear.toFixed(4),
@@ -356,6 +419,11 @@ export function analyzeTrend(
     olsSlope: +olsSlope.toFixed(5),
     olsIntercept: +olsIntercept.toFixed(3),
     standardError: +standardError.toFixed(3),
+    slopeStandardErrorPerDecade: +(slopeSE * 10).toPrecision(4),
+    lag1Autocorrelation: +lag1.toFixed(3),
+    effectiveSampleSize: +nEff.toFixed(1),
+    trendTestMethod: mk.label,
+    trendTestWarnings: mk.warnings,
     tStatistic: +tStatistic.toFixed(3),
     tPValue: +tPValue.toFixed(4),
     mkS: mk.s,
@@ -370,8 +438,6 @@ export function analyzeTrend(
     scientificImplication,
   };
 }
-
-/* <-- Removed duplicate function body starting at line 372 */
 
 /**
  * Safe version of analyzeTrend that returns a TrendAnalysisResponse instead of throwing.

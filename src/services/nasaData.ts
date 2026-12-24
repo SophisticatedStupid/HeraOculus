@@ -773,7 +773,7 @@ export async function fetchLiveNasaPowerData(
     return {
       points: buildCalibratedFallback(lat, lon, variableId),
       isLiveNasa: false,
-      statusMessage: `${targetVar.shortName} is not provided by the NASA POWER monthly API; loaded calibrated model data instead.`,
+      statusMessage: `${targetVar.shortName} is not provided by the NASA POWER monthly API; showing synthetic demonstration data instead.`,
     };
   }
 
@@ -888,7 +888,7 @@ export async function fetchLiveNasaPowerData(
     return {
       points: buildCalibratedFallback(lat, lon, variableId),
       isLiveNasa: false,
-      statusMessage: `NASA POWER request unavailable for this point; loaded calibrated model data instead.`,
+      statusMessage: `NASA POWER request unavailable for this point; showing synthetic demonstration data instead.`,
     };
   }
 }

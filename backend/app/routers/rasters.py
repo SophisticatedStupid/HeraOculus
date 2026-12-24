@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import tempfile
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 
 import numpy as np
 import rasterio
@@ -728,6 +728,7 @@ async def sar_change_upload(
     threshold_db: float = Form(default=3.0),
     threshold_mode: str = Form(default="fixed"),
     pixel_grid_only: bool = Form(default=False),
+    input_units: Literal["auto", "linear", "db"] = Form(default="auto"),
 ) -> dict:
     b1_path: Optional[str] = None
     b2_path: Optional[str] = None
@@ -747,6 +748,7 @@ async def sar_change_upload(
                 "threshold_db": threshold_db,
                 "threshold_mode": mode,
                 "pixel_grid_only": pixel_grid_only,
+                "input_units": input_units,
             },
             timeout=RASTER_PROCESS_TIMEOUT,
         )

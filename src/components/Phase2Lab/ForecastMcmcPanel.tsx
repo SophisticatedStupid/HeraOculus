@@ -84,7 +84,8 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
 
   // Extreme Value config & state
   const [evtMode, setEvtMode] = useState<'gev_block_maxima' | 'gpd_pot'>('gev_block_maxima');
-  const [blockSize, setBlockSize] = useState(12);
+  // null: one-year blocks, whatever the sampling interval
+  const [blockSize, setBlockSize] = useState<number | null>(null);
   const [thresholdQuantile, setThresholdQuantile] = useState(0.85);
   const [evtRes, setEvtRes] = useState<ExtremeValueResponse | null>(null);
 
@@ -121,7 +122,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
           dates: activeSeries.dates,
           values: activeSeries.values,
           mode: evtMode,
-          block_size: blockSize,
+          block_size: blockSize ?? undefined,
           threshold_quantile: thresholdQuantile,
         });
         setEvtRes(res);
@@ -580,6 +581,13 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
 
           {mcmcRes && (
             <>
+              {(mcmcRes.diagnostics.all_warnings ?? []).length > 0 && (
+                <InfoBanner>
+                  <ul className="list-disc pl-4 space-y-1 text-gold-300">
+                    {(mcmcRes.diagnostics.all_warnings ?? []).map((w) => <li key={w}>{w}</li>)}
+                  </ul>
+                </InfoBanner>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 <MetricTile
                   label="Convergence Diagnostic"
@@ -806,14 +814,18 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
 
             <label className="text-[11px] text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">
-                {evtMode === 'gev_block_maxima' ? 'Block Size (steps)' : 'Periods / Block'}
+                Block length (values; blank = 1 year)
               </span>
               <input
                 type="number"
-                min={2}
-                max={36}
-                value={blockSize}
-                onChange={(e) => setBlockSize(Math.max(2, Math.min(36, Number(e.target.value) || 12)))}
+                min={1}
+                placeholder="1 year"
+                disabled={evtMode !== 'gev_block_maxima'}
+                value={blockSize ?? ''}
+                onChange={(e) => {
+                  const v = Math.floor(Number(e.target.value));
+                  setBlockSize(v >= 1 ? v : null);
+                }}
                 className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
               />
             </label>
@@ -844,6 +856,13 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
 
           {evtRes && (
             <>
+              {(evtRes.temporal?.warnings ?? []).length > 0 && (
+                <InfoBanner>
+                  <ul className="list-disc pl-4 space-y-1 text-gold-300">
+                    {(evtRes.temporal?.warnings ?? []).map((w) => <li key={w}>{w}</li>)}
+                  </ul>
+                </InfoBanner>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 <MetricTile
                   label="Tail Family"
@@ -958,7 +977,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                     <tbody>
                       {evtRes.return_levels.map((row) => (
                         <tr key={row.return_period} className="border-b border-ink-700/50 text-silver-100">
-                          <td className="py-1.5 pr-3 text-gold-300 font-bold">{row.return_period}-yr</td>
+                          <td className="py-1.5 pr-3 text-gold-300 font-bold">{row.return_period}-{row.return_period_unit === 'blocks' ? 'block' : 'yr'}</td>
                           <td className="py-1.5 pr-3">{(100 / row.return_period).toFixed(1)}%</td>
                           <td className="py-1.5 pr-3 font-bold">{row.return_level.toFixed(3)}</td>
                           <td className="py-1.5 text-silver-500">

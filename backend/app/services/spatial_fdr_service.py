@@ -516,7 +516,7 @@ def run_spatial_fdr_analysis(
     n_years: int = 20,
     alpha: float = 0.05,
     correction_method: Literal["bh", "by", "holm", "bonferroni"] = "by",
-    temporal_autocorr_correction: Literal["none", "hamed_rao"] = "none",
+    temporal_autocorr_correction: Literal["none", "hamed_rao"] = "hamed_rao",
     cube_input: Optional[list[list[list[Optional[float]]]]] = None,
     seed: int = 42,
     timestamps: Optional[list[str]] = None,
@@ -549,9 +549,8 @@ def run_spatial_fdr_analysis(
         )
         if cube.ndim != 3 or cube.shape[0] < 6:
             raise ValueError("Uploaded cube must be 3D (T, H, W) with T >= 6 time steps.")
-        H, W = cube.shape[1], cube.shape[2]
-        lats = [round(center_lat - 5.0 + 10.0 * i / max(1, H - 1), 3) for i in range(H)]
-        lons = [round(center_lon - 8.0 + 16.0 * j / max(1, W - 1), 3) for j in range(W)]
+        # The cube carries no coordinates, so none are reported.
+        lats = lons = None
         provenance_tier = "user_upload"
     else:
         cube, lats, lons, provenance_tier = _build_synthetic_climate_cube(

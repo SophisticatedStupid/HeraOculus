@@ -1,12 +1,15 @@
 # Trend / Extreme-Value Cross-Validation
 
-Generated: 2026-11-23T13:01:53.287201+00:00Z
+Generated: 2026-12-24T16:25:56.148607+00:00Z
 
 ## Scope
 
 In-house implementations are cross-checked against independent reference
 implementations on seeded synthetic series and (when network is available) a
 real public dataset (NOAA Mauna Loa monthly CO2).
+
+Real dataset: **NOT included in this run** (NOAA was unreachable). Only synthetic
+series were compared; rerun with network access to add it.
 
 ## Documented tolerances
 
@@ -21,15 +24,15 @@ with status `FAIL` is a genuine discrepancy requiring investigation.
 - **hrao_p**: 0.02
 - **hrao_z**: 0.05
 - **hrao_var_s_ratio**: 0.1
-- **gev_xi**: 1e-06
-- **gev_mu**: 1e-06
-- **gev_sigma**: 1e-06
-- **gev_return_level**: 0.0001
+- **gev_xi**: 0.0005
+- **gev_mu**: 0.001
+- **gev_sigma**: 0.001
+- **gev_return_level**: 0.01
 
 ## Reference implementations
 
 - Mann-Kendall / Theil-Sen / Hamed-Rao: [`pymannkendall`](https://pypi.org/project/pymannkendall/) (original_test, sens_slope, hamed_rao_modification_test)
-- GEV: [`scipy.stats.genextreme.fit`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.genextreme.html)
+- GEV: a separate maximum-likelihood fit (own likelihood, Nelder-Mead); the app itself uses SciPy
 
 ## Results
 
@@ -80,27 +83,23 @@ with status `FAIL` is a genuine discrepancy requiring investigation.
 | Mann-Kendall | synthetic_short | S | 1.0 | 1.0 | 0.0 | 0.0 | PASS |
 | Mann-Kendall | synthetic_short | var_S | 3.66666667 | 3.66666667 | 0.0 | 1e-09 | PASS |
 | Theil-Sen | synthetic_short | slope | 0.25 | 0.25 | 0.0 | 1e-09 | PASS |
-| GEV | synthetic_gev_block_1 | shape_xi | -0.14206116 | -0.14206116 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_1 | location_mu | 9.78839729 | 9.78839729 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_1 | scale_sigma | 1.97724331 | 1.97724331 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_1 | return_level_T50 | 15.71108414 | 15.71108414 | 0.0 | 0.0001 | PASS |
-| GEV | synthetic_gev_block_2 | shape_xi | 0.41120535 | 0.41120535 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_2 | location_mu | 5.06830357 | 5.06830357 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_2 | scale_sigma | 1.50020492 | 1.50020492 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_2 | return_level_T50 | 19.57165806 | 19.57165806 | 0.0 | 0.0001 | PASS |
-| GEV | synthetic_gev_block_3 | shape_xi | -0.03381836 | -0.03381836 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_3 | location_mu | 0.00859275 | 0.00859275 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_3 | scale_sigma | 1.08427138 | 1.08427138 | 0.0 | 1e-06 | PASS |
-| GEV | synthetic_gev_block_3 | return_level_T50 | 3.9720972 | 3.9720972 | 0.0 | 0.0001 | PASS |
-| GEV | real_mauna_loa_co2_annual_max | shape_xi | -0.04029931 | -0.04029931 | 0.0 | 1e-06 | PASS |
-| GEV | real_mauna_loa_co2_annual_max | location_mu | 346.85889886 | 346.85889886 | 0.0 | 1e-06 | PASS |
-| GEV | real_mauna_loa_co2_annual_max | scale_sigma | 28.16519184 | 28.16519184 | 0.0 | 1e-06 | PASS |
-| GEV | real_mauna_loa_co2_annual_max | return_level_T50 | 448.55284129 | 448.55284129 | 0.0 | 0.0001 | PASS |
+| GEV | synthetic_gev_block_1 | shape_xi | -0.1421 | -0.14205582 | 4.418e-05 | 0.0005 | PASS |
+| GEV | synthetic_gev_block_1 | location_mu | 9.7884 | 9.78841811 | 1.811e-05 | 0.001 | PASS |
+| GEV | synthetic_gev_block_1 | scale_sigma | 1.9772 | 1.97724214 | 4.214e-05 | 0.001 | PASS |
+| GEV | synthetic_gev_block_1 | return_level_T50 | 15.7111 | 15.71115746 | 5.746e-05 | 0.01 | PASS |
+| GEV | synthetic_gev_block_2 | shape_xi | 0.4112 | 0.41123367 | 3.367e-05 | 0.0005 | PASS |
+| GEV | synthetic_gev_block_2 | location_mu | 5.0683 | 5.06833254 | 3.254e-05 | 0.001 | PASS |
+| GEV | synthetic_gev_block_2 | scale_sigma | 1.5002 | 1.50023228 | 3.228e-05 | 0.001 | PASS |
+| GEV | synthetic_gev_block_2 | return_level_T50 | 19.5717 | 19.57295854 | 0.00125854 | 0.01 | PASS |
+| GEV | synthetic_gev_block_3 | shape_xi | -0.0338 | -0.03386263 | 6.263e-05 | 0.0005 | PASS |
+| GEV | synthetic_gev_block_3 | location_mu | 0.0086 | 0.00857639 | 2.361e-05 | 0.001 | PASS |
+| GEV | synthetic_gev_block_3 | scale_sigma | 1.0843 | 1.08426916 | 3.084e-05 | 0.001 | PASS |
+| GEV | synthetic_gev_block_3 | return_level_T50 | 3.9721 | 3.97173788 | 0.00036212 | 0.01 | PASS |
 
 ## Summary
 
-- Comparisons run: 61
-- Passed: 61
+- Comparisons run: 57
+- Passed: 57
 - Failed (discrepancy): 0
 - Skipped: 0
 
