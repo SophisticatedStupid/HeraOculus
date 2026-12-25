@@ -8,14 +8,10 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from ..schemas import (
     AppeearsPointRequest,
     EarthdataGranuleRequest,
-    TraceGasRequest,
-    VerticalProfileRequest,
 )
 from ..security import LIMIT_HEAVY, LIMIT_UPSTREAM, limiter, require_api_key
 from ..services.earthdata_service import (
     extract_netcdf_subset,
-    get_trace_gas_analytics,
-    get_vertical_pressure_profile,
     inspect_netcdf_file,
     proxy_appeears_point_task,
     search_earthdata_granules,
@@ -60,31 +56,6 @@ def submit_appeears_point(request: Request, payload: AppeearsPointRequest) -> di
         start_date=payload.start_date,
         end_date=payload.end_date,
         task_name=payload.task_name,
-    )
-
-
-@router.post("/vertical-profile")
-@limiter.limit(LIMIT_UPSTREAM)
-def vertical_profile(request: Request, payload: VerticalProfileRequest) -> dict:
-    return get_vertical_pressure_profile(
-        lat=payload.lat,
-        lon=payload.lon,
-        start_year=payload.start_year,
-        end_year=payload.end_year,
-        product=payload.product,
-    )
-
-
-@router.post("/trace-gases")
-@limiter.limit(LIMIT_UPSTREAM)
-def trace_gases(request: Request, payload: TraceGasRequest) -> dict:
-    return get_trace_gas_analytics(
-        gas=payload.gas,
-        lat=payload.lat,
-        lon=payload.lon,
-        region_label=payload.region_label or f"({payload.lat:.1f}, {payload.lon:.1f})",
-        start_year=payload.start_year,
-        end_year=payload.end_year,
     )
 
 

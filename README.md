@@ -70,7 +70,9 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 
 ### Earthdata / NASA connectivity
 - NASA FIRMS fire detections, EONET events
-- NASA CMR granule search, AppEEARS point extraction, vertical profiles, trace gases
+- NASA CMR granule search, AppEEARS point extraction
+- Trace gases of one place, monthly: NO₂ from OMI (2004 to now, bundled 0.5° grid), methane at 400 hPa and carbon monoxide at 500 hPa from AIRS (2002 to now). For SO₂ the page says why there is no usable record
+- Temperature at the ground and about 10 km up (MERRA-2, 1981 to now)
 - NetCDF4/HDF5 inspect and extract
 - NASA POWER monthly time series (reanalysis: temperature, precipitation, radiation, humidity, wind, etc.)
 - NASA GIBS VIIRS time series on NOAA-20 (NDVI and EVI at 1 km, night surface temperature at 0.05°, monthly, global land, 2018–present); ORNL DAAC MODIS as fallback for NDVI and EVI
@@ -122,8 +124,6 @@ Base path: `/api/v1`
 | `/firms/fires` | POST | NASA FIRMS fire detections, or NASA EONET events without a key; `unavailable` status when neither has data |
 | `/earthdata/granules` | POST | NASA CMR granule search |
 | `/earthdata/appeears-point` | POST | AppEEARS point extraction |
-| `/earthdata/vertical-profile` | POST | Vertical profile extraction |
-| `/earthdata/trace-gases` | POST | Trace gas column data |
 | `/earthdata/netcdf/inspect` | POST | NetCDF4/HDF5 metadata inspect |
 | `/earthdata/netcdf/extract` | POST | NetCDF4/HDF5 variable extract |
 | `/ml/auto` | POST | Automatic machine learning on a table (up to 10,000 rows and 60 columns) |
@@ -338,7 +338,9 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **SMAP L4 (SPL4SMGP V008)** root-zone/surface soil moisture requires NASA Earthdata Login credentials on the backend; without them it returns an explicit unavailable result. Root-zone SM is a GEOS land-model estimate assimilating SMAP brightness temperatures (~7-day L4 latency), not a direct observation. Covers global land 85°S–85°N.
 - **MODIS LST Night (MOD11A1 V061)** requires NASA Earthdata Login credentials on the backend; without them it returns an explicit unavailable result. Stored as scaled integers (K = raw × 0.02, fill 0, valid range 7500–65535); clear-sky only, ~5-day latency. Covers global 90°S–90°N.
 - **CMR** is metadata/catalog search only; it produces no time series.
-- **GIBS** serves map pictures. The app draws them, and reads numbers from them only for NDVI, EVI and night surface temperature, whose monthly maps give each colour one narrow range of values (0.005 for NDVI, 0.6 °C for temperature).
+- **GIBS** serves map pictures. The app draws them, and reads numbers from them only where each colour stands for one narrow range of values: NDVI and EVI (0.005), night surface temperature (0.6 °C), methane (2 ppb), carbon monoxide (1.4 ppb), temperature at 250 hPa (0.25 °C) and NO₂ (10¹⁴ molecules/cm²).
+- **NO₂** is the monthly median of the daily, cloud-screened OMI pixels in each 0.5° cell. The daily map ends at 20 x 10¹⁵ molecules/cm²; months above that have no value, and the trend then leaves out that calendar month in every year. Run `scripts/build_no2.py` to add new months.
+- **Heights between the ground and 10 km** have no data in the app. NASA serves them only as files that need an Earthdata login; open such a file in the NetCDF tab.
 - **Area averages** weight every grid cell by its area inside the border. Months covering less than 90% of the area stay missing, and a failed download shows no data rather than a partial or synthetic average. NASA POWER variables and NDVI are available; the Earth Engine scripts cover others.
   - NDVI for areas comes from a 0.5° monthly grid bundled with the app, read from the map colours of NASA GIBS in steps of 0.005. It joins MODIS on Terra (to 2019) and VIIRS on NOAA-20 (from 2020), because Terra's orbit drifted from 2020 and the satellite stopped on 1 December 2026. [docs/validation-ndvi.md](docs/validation-ndvi.md) shows the drift, the test of the join and the error that can remain. Run `scripts/build_ndvi.py` to add new months.
   - Boundaries are Natural Earth 1:50m (version 5.1.1, public domain), as controlled on the ground. `scripts/build_countries.py` converts the shapefile in `public/data`. Some countries include distant overseas parts, such as French Guiana in France.

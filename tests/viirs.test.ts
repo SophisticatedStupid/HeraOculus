@@ -1,6 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import { afterEach, expect, it, vi } from 'vitest';
-import { centreColour, parseColourTable, viirsConnector } from '../src/services/connectors/viirsConnector';
+import { viirsConnector } from '../src/services/connectors/viirsConnector';
+import { centreColour, parseColourTable } from '../src/services/gibsValues';
 
 /** A PNG picture, each row stored with the given filter. */
 function png(pixels: number[][], filters: number[]): ArrayBuffer {

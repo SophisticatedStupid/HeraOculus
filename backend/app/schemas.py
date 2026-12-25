@@ -175,35 +175,6 @@ class FirmsQueryRequest(BaseModel):
     allow_eonet_fallback: bool = True
 
 
-class VerticalProfileRequest(BaseModel):
-    lat: float = Field(default=0.0, ge=-90.0, le=90.0)
-    lon: float = Field(default=-60.0, ge=-180.0, le=180.0)
-    start_year: int = Field(default=2003, ge=1980, le=2025)
-    end_year: int = Field(default=2024, ge=1981, le=2026)
-    product: Literal["AIRS3STM", "MERRA2_M2IMNPASM"] = "AIRS3STM"
-
-    @model_validator(mode="after")
-    def _validate_year_range(self) -> "VerticalProfileRequest":
-        if self.end_year <= self.start_year:
-            raise ValueError("end_year must be strictly greater than start_year (at least 2 years required).")
-        return self
-
-
-class TraceGasRequest(BaseModel):
-    gas: Literal["NO2", "CH4", "CO", "SO2"] = "NO2"
-    lat: float = Field(default=31.2, ge=-90.0, le=90.0)
-    lon: float = Field(default=121.5, ge=-180.0, le=180.0)
-    region_label: Optional[str] = "Yangtze River Delta Industrial Corridor"
-    start_year: int = Field(default=2018, ge=2004, le=2025)
-    end_year: int = Field(default=2025, ge=2005, le=2026)
-
-    @model_validator(mode="after")
-    def _validate_year_range(self) -> "TraceGasRequest":
-        if self.end_year < self.start_year:
-            raise ValueError("end_year must be >= start_year.")
-        return self
-
-
 class EarthdataGranuleRequest(BaseModel):
     short_name: str = Field(default="AIRS3STM", min_length=2, max_length=64)
     bbox: tuple[float, float, float, float] = (-10.0, 40.0, 20.0, 60.0)
