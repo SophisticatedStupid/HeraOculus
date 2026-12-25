@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bar, Scatter } from 'react-chartjs-2';
-import { Flame, Play, Loader2, MapPin } from 'lucide-react';
-import { FirmsQueryResponse, phase2Api } from '../../services/phase2Api';
+import { AlertCircle, Flame, Play, Loader2, MapPin } from 'lucide-react';
+import { FirmsQueryResponse, FirmsUnavailable, phase2Api } from '../../services/phase2Api';
 import { MetricTile, Phase2ErrorAlert, ProvenanceBanner, CHART_AXIS_TICK, CHART_AXIS_LABEL, CHART_GRID, CHART_GRID_SOFT, CHART_SERIES, CHART_LEGEND } from './shared';
 
 interface BboxPreset {
@@ -29,11 +29,12 @@ export const FirmsWildfirePanel: React.FC = () => {
   const [dayRange, setDayRange] = useState(5);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [res, setRes] = useState<FirmsQueryResponse | null>(null);
+  const [res, setRes] = useState<FirmsQueryResponse | FirmsUnavailable | null>(null);
 
   const runQuery = async (targetBox: BboxPreset = bbox) => {
     setLoading(true);
     setError(null);
+    setRes(null);
     try {
       const out = await phase2Api.queryFirmsFires({
         west: targetBox.west,
@@ -135,7 +136,17 @@ export const FirmsWildfirePanel: React.FC = () => {
 
       <Phase2ErrorAlert error={error} onRetry={() => void runQuery(bbox)} />
 
-      {res && (
+      {res?.status === 'unavailable' && (
+        <div role="status" className="bg-ink-900/90 border border-ink-700 rounded-2xl p-5 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 shrink-0 text-silver-300" />
+          <div className="space-y-1">
+            <h3 className="font-semibold text-silver-100">No fire data available</h3>
+            <p className="text-sm text-silver-300 leading-relaxed">{res.message}</p>
+          </div>
+        </div>
+      )}
+
+      {res?.status === 'available' && (
         <>
           <ProvenanceBanner provenance={res.provenance} />
 

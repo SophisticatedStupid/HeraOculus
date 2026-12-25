@@ -404,7 +404,14 @@ export interface FirmsHotspot {
   title?: string;
 }
 
+/** Neither source had data; this is not the same as zero fires. */
+export interface FirmsUnavailable {
+  status: 'unavailable';
+  message: string;
+}
+
 export interface FirmsQueryResponse {
+  status: 'available';
   provenance: BackendProvenance;
   region_label: string;
   bbox: [number, number, number, number];
@@ -849,7 +856,7 @@ export const phase2Api = {
 
   // NASA FIRMS & EONET
   queryFirmsFires: (payload: FirmsQueryRequest) =>
-    postJson<FirmsQueryResponse, FirmsQueryRequest>('/api/v1/firms/fires', payload, 25000),
+    postJson<FirmsQueryResponse | FirmsUnavailable, FirmsQueryRequest>('/api/v1/firms/fires', payload, 25000),
 
   // Earthdata, Profiles, Trace Gases & NetCDF
   getVerticalProfile: (payload: VerticalProfileRequest) =>
