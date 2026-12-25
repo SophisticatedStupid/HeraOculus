@@ -56,8 +56,8 @@ export function findDataBreaks(d: DailySeries): DataBreak[] {
 }
 
 /** One plain warning, or null when nothing stands out. */
-export function breakWarning(d: DailySeries): string | null {
-  const breaks = findDataBreaks(d);
+export function breakWarning(d: DailySeries, fields: DataBreak['field'][] = ['tmax', 'tmin', 'rain']): string | null {
+  const breaks = findDataBreaks(d).filter((b) => fields.includes(b.field));
   if (breaks.length === 0) return null;
   const parts = breaks.map((b) => {
     const unit = b.field === 'rain' ? 'mm a day' : '°C';

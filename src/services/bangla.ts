@@ -7,6 +7,7 @@ import type { AttributionResult } from './climate/attribution';
 import type { CompoundResult } from './climate/compound';
 import type { CropResult } from './climate/crops';
 import type { CycleResult } from './climate/cycles';
+import type { Multiverse } from './climate/multiverse';
 import type { Agreement } from './climate/datasets';
 import type { DroughtResult } from './climate/drought';
 import type { IndexRow, SpellResult } from './climate/extremes';
@@ -170,6 +171,18 @@ const AGREEMENT_BN: Record<Agreement['verdict'], string> = {
 };
 const trendLine = (t: YearlyTrend | null, unit: string) => (t ? change(t.perDecade, t.range, t.p, unit) : 'হিসাবের জন্য বছর কম');
 export const banglaAgreement = (a: Agreement, unit: string): string[] => [AGREEMENT_BN[a.verdict], ...a.rows.map((r) => `${r.name}: ${trendLine(r.trend, unit)}।`)];
+
+const MULTIVERSE_BN: Record<Multiverse['verdict'], string> = {
+  robust: 'তথ্য, সময়কাল বা পদ্ধতি বদলালেও পরিবর্তনটি প্রায় একই থাকে। ফলটি মজবুত।',
+  mostly: 'প্রায় সব বিশ্লেষণ একই দিকে, কিন্তু সবগুলোতে পরিবর্তন স্পষ্ট নয়।',
+  depends: 'ফলটি নির্ভর করে কোন তথ্য, সময়কাল বা পদ্ধতি বেছে নেওয়া হয়েছে তার ওপর।',
+  none: 'সব বিশ্লেষণ একসঙ্গে দেখলে স্পষ্ট কোনো পরিবর্তন পাওয়া যায় না।',
+};
+export const banglaMultiverse = (m: Multiverse, unit: string): string[] => [
+  MULTIVERSE_BN[m.verdict],
+  `${text(m.specs.length)}টি বিশ্লেষণের মাঝামাঝি ফল: প্রতি দশকে ${signed(m.median)} ${unitBn(unit)}; মাঝের ৯৫% ফল ${range(m.spread)}।`,
+  `${percent(m.rising)} বিশ্লেষণে স্পষ্ট বৃদ্ধি, ${percent(m.falling)} বিশ্লেষণে স্পষ্ট হ্রাস।`,
+];
 
 export const banglaAir = (r: AirResult): string[] => {
   const last = r.years.length - 1;

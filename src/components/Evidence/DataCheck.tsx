@@ -15,27 +15,10 @@ import { JobStatus } from '../ui/JobStatus';
 import { ResultCard } from '../ui/ResultCard';
 import { SeriesChart } from '../ui/SeriesChart';
 import { Tabs } from '../ui/Tabs';
+import { MultiversePanel } from './MultiversePanel';
+import { ELEMENT_CHOICES, GHCN_REFERENCE, IMERG_REFERENCE, PanelProps, StationChoice } from './parts';
 
-const GHCN_REFERENCE = 'GHCN-Daily: Menne et al. (2012), J. Atmos. Oceanic Technol. 29, 897-910, doi:10.1175/JTECH-D-11-00103.1.';
-const stationLabel = (s: Station) => `${s.name}, ${Math.round(s.distance)} km away${s.elevation === null ? '' : `, ${s.elevation} m high`}`;
 const trendText = (t: YearlyTrend | null, unit: string) => (t ? `${signed(t.perDecade)} ${unit} per decade (95% range ${signed(t.range[0])} to ${signed(t.range[1])})` : 'too few complete years for a trend');
-const ELEMENT_CHOICES = (Object.keys(ELEMENTS) as Element[]).map((v) => ({ value: v, label: ELEMENTS[v].name }));
-
-interface PanelProps { place: Place; stations: Station[] | null; stationError: string | null }
-
-const StationChoice: React.FC<{ stations: Station[] | null; error: string | null; value: string; onChange: (id: string) => void; optional?: boolean }> = ({ stations, error, value, onChange, optional }) => (
-  <Choice
-    label="Weather station"
-    value={value}
-    onChange={onChange}
-    options={[
-      ...(stations?.length ? [] : [{ value: '', label: error ? 'Not available' : stations ? 'No long record within 300 km' : 'Looking for stations...' }]),
-      ...(optional && stations?.length ? [{ value: 'none', label: 'No station' }] : []),
-      ...(stations ?? []).map((s) => ({ value: s.id, label: stationLabel(s) })),
-    ]}
-    help={error ?? 'With 25 years or more of data, nearest first.'}
-  />
-);
 
 function comparisonRecord(c: Comparison, data: DailySeries, station: Station, dataset: DailyDataset, stationDate: string): AnalysisRecord {
   const { name, unit } = ELEMENTS[c.element];
@@ -148,7 +131,7 @@ function agreementRecord(a: Agreement, failed: string[], element: Element, place
       'The datasets are not fully independent: reanalyses use many of the same satellites and stations, and satellite rain is adjusted to rain gauges.',
       ...(place.area ? ['This compares the data at one point of the area.'] : []),
     ],
-    references: [POWER_REFERENCE, ERA5_REFERENCE, ...(element === 'rain' ? ['GPM IMERG: Huffman et al. (2023), NASA GES DISC, doi:10.5067/GPM/IMERG/3B-MONTH/07.'] : []), GHCN_REFERENCE, TREND_REFERENCE],
+    references: [POWER_REFERENCE, ERA5_REFERENCE, ...(element === 'rain' ? [IMERG_REFERENCE] : []), GHCN_REFERENCE, TREND_REFERENCE],
     checks: a.rows.flatMap((r) => (r.trend ? [{ column: r.name, method: 'yearly' as const, perDecade: r.trend.perDecade, low: r.trend.range[0], high: r.trend.range[1], p: r.trend.p }] : [])),
     table: { columns: ['Year', ...a.rows.map((r) => r.name)], rows: a.years.map((y, i) => [y, ...a.rows.map((r) => (isFinite(r.values[i]) ? +r.values[i].toPrecision(9) : null))]) },
     source: a.rows.map((r) => r.name).join(', '),
@@ -190,6 +173,7 @@ const DatasetPanel: React.FC<PanelProps> = ({ place, stations, stationError }) =
 const TABS = [
   { id: 'stations', label: 'Real stations', Panel: StationPanel, about: 'Checks gridded data against thermometers and rain gauges on the ground, and finds places where one of them suddenly changed.' },
   { id: 'datasets', label: 'Do the datasets agree?', Panel: DatasetPanel, about: 'A trend that shows up in several datasets is far safer to publish than one from a single source.' },
+  { id: 'multiverse', label: 'Does the trend hold?', Panel: MultiversePanel, about: 'A multiverse analysis: the same trend with every reasonable choice of dataset, period and method. It shows whether a result holds, or comes from one lucky choice.' },
 ];
 
 export const DataCheck: React.FC<{ explorer: Explorer; tab?: string; onTab: (tab: string) => void }> = ({ explorer, tab, onTab }) => {

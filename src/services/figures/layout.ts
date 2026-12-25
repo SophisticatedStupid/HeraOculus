@@ -29,7 +29,13 @@ export interface Panel {
   /** Short text over the plot, such as the trend. */
   note?: string;
   layers: Layer[];
+  /** Rows of marks under the plot, in groups: which choices were made for each step of x from its first value. */
+  choices?: Choice[][];
 }
+export interface Choice { name: string; on: boolean[] }
+
+const choiceRow = (fontSize: number) => Math.max(5, fontSize - 1) * 1.25;
+const choicesHeight = (panel: Panel, fontSize: number) => (panel.choices ?? []).reduce((a, group) => a + (group.length + 0.5) * choiceRow(fontSize), 0);
 
 export interface FigureOptions {
   widthMm: number;
@@ -99,7 +105,8 @@ function shorten(font: Font, text: string, size: number, width: number): string 
 const AXIS = 0.6;
 const GRID = '#e6e6e6';
 
-function drawPanel(panel: Panel, letter: string, left: number, top: number, width: number, height: number, fonts: Fonts, o: FigureOptions): Mark[] {
+function drawPanel(panel: Panel, letter: string, left: number, top: number, width: number, fullHeight: number, fonts: Fonts, o: FigureOptions): Mark[] {
+  const height = fullHeight - choicesHeight(panel, o.fontSize);
   const back: Mark[] = [];
   const marks: Mark[] = [];
   const size = o.fontSize;
@@ -161,7 +168,8 @@ function drawPanel(panel: Panel, letter: string, left: number, top: number, widt
   const sideNames = horizontal ? (names ?? []).map((n) => shorten(fonts.regular, n, small, width * 0.38)) : rowNames;
   const yTicks = horizontal || cells ? [] : valueTicks(bottom - plotTop, size * 2.6);
   const yTexts = logarithmic ? yTicks.map(String) : tickText(yTicks);
-  const widest = Math.max(0, ...(horizontal || cells ? sideNames : yTexts).map(measure));
+  const choiceNames = (panel.choices ?? []).flat().map((c) => shorten(fonts.regular, c.name, small, width * 0.32));
+  const widest = Math.max(0, ...[...(horizontal || cells ? sideNames : yTexts), ...choiceNames].map(measure));
   const plotLeft = left + (panel.yLabel ? size * 1.5 : 0) + widest + 5;
   const plotRight = left + width - (cells ? small * 5.2 : 4);
   const w = plotRight - plotLeft;
@@ -279,6 +287,23 @@ function drawPanel(panel: Panel, letter: string, left: number, top: number, widt
       drawn.push({ kind: 'path', points: [at(x0, l.y), at(x1, l.y)], stroke: ink, width: 0.6, dash: l.dash });
     }
   }
+  let row = top + height + choiceRow(size) / 2;
+  let drawnNames = 0;
+  for (const group of panel.choices ?? []) {
+    for (const { on } of group) {
+      const [ya, yb] = [row + choiceRow(size) * 0.2, row + choiceRow(size) * 0.8];
+      back.push({ kind: 'path', points: [[plotLeft, (ya + yb) / 2], [plotRight, (ya + yb) / 2]], stroke: GRID, width: 0.5 });
+      marks.push({ kind: 'text', x: plotLeft - 4.5, y: (ya + yb) / 2 + small * 0.35, text: choiceNames[drawnNames++], size: small, anchor: 'end' });
+      const reach = Math.min(1.7, Math.max(0.35, (w / on.length) * 0.42));
+      on.forEach((yes, i) => {
+        if (!yes) return;
+        const x = plotLeft + across((names ? 0 : x0 + half) + i) * w;
+        drawn.push({ kind: 'path', points: [[x - reach, ya], [x + reach, ya], [x + reach, yb], [x - reach, yb]], closed: true, fill: ink });
+      });
+      row += choiceRow(size);
+    }
+    row += choiceRow(size) / 2;
+  }
   const frame: Mark = cells
     ? { kind: 'path', points: [[plotLeft, plotTop], [plotRight, plotTop], [plotRight, bottom], [plotLeft, bottom]], closed: true, stroke: ink, width: AXIS }
     : { kind: 'path', points: [[plotLeft, plotTop], [plotLeft, bottom], [plotRight, bottom]], stroke: ink, width: AXIS };
@@ -298,7 +323,7 @@ export function drawFigure(panels: Panel[], title: string, fonts: Fonts, options
   const each = (width - 2 * margin - gapX * (perRow - 1)) / perRow;
   const extra = options.titles ? options.fontSize * 1.2 : 0;
   // Ranked names need a line each.
-  const tall = (p: Panel) => Math.max(each * options.shape + extra, p.horizontal ? (p.names?.length ?? 0) * options.fontSize * 1.3 + 40 : 0);
+  const tall = (p: Panel) => Math.max(each * options.shape + extra, p.horizontal ? (p.names?.length ?? 0) * options.fontSize * 1.3 + 40 : 0) + choicesHeight(p, options.fontSize);
   const marks: Mark[] = [];
   let y = margin;
   for (let i = 0; i < panels.length; i += perRow) {
@@ -317,6 +342,7 @@ export function figureCsv(panels: Panel[]): string {
   panels.forEach((p, i) => {
     const letter = String.fromCharCode(97 + i);
     const name = (x: number) => p.names?.[x] ?? +x.toFixed(4);
+    const firstX = p.choices ? p.layers.flatMap((l) => ('x' in l ? l.x : [])).reduce((a, b) => Math.min(a, b), Infinity) : 0;
     for (const l of p.layers) {
       const label = l.label ?? p.title;
       if (l.kind === 'rule') continue;
@@ -325,6 +351,7 @@ export function figureCsv(panels: Panel[]): string {
       else if (l.kind === 'boxes') l.boxes.forEach((b, k) => b && rows.push([letter, 'whiskers', name(l.x[k]), b.median, b.low, b.high], [letter, 'box (quartiles)', name(l.x[k]), b.median, b.q1, b.q3], ...b.outliers.map((v) => [letter, 'outlier', name(l.x[k]), v])));
       else l.x.forEach((x, k) => rows.push([letter, label, name(x), l.y[k], l.kind === 'points' ? l.low?.[k] : null, l.kind === 'points' ? l.high?.[k] : null]));
     }
+    for (const c of (p.choices ?? []).flat()) c.on.forEach((yes, k) => yes && rows.push([letter, `choice: ${c.name}`, name((p.names ? 0 : firstX) + k), 1]));
   });
   return `${rows.map((r) => Array.from({ length: 6 }, (_, k) => cell(r[k])).join(',')).join('\n')}\n`;
 }

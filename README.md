@@ -51,6 +51,7 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 ### Data check
 - NASA data against the nearest NOAA weather stations, and agreement between datasets
 - Warnings when the input data appear to jump
+- Multiverse analysis: the trend with every reasonable dataset, period and method, tested together, with a specification curve for papers
 
 ### Machine learning
 - Choose a target in your own table: ready-made models are compared, tested on unseen data and scored against a simple guess
