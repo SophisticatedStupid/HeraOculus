@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { createContext, Suspense, useContext, useMemo, useState } from 'react';
 import {
   BarElement, CategoryScale, Chart as ChartJS, ChartData, ChartOptions, Filler, Legend, LinearScale, LineElement, LogarithmicScale, PointElement, Tooltip,
 } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
+import { Image as ImageIcon } from 'lucide-react';
 import { tokens } from '../../theme/tokens';
 import { alpha } from '../../theme/chart';
 
@@ -34,10 +35,20 @@ interface SeriesChartProps {
   horizontal?: boolean;
 }
 
+const FigureDialog = React.lazy(() => import('../Figures/FigureDialog'));
+/** Place and data of the charts inside, for the captions of saved figures. */
+export const FigureContext = createContext<string | undefined>(undefined);
+
 const finite = (v: number | null) => (v !== null && Number.isFinite(v) ? v : null);
 
 /** Line, bar and point charts in one style: thin marks, quiet grid, one value axis, tooltip for a whole column. */
 export const SeriesChart: React.FC<SeriesChartProps> = ({ title, labels, series, yLabel, xLabel, height = 280, logarithmic = false, decimals = 2, horizontal = false }) => {
+  const context = useContext(FigureContext);
+  const [saving, setSaving] = useState(false);
+  const content = useMemo(
+    () => ({ title, labels, series, yLabel, xLabel, logarithmic, horizontal, context }),
+    [title, labels, series, yLabel, xLabel, logarithmic, horizontal, context]
+  );
   const datasets = series.flatMap((s): ChartData<'bar' | 'line'>['datasets'] => {
     const kind = s.kind ?? 'line';
     const main = {
@@ -103,8 +114,14 @@ export const SeriesChart: React.FC<SeriesChartProps> = ({ title, labels, series,
     },
   };
   return (
-    <div style={{ height }} role="img" aria-label={title}>
-      <Chart type="bar" data={{ labels, datasets }} options={options} />
+    <div>
+      <div style={{ height }} role="img" aria-label={title}>
+        <Chart type="bar" data={{ labels, datasets }} options={options} />
+      </div>
+      <button type="button" onClick={() => setSaving(true)} className="mt-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-silver-300 hover:bg-ink-800 hover:text-silver-100">
+        <ImageIcon className="h-3.5 w-3.5 text-gold-400" aria-hidden /> Save as figure
+      </button>
+      {saving && <Suspense fallback={null}><FigureDialog chart={content} onClose={() => setSaving(false)} /></Suspense>}
     </div>
   );
 };

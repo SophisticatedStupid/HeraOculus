@@ -75,26 +75,15 @@ export function processTimeSeries(rawPoints: { date: string; value: number | nul
     p.anomaly = +(p.raw - baseline).toFixed(6);
   }
 
-  const windowSize = 12;
-  const halfWindow = Math.floor(windowSize / 2);
-
+  // Running mean over 12 whole months: averaging the anomalies keeps the season out where a month is
+  // missing, and at both ends of the record, where the 12 months are not complete, there is none.
+  const normals = Object.values(monthlySums).flatMap(({ sum, count }) => (count > 0 ? [sum / count] : []));
+  const yearMean = normals.reduce((a, b) => a + b, 0) / normals.length;
+  const least = Math.ceil(normals.length * 0.75);
   for (let i = 0; i < points.length; i++) {
-    if (points[i].raw === null) {
-      points[i].movingAvg = undefined;
-      continue;
-    }
-    const start = Math.max(0, i - halfWindow);
-    const end = Math.min(points.length, i + halfWindow);
-    let sum = 0;
-    let count = 0;
-    for (let j = start; j < end; j++) {
-      const val = points[j].raw;
-      if (val !== null) {
-        sum += val;
-        count++;
-      }
-    }
-    points[i].movingAvg = count > 0 ? +(sum / count).toFixed(3) : undefined;
+    if (points[i].raw === null || i < 6 || i + 6 > points.length) continue;
+    const near = points.slice(i - 6, i + 6).flatMap((p) => (p.anomaly !== undefined ? [p.anomaly] : []));
+    if (near.length >= least) points[i].movingAvg = +(yearMean + near.reduce((a, b) => a + b, 0) / near.length).toFixed(6);
   }
 
   return points;
@@ -333,14 +322,14 @@ export function analyzeTrend(
   for (let i = 0; i < totalSlots; i++) {
     const t = points[i].year + (points[i].month - 1) / 12;
     const trendVal = olsSlope * t + olsIntercept;
-    points[i].trend = +trendVal.toFixed(3);
+    points[i].trend = +trendVal.toFixed(6);
 
     const marginOfError =
       ssXX > 0
         ? tCritical * standardError * persistence * Math.sqrt(1 / n + Math.pow(t - meanT, 2) / ssXX)
         : 0;
-    points[i].ciUpper = +(trendVal + marginOfError).toFixed(3);
-    points[i].ciLower = +(trendVal - marginOfError).toFixed(3);
+    points[i].ciUpper = +(trendVal + marginOfError).toFixed(6);
+    points[i].ciLower = +(trendVal - marginOfError).toFixed(6);
   }
 
   const slopePerYear = olsSlope;

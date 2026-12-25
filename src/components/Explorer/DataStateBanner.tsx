@@ -1,11 +1,12 @@
 import React from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import type { Explorer } from '../../hooks/useExplorer';
 
 /** Says why no trend is shown; renders nothing once there is one. */
 export const DataStateBanner: React.FC<{ explorer: Explorer }> = ({ explorer }) => {
-  const { dataState: state, region, variable, stats, analysis } = explorer;
+  const { dataState: state, region, variable, stats, analysis, feed, retry } = explorer;
   if (state === 'ready') return null;
+  const isUpload = region.id.startsWith('csv_');
   return (
     <div className={`rounded-2xl border p-5 sm:p-6 ${
       state === 'error'
@@ -31,16 +32,16 @@ export const DataStateBanner: React.FC<{ explorer: Explorer }> = ({ explorer }) 
             state === 'error' ? 'text-red-200' : 'text-silver-100'
           }`}>
             {state === 'loading' && 'Loading data feed...'}
-            {state === 'empty' && 'No data available'}
+            {state === 'empty' && 'No data right now'}
             {state === 'unavailable' && 'Insufficient data for trend analysis'}
             {state === 'error' && 'Data unavailable'}
           </h3>
           <p className="text-xs sm:text-sm text-silver-300 leading-relaxed">
             {state === 'loading' && (
-              'Retrieving satellite observations from NASA POWER, MERRA-2, and other feeds. This may take several seconds.'
+              'Asking the source for the record of this place. This usually takes a few seconds, and up to a minute for data read from NASA maps.'
             )}
-            {state === 'empty' && region.country && stats.statusMessage}
-            {state === 'empty' && !(region.country && stats.statusMessage) && (
+            {state === 'empty' && feed.statusMessage}
+            {state === 'empty' && !feed.statusMessage && (
               <>
                 No observations were returned for <strong className="text-silver-100">{variable.name}</strong> at <strong className="text-silver-100">{region.name}</strong>.
                 Try selecting a different region or variable from the sections below.
@@ -57,6 +58,11 @@ export const DataStateBanner: React.FC<{ explorer: Explorer }> = ({ explorer }) 
               analysis.explanation ?? 'Unable to retrieve or validate the requested data. The error has been logged; try a different selection.'
             )}
           </p>
+          {state !== 'loading' && !isUpload && (
+            <button type="button" onClick={retry} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-ink-700 px-3 py-1.5 text-xs font-semibold text-silver-100 hover:bg-ink-800">
+              <RefreshCw className="h-3.5 w-3.5 text-gold-400" aria-hidden /> Try again
+            </button>
+          )}
         </div>
       </div>
     </div>

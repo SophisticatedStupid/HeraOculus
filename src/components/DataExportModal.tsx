@@ -11,11 +11,13 @@ import {
   Printer,
   CheckCircle2,
   Copy,
+  ChartNoAxesCombined,
 } from 'lucide-react';
 
 interface DataExportModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenFigures: () => void;
   region: HotspotRegion;
   variable: EarthVariable;
   points: TimeSeriesPoint[];
@@ -25,6 +27,7 @@ interface DataExportModalProps {
 export const DataExportModal: React.FC<DataExportModalProps> = ({
   isOpen,
   onClose,
+  onOpenFigures,
   region,
   variable,
   points,
@@ -166,7 +169,17 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-5">
+          <button
+            type="button"
+            onClick={onOpenFigures}
+            className="flex flex-col items-center justify-center p-4 bg-ink-950 hover:bg-ink-800 border border-gold-400 rounded-xl text-center transition-colors group"
+          >
+            <ChartNoAxesCombined className="w-6 h-6 text-gold-400 group-hover:scale-105 transition-transform mb-2" />
+            <span className="text-xs font-semibold text-silver-100 block">Figures for papers</span>
+            <span className="text-xs text-silver-500">PDF, SVG and 600 dpi PNG charts</span>
+          </button>
+
           <button
             type="button"
             onClick={handleDownloadCsv}

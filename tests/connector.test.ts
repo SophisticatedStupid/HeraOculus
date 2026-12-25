@@ -58,9 +58,9 @@ function findCandidate(
 }
 
 describe('connector registry', () => {
-  it('registers all thirteen connectors', () => {
+  it('registers all fifteen connectors', () => {
     const ids = connectorRegistry.getAll().map(c => c.id).sort();
-    expect(ids).toHaveLength(13);
+    expect(ids).toHaveLength(15);
     expect(ids).toContain('nasa-power');
     expect(ids).toContain('ornl-modis');
     expect(ids).toContain('usgs-water');

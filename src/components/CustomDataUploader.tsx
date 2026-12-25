@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { EarthVariable, HotspotRegion, ProvenanceTier, TimeSeriesPoint, VariableId } from '../types/earthScience';
-import { EARTH_VARIABLES, NASA_POWER_PARAM_MAP, detectCsvPrimaryVariable, extractCsvCoordinates, fetchLiveNasaPowerData, parseCustomCsv, parseCustomJson } from '../services/nasaData';
+import { EARTH_VARIABLES, detectCsvPrimaryVariable, extractCsvCoordinates, parseCustomCsv, parseCustomJson } from '../services/nasaData';
 import { connectorRegistry } from '../services/connectors';
+import { fetchPoint } from '../services/connectors/point';
 import { processTimeSeries } from '../services/statistics';
 import { 
   UploadCloud, 
@@ -21,7 +22,7 @@ interface CustomDataUploaderProps {
     region: HotspotRegion,
     variable: EarthVariable,
     points: TimeSeriesPoint[],
-    isLiveNasa: boolean,
+    isLive: boolean,
     rawCsvText?: string,
     provenanceMeta?: { tier: ProvenanceTier; sourceLabel?: string; statusMessage?: string }
   ) => void;
@@ -112,41 +113,10 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
 
     try {
       const targetVar = EARTH_VARIABLES.find(v => v.id === selectedVarId) || EARTH_VARIABLES[0];
-      const selection = connectorRegistry.getBestConnector(selectedVarId, lat, lon);
-      const connector = selection.connector;
-
-      let points: TimeSeriesPoint[] = [];
-      let isLiveNasa = false;
-      let statusMessage = '';
-      let provenanceTier: ProvenanceTier = 'reanalysis_model';
-      let sourceLabel = 'NASA POWER';
-
-      if (connector?.capabilities.timeSeries) {
-        const res = await connector.fetchTimeSeries({ lat, lon, variableId: selectedVarId });
-        if (res.unavailable) {
-          // Connector explicitly reports no geographically appropriate station.
-          // Surface the clear unavailable status instead of silently substituting
-          // a distant US station or a NASA POWER fallback.
-          setApiFeedback(res.statusMessage);
-          return;
-        }
-        const validCount = res.points.filter(p => p.raw !== null).length;
-        if (validCount >= 24) {
-          points = res.points;
-          isLiveNasa = true;
-          statusMessage = res.statusMessage;
-          provenanceTier = res.provenance;
-          sourceLabel = res.sourceLabel;
-        }
-      }
-
+      const { points, provenance: provenanceTier, sourceLabel, statusMessage } = await fetchPoint(lat, lon, selectedVarId);
       if (points.length === 0) {
-        const fallback = await fetchLiveNasaPowerData(lat, lon, selectedVarId);
-        points = fallback.points;
-        isLiveNasa = fallback.isLiveNasa;
-        statusMessage = fallback.statusMessage;
-        provenanceTier = fallback.isLiveNasa ? 'reanalysis_model' : 'synthetic_demo';
-        sourceLabel = fallback.isLiveNasa ? 'NASA POWER' : 'HeraOculus synthetic demonstration series';
+        setApiFeedback(`No data. ${statusMessage}`);
+        return;
       }
 
       const customRegion: HotspotRegion = {
@@ -160,7 +130,7 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
         primaryVariable: selectedVarId,
       };
 
-      onAnalyzeCustomData(customRegion, targetVar, points, isLiveNasa, undefined, {
+      onAnalyzeCustomData(customRegion, targetVar, points, true, undefined, {
         tier: provenanceTier,
         sourceLabel,
         statusMessage,
@@ -273,7 +243,7 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
             Analyze Custom Data & Global Coordinates
           </h2>
           <p className="text-xs sm:text-sm text-silver-300 max-w-2xl leading-relaxed">
-            Query live satellite data directly from the official NASA POWER API for any coordinate on Earth, or import your own field sensor CSV files to run Mann-Kendall significance tests.
+            Get the record of any place on Earth from NASA and other public sources, or import your own field sensor CSV files to run Mann-Kendall significance tests.
           </p>
         </div>
 
@@ -312,7 +282,7 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
             <div>
               <h3 className="text-base font-bold text-silver-100 flex items-center space-x-2">
                 <Radio className="w-4 h-4 text-silver-500" />
-                <span>Live NASA POWER API Query</span>
+                <span>Data for a place</span>
               </h3>
               <p className="text-xs text-silver-500">
                 Direct satellite & MERRA-2 meteorological database (1995–2024)
@@ -385,13 +355,9 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
                 onChange={(e) => setSelectedVarId(e.target.value as VariableId)}
                 className="w-full px-3.5 py-2 bg-ink-950 border border-ink-700 rounded-xl text-xs font-semibold text-silver-100 focus:outline-none focus:ring-1 focus:ring-gold-400"
               >
-                {EARTH_VARIABLES.map(v => {
-                  const powerCode = NASA_POWER_PARAM_MAP[v.id];
-                  return (
-                    <option key={v.id} value={v.id}>
-                      {v.shortName} ({v.unit}) — {powerCode ? `Live NASA POWER: ${powerCode}` : 'Synthetic demonstration data'}
-                    </option>
-                  );
+                {EARTH_VARIABLES.map((v) => {
+                  const sources = connectorRegistry.findForVariable(v.id).map((c) => c.shortName);
+                  return <option key={v.id} value={v.id}>{v.shortName} ({v.unit}): {sources.join(', ') || 'no source'}</option>;
                 })}
               </select>
             </div>
@@ -401,8 +367,8 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-ink-700">
             <div>
               {apiFeedback && (
-                <div className="flex items-center space-x-2 text-xs text-silver-500">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <div role="status" className="flex items-center space-x-2 text-xs text-silver-300">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-gold-400" aria-hidden />
                   <span>{apiFeedback}</span>
                 </div>
               )}
@@ -416,7 +382,7 @@ export const CustomDataUploader: React.FC<CustomDataUploaderProps> = ({
               {isLoadingApi ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Contacting NASA POWER API...</span>
+                  <span>Asking the source...</span>
                 </>
               ) : (
                 <>

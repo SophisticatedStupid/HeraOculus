@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Download, Table2 } from 'lucide-react';
 import { AnalysisRecord, fileName, recordCsv, saveFile, storeRecord } from '../../services/results';
+import { FigureContext } from './SeriesChart';
 import { tokens } from '../../theme/tokens';
 
 const show = (v: string | number | null) => (v === null ? '' : typeof v === 'number' ? (Number.isFinite(v) ? String(+v.toPrecision(6)) : '') : v);
@@ -51,7 +52,9 @@ export const ResultCard: React.FC<{ record: AnalysisRecord; children?: React.Rea
       <ul className="space-y-1.5 text-sm leading-relaxed text-silver-100">
         {record.findings.map((f) => <li key={f}>{f}</li>)}
       </ul>
-      {children}
+      <FigureContext.Provider value={`${record.place}. Data: ${[record.source, record.dataVersion, record.downloadedAt && `downloaded ${record.downloadedAt.slice(0, 10)}`].filter(Boolean).join('; ')}.`}>
+        {children}
+      </FigureContext.Provider>
       {record.limits.length > 0 && (
         <ul className="space-y-1 rounded-xl border border-gold-400/25 bg-ink-950 p-3 text-xs leading-relaxed text-silver-300">
           {record.limits.map((l) => <li key={l}>{l}</li>)}
