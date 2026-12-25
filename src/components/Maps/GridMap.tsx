@@ -27,10 +27,12 @@ interface GridMapProps {
   corner?: string;
   caption: string;
   decimals?: number;
+  /** Fixed classes from low to high instead of the scale around zero. */
+  classes?: { upTo: number; label: string; color: string }[];
 }
 
 /** Draws grid cells inside the outline of an area, with its own legend, so an exported picture stands on its own. */
-export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cells, latStep, lonStep, limit, unit, title, corner, caption, decimals = 2 }, ref) => {
+export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cells, latStep, lonStep, limit, unit, title, corner, caption, decimals = 2, classes }, ref) => {
   const box = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -48,7 +50,9 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
   const inBox = (c: { lat: number; lon: number }) => c.lat >= south - latStep && c.lat <= north + latStep && c.lon >= west - lonStep && c.lon <= east + lonStep;
   const squeeze = Math.max(0.15, Math.cos(((south + north) / 2) * (Math.PI / 180)));
   const [spanX, spanY] = [(east - west + 2 * lonStep) * squeeze, north - south + 2 * latStep];
-  const [top, bottom, side] = [34, 62, 12];
+  const legendRows = classes ? Math.ceil(classes.length / (width < 560 ? 1 : 3)) : 0;
+  const [top, bottom, side] = [34, classes ? 30 + 18 * legendRows : 62, 12];
+  const fill = (v: number) => (classes ? classes.find((c) => v <= c.upTo)!.color : diverging(v / limit));
   const scale = Math.min((width - 2 * side) / spanX, 460 / spanY);
   const height = Math.max(180, Math.round(spanY * scale)) + top + bottom;
   const left = (width - spanX * scale) / 2;
@@ -79,7 +83,7 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
     g.fillRect(0, 0, width, height);
     for (const c of cells) {
       if (!isFinite(c.value) || !inBox(c)) continue;
-      g.fillStyle = diverging(c.value / limit);
+      g.fillStyle = fill(c.value);
       // Half a pixel of overlap hides seams between neighbours.
       g.fillRect(x(c.lon - lonStep / 2) - 0.25, y(c.lat + latStep / 2) - 0.25, lonStep * squeeze * scale + 0.5, latStep * scale + 0.5);
     }
@@ -108,6 +112,22 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
     }
     const barWidth = Math.min(280, width - 2 * side);
     const barTop = height - bottom + 14;
+    if (classes) {
+      const columns = Math.ceil(classes.length / legendRows);
+      const each = (width - 2 * side) / columns;
+      g.font = '12px sans-serif';
+      classes.forEach((c, i) => {
+        const [cx, cy] = [side + Math.floor(i / legendRows) * each, barTop + (i % legendRows) * 18];
+        g.fillStyle = c.color;
+        g.fillRect(cx, cy, 11, 11);
+        g.fillStyle = tokens.silver300;
+        g.fillText(c.label, cx + 17, cy + 10, each - 22);
+      });
+      g.fillStyle = tokens.silver500;
+      g.font = '11px sans-serif';
+      g.fillText(caption, side, height - 6, width - 2 * side);
+      return;
+    }
     for (let i = 0; i < barWidth; i++) {
       g.fillStyle = diverging((2 * i) / (barWidth - 1) - 1);
       g.fillRect(side + i, barTop, 1.5, 9);
@@ -123,7 +143,7 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
     g.fillStyle = tokens.silver500;
     g.font = '11px sans-serif';
     g.fillText(caption, side, barTop + 40, width - 2 * side);
-  }, [area, cells, width, height, limit, unit, title, corner, caption]);
+  }, [area, cells, width, height, limit, unit, title, corner, caption, classes]);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -138,7 +158,7 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
       <canvas ref={canvas} role="img" aria-label={`${title}. ${caption}`} style={{ width: '100%', height }} className="rounded-xl" onPointerMove={point} onPointerLeave={() => setHover(null)} />
       {hover && (
         <div className="pointer-events-none absolute z-10 rounded-lg border border-ink-700 bg-ink-950 px-2.5 py-1.5 text-xs text-silver-100 shadow-lg" style={{ left: Math.min(hover.x + 12, Math.max(0, width - 190)), top: hover.y + 12 }}>
-          <div className="font-semibold tabular-nums">{hover.cell.value > 0 ? '+' : ''}{hover.cell.value.toFixed(decimals)} {unit}</div>
+          <div className="font-semibold tabular-nums">{hover.cell.value > 0 && !classes ? '+' : ''}{hover.cell.value.toFixed(decimals)} {unit}</div>
           <div className="text-silver-500">{Math.abs(hover.cell.lat).toFixed(2)}°{hover.cell.lat >= 0 ? 'N' : 'S'}, {Math.abs(hover.cell.lon).toFixed(2)}°{hover.cell.lon >= 0 ? 'E' : 'W'}</div>
           {hover.cell.note && <div className="text-silver-300">{hover.cell.note}</div>}
         </div>

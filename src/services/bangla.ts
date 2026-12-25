@@ -2,8 +2,10 @@
  * The main findings in Bangla. They are written from the computed numbers,
  * not translated from the English text, so both say the same thing.
  */
+import type { AirResult } from './climate/air';
 import type { AttributionResult } from './climate/attribution';
 import type { CompoundResult } from './climate/compound';
+import type { CropResult } from './climate/crops';
 import type { CycleResult } from './climate/cycles';
 import type { Agreement } from './climate/datasets';
 import type { DroughtResult } from './climate/drought';
@@ -168,6 +170,28 @@ const AGREEMENT_BN: Record<Agreement['verdict'], string> = {
 };
 const trendLine = (t: YearlyTrend | null, unit: string) => (t ? change(t.perDecade, t.range, t.p, unit) : 'হিসাবের জন্য বছর কম');
 export const banglaAgreement = (a: Agreement, unit: string): string[] => [AGREEMENT_BN[a.verdict], ...a.rows.map((r) => `${r.name}: ${trendLine(r.trend, unit)}।`)];
+
+export const banglaAir = (r: AirResult): string[] => {
+  const last = r.years.length - 1;
+  return [
+    ...(r.people > 0
+      ? [
+          `${text(r.years[last])} সালে এখানকার একজন মানুষ গড়ে প্রতি ঘনমিটারে ${num(r.perPerson[last], 1)} মাইক্রোগ্রাম সূক্ষ্ম ধূলিকণা (PM2.5) শ্বাসে নিয়েছেন। WHO-র নিরাপদ সীমা ৫।`,
+          `${percent(1 - r.shares[last][0])} মানুষ WHO-র সীমার চেয়ে দূষিত বাতাসে থাকেন। প্রাপ্তবয়স্কদের স্বাভাবিক কারণে মৃত্যুর আনুমানিক ${percent(r.deaths[0])} থেকে ${percent(r.deaths[1])} এই বাড়তি দূষণের সঙ্গে সম্পর্কিত।`,
+        ]
+      : [`${text(r.years[last])} সালে গড় PM2.5 ছিল প্রতি ঘনমিটারে ${num(r.areaMean[last], 1)} মাইক্রোগ্রাম। WHO-র নিরাপদ সীমা ৫।`]),
+    ...(r.trend ? [`পরিবর্তন: ${change(r.trend.perDecade, r.trend.range, r.trend.p, 'µg/m³')}।`] : []),
+  ];
+};
+
+export function banglaCrops(r: CropResult): string[] {
+  const helps = r.verdict === 'helps';
+  return [
+    helps ? `আবহাওয়া জানা থাকলে ফলনের অনুমান ${percent(r.gain)} বেশি নির্ভুল হয়।` : 'আবহাওয়া যোগ করলে ফলনের অনুমান স্পষ্টভাবে ভালো হয় না।',
+    `মৌসুম ১ °সে বেশি গরম হলে ফলন বদলায় ${signed(r.warming.percent, 1)}% (৯৫% সীমা ${range(r.warming.range, 1)})।`,
+    ...(r.next ? [`${text(r.next.year)} সালের অনুমান: হেক্টরে ${num(r.next.value)} টন (৯০% সীমা ${num(r.next.low)} থেকে ${num(r.next.high)})।`] : []),
+  ];
+}
 
 export const banglaFlood = (r: FloodResponse): string[] => [
   `নতুন প্লাবিত এলাকা ${num(r.flood_km2)} বর্গকিমি, যা মানচিত্রের ${num(r.flood_pct, 1)}%। পানির সীমা ১ ডেসিবেল কম-বেশি ধরলে ${num(r.flood_range_km2[0])} থেকে ${num(r.flood_range_km2[1])} বর্গকিমি।`,

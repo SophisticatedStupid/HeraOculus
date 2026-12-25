@@ -4,6 +4,7 @@ import type { Explorer } from '../../hooks/useExplorer';
 import { Tabs } from '../ui/Tabs';
 import { DAILY_DATASETS, DailyDataset } from '../../services/climate/daily';
 import { Choice, NumberBox, RunButton } from '../ui/controls';
+import { CropPanel } from './CropPanel';
 import { DroughtPanel } from './DroughtPanel';
 import { EtccdiPanel, SpellsPanel } from './ExtremesPanels';
 import { CompoundPanel, CyclesPanel } from './LinkPanels';
@@ -18,6 +19,7 @@ export const CLIMATE_TABS: { id: string; label: string; Panel: React.FC<PanelPro
   { id: 'compound', label: 'Hot and dry', Panel: CompoundPanel },
   { id: 'future', label: 'Future climate', Panel: ProjectionsPanel },
   { id: 'attribution', label: 'Warming and odds', Panel: AttributionPanel },
+  { id: 'crops', label: 'Crops', Panel: CropPanel },
 ];
 
 /** The place every analysis uses, with a quick way to move it. */

@@ -19,6 +19,7 @@ import { ResultCard } from '../ui/ResultCard';
 import { SeriesChart } from '../ui/SeriesChart';
 import { Tabs } from '../ui/Tabs';
 import { POWER_REFERENCE, signed, TREND_REFERENCE } from '../ClimateLab/shared';
+import { AirPanel } from './AirPanel';
 import { FloodPanel } from './FloodPanel';
 import { GridMap } from './GridMap';
 
@@ -324,6 +325,7 @@ const TABS = [
   { id: 'compare', label: 'Compare and rank', Panel: ComparePanel, about: 'Puts countries, states or basins side by side, and shows how certain their order is.' },
   { id: 'animate', label: 'Animation', Panel: AnimatePanel, about: 'Plays the years one after another. You can save it as a video.' },
   { id: 'flood', label: 'Flood from radar', Panel: FloodPanel, about: 'Compares a radar image from before a flood with one during it. Radar sees through clouds and at night.' },
+  { id: 'air', label: 'Air quality and health', Panel: AirPanel, about: 'Fine particles (PM2.5) in every place since 1998, how many people breathe them, and the risk to their health.' },
 ];
 
 export const MapLab: React.FC<{ explorer: Explorer; tab?: string; onTab: (tab: string) => void }> = ({ explorer, tab, onTab }) => {
