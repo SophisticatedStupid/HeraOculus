@@ -24,6 +24,7 @@ const ImagerySearchPanel = React.lazy(() => import('./components/ImagerySearchPa
 const ClimateLab = React.lazy(() => import('./components/ClimateLab/ClimateLab'));
 const MapLab = React.lazy(() => import('./components/Maps/MapLab'));
 const AskPanel = React.lazy(() => import('./components/Share/AskPanel'));
+const FiguresPage = React.lazy(() => import('./components/Figures/FiguresPage'));
 const SharePanel = React.lazy(() => import('./components/Share/SharePanel'));
 const DataCheck = React.lazy(() => import('./components/Evidence/DataCheck'));
 
@@ -87,11 +88,11 @@ export const App: React.FC = () => {
   const years = /^(\d{4})-(\d{4})$/.exec(feed.actualRange ?? '');
   const feedSource: DataFeedSource = region.id.startsWith('csv_')
     ? 'csv'
-    : feed.tier === 'satellite_observation'
-      ? 'satellite'
-      : feed.isLive || region.country // an area is never shown with synthetic data
-        ? 'reanalysis'
-        : 'calibrated';
+    : feed.points.length === 0 && !explorer.isLoading
+      ? 'none'
+      : feed.tier === 'satellite_observation'
+        ? 'satellite'
+        : 'reanalysis';
 
   return (
     <div className="flex min-h-screen flex-col bg-ink-950 text-silver-100 selection:bg-gold-400/30 selection:text-ink-950">
@@ -141,6 +142,7 @@ export const App: React.FC = () => {
           {mode === 'maps' && <MapLab explorer={explorer} tab={tab} onTab={setTab} />}
           {mode === 'evidence' && <DataCheck explorer={explorer} tab={tab} onTab={setTab} />}
           {mode === 'ask' && <AskPanel onOpen={goTo} />}
+          {mode === 'figures' && <FiguresPage explorer={explorer} onOpenExplorer={() => goTo({ mode: 'explorer' })} />}
           {mode === 'share' && (
             <SharePanel
               explorer={explorer}
@@ -190,6 +192,7 @@ export const App: React.FC = () => {
       <DataExportModal
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
+        onOpenFigures={() => { setIsExportOpen(false); goTo({ mode: 'figures' }); }}
         region={region}
         variable={variable}
         points={points}

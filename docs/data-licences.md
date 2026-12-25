@@ -13,6 +13,8 @@ The MIT licence of this repository covers the code. The data keep the licence of
 | `air/` | SatPM2.5 V6.GL.02.02 (Shen et al. 2024), doi:10.1021/acsestair.3c00054; population: Wang, Meng & Long (2022), doi:10.6084/m9.figshare.19608594 | CC BY 4.0 | `scripts/build_air_quality.py` |
 | `ndvi/` | MODIS Terra MOD13A3 to 2019, doi:10.5067/MODIS/MOD13A3.061, and VIIRS NOAA-20 VJ113A3 from 2020, doi:10.5067/VIIRS/VJ113A3.002, adjusted with VIIRS Suomi NPP; read from NASA GIBS maps | Free and open; name NASA | `scripts/build_ndvi.py` |
 | `no2/` | OMI on Aura, OMNO2d v004, NASA GES DISC, read from NASA GIBS maps | Free and open; name NASA | `scripts/build_no2.py` |
+| `ozone/` | OMI/MLS tropospheric column ozone, J. R. Ziemke, NASA Goddard, doi:10.5281/zenodo.14872260 | CC BY 4.0; values rounded to 1/3 Dobson unit | `scripts/build_ozone.py` |
+| `../fonts/` | Arimo, The Arimo Project Authors, reduced to the letters the figures need | SIL Open Font License 1.1 (`OFL.txt`) | |
 | `cmip6/` | 16 CMIP6 models from the Pangeo/ESGF archive on Google Cloud | See the [CMIP6 terms of use](https://pcmdi.llnl.gov/CMIP6/TermsOfUse/TermsOfUse6-2.html); CC BY 4.0 for most models | `scripts/build_cmip6.py` |
 | `climate_cycles.json` | Computed from NASA POWER (MERRA-2) | Free to use, name NASA POWER | `scripts/build_climate_cycles.py` |
 | `global_temperature.json` | Berkeley Earth yearly global mean | **CC BY-NC 4.0: not for commercial use** | `scripts/build_global_temperature.py` |
@@ -27,7 +29,7 @@ Two of these need care:
 
 | Source | Used for | Licence |
 |---|---|---|
-| NASA POWER, MODIS (ORNL DAAC), VIIRS, GPM IMERG, SMAP, GIBS, FIRMS | Weather, vegetation, rain, soil moisture, methane, carbon monoxide, upper-air temperature, map tiles, fires | Free and open; name the source |
+| NASA POWER, MODIS (ORNL DAAC), VIIRS, GPM IMERG, SMAP, GIBS, FIRMS | Weather, vegetation, rain, soil moisture, sea surface temperature, methane, carbon monoxide, upper-air temperature, map tiles, fires | Free and open; name the source |
 | ERA5 through Open-Meteo | Second daily dataset | CC BY 4.0; the free Open-Meteo service is for non-commercial use |
 | NOAA GHCN-Daily, NOAA CO-OPS, USGS NWIS | Weather stations, tides, rivers | Public domain |
 | CHIRPS (Climate Hazards Center) | Rain | Free to use, cite the authors |

@@ -93,11 +93,12 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 - Variable encyclopedia with provenance and mission info
 - Custom CSV and GeoTIFF/NetCDF upload
 - Data export (CSV/GeoJSON)
+- **Figures for papers** — eleven chart types from the series on screen (trend, yearly means, anomaly bars, seasonal cycle, trend of each month, box plots by month and decade, histogram, heat map, climate stripes, autocorrelation), combined into lettered panels at journal widths (89, 120, 183 mm), as PDF or SVG with embedded fonts, PNG at 300 or 600 dpi, and CSV of the numbers, with a ready caption that names data, version and method. Colours are safe for colour blindness, or greyscale. Charts in the other labs have a "Save as figure" button.
 - **Generate GEE script** — ready-to-run Google Earth Engine Code Editor (JavaScript) and earthengine-api (Python) scripts from the current Explorer selection (region/point, date range, variable), with JS/Python tabs, copy-to-clipboard, and .js/.py download. Pure client-side code generation; no GEE credentials, backend, or network calls.
 
 ## Data provenance
 
-Every data source carries a `provenanceType` that distinguishes live measurements from catalog metadata, reanalysis, synthetic fallback, and user uploads:
+Every data source carries a `provenanceType` that distinguishes live measurements from catalog metadata, reanalysis, practice data, and user uploads:
 
 | Provenance type | Sources | Live data? | Notes |
 |---|---|---|---|
@@ -105,7 +106,7 @@ Every data source carries a `provenanceType` that distinguishes live measurement
 | `satellite_observation` | VIIRS and MODIS (NDVI/EVI), GIBS (map tiles), CMR (catalog), STAC (scene catalog + COG asset URLs), CHIRPS v3 (rainfall), GPM IMERG Final (rainfall), SMAP L4 (soil moisture), MODIS LST Night (temperature) | Yes (catalog/tiles; STAC assets are live COG URLs) | GIBS SST layer is `GHRSST_L4_MUR` map tiles; CMR and STAC are metadata/catalog — STAC exposes Cloud-Optimized GeoTIFF asset URLs for direct access. CHIRPS blends satellite estimates with in-situ gauge stations (not pure satellite); IMERG is satellite–gauge merged. SMAP root-zone soil moisture is a GEOS land-model estimate assimilating SMAP brightness temperatures (~7-day L4 latency), not a direct observation. MODIS LST Night is clear-sky only (~5-day latency). |
 | `in_situ_gauge` | USGS NWIS streamflow, NOAA CO-OPS tide gauges | Yes (gauge/station) | United States only |
 | `user_upload` | DEM, SAR, LULC GeoTIFF/NetCDF uploads | N/A (user-provided) | 35 MB per file against the backend directly; ~4.5 MB total request through the hosted Vercel proxy |
-| `synthetic_demo` | Fallback when no live source covers a location | No | Calibrated demonstration data; never masquerades as live |
+| `synthetic_demo` | Data detective and Opposite trends lab only | No | Practice pages that say so. Every other page shows "no data" with the reason and a "Try again" button, never invented values |
 
 **Important:** NASA Sea Surface Temperature (SST) is **not** available as a NASA POWER time series. The POWER connector correctly rejects SST (`POWER_PARAM_MAP` excludes it). SST is available only as NASA GIBS map tiles (`GHRSST_L4_MUR_Sea_Surface_Temperature`). Regional providers (USGS streamflow, NOAA sea level) are limited to the United States and are never selected outside their service area.
 
@@ -350,7 +351,10 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **Extreme value analysis** requires explicit dates and observation frequency; without dates, frequency is flagged as unknown and return-period assumptions are not silently inferred.
 - **Bayesian MCMC** convergence diagnostics (R-hat, ESS) are reported per parameter; unconverged chains are flagged, not hidden.
 - **Raster analysis** uses joint validity masking; nodata/NaN/Inf pixels are never zero-filled or included in volumes/areas.
-- **Synthetic demo data** is used as fallback when no live source covers a query location; it is clearly labeled `isLiveNasa: false` / `provenanceType: synthetic_demo` and never presented as a successful live measurement.
+- **No invented values:** when no source answers or covers a place, the app shows "no data" with the reason. Synthetic series exist only on the practice pages (Data detective, Opposite trends lab).
+- **Sea surface temperature** is MODIS on Aqua at night (2002 to now, 4 km), and **root-zone soil moisture** is MERRA-2 (1995 to now), both read from NASA GIBS maps to within one colour step (0.15 °C and 0.0025 m³/m³). If a value lies beyond the end of the map's scale (32 °C, 0.45 m³/m³), that calendar month is left out in all years, because removing only the extreme years would bend the trend.
+- **Tropospheric ozone** is NASA Goddard's OMI/MLS record at 1°, October 2004 to December 2024, bundled with the app (`scripts/build_ozone.py`). Satellite records of tropospheric ozone can disagree even on the direction of a trend; compare with ozone soundings.
+- **12-month running means** average the anomalies of 12 whole months, so a missing month does not let the season in. The first and last months of a record have none.
 - **Known statistical limits** (measured in [docs/validation-frontend.md](docs/validation-frontend.md) and [docs/validation-methods.md](docs/validation-methods.md)):
   - Annual and gridded trend tests model persistence as AR(1), which keeps false alarms near 5%. Noise with longer memory still gives about 10%, and a real trend is harder to detect: 40 years at persistence 0.3 with a trend of 0.05 SD/year is found about 55% of the time. The optional Hamed-Rao method gives 14-19% false alarms on such records.
   - Pettitt and CUSUM allow for persistence and seasonality. A steady trend can still look like a shift, so the app warns when a line fits better than a step.

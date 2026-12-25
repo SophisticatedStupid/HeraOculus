@@ -12,6 +12,8 @@ import {
   BookOpen,
   UploadCloud,
   FileText,
+  ChartNoAxesCombined,
+  CircleOff,
   FlaskConical,
   Cpu,
   Layout,
@@ -25,9 +27,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export const APP_MODES = ['explorer', 'climate', 'maps', 'evidence', 'ask', 'share', 'detective', 'contrast', 'encyclopedia', 'upload', 'lab', 'phase2', 'interpolation', 'imagery'] as const;
+export const APP_MODES = ['explorer', 'climate', 'maps', 'evidence', 'ask', 'figures', 'share', 'detective', 'contrast', 'encyclopedia', 'upload', 'lab', 'phase2', 'interpolation', 'imagery'] as const;
 export type AppMode = (typeof APP_MODES)[number];
-export type DataFeedSource = 'live' | 'calibrated' | 'csv' | 'satellite' | 'reanalysis';
+export type DataFeedSource = 'live' | 'none' | 'csv' | 'satellite' | 'reanalysis';
 
 const DATA_FEED_META: Record<
   string,
@@ -61,12 +63,12 @@ const DATA_FEED_META: Record<
     pulse: false,
     icon: Upload,
   },
-  calibrated: {
-    shortLabel: 'Synthetic',
-    label: 'Synthetic demonstration data',
+  none: {
+    shortLabel: 'No data',
+    label: 'No data',
     colorClass: 'text-silver-600',
     pulse: false,
-    icon: FlaskConical,
+    icon: CircleOff,
   },
 };
 
@@ -86,6 +88,7 @@ const navItems: { mode: AppMode; label: string; Icon: LucideIcon }[] = [
   { mode: 'maps', label: 'Maps and ranking', Icon: MapIcon },
   { mode: 'evidence', label: 'Data check', Icon: ShieldCheck },
   { mode: 'ask', label: 'Ask', Icon: MessageCircleQuestion },
+  { mode: 'figures', label: 'Figures', Icon: ChartNoAxesCombined },
   { mode: 'share', label: 'Report and projects', Icon: FolderKanban },
   { mode: 'detective', label: 'Data detective', Icon: Search },
   { mode: 'contrast', label: 'Opposite trends lab', Icon: GitCompare },

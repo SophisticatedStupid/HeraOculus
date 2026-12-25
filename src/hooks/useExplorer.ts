@@ -12,12 +12,10 @@ import {
 import {
   EARTH_VARIABLES,
   HOTSPOT_REGIONS,
-  NASA_POWER_PARAM_MAP,
-  fetchLiveNasaPowerData,
-  generateCuratedTimeSeries,
   parseCustomCsv,
 } from '../services/nasaData';
 import { connectorRegistry } from '../services/connectors';
+import { fetchPoint } from '../services/connectors/point';
 import type { ConnectorFetchResult } from '../services/connectors/types';
 import { fetchAreaMean } from '../services/connectors/areaMean';
 import { analyzeTrendSafe, processTimeSeries } from '../services/statistics';
@@ -29,7 +27,7 @@ export type AreaMode = 'pixel' | 'country';
 
 /** Everything known about the series on screen besides the values. */
 interface Feed {
-  points: TimeSeriesPoint[] | null;
+  points: TimeSeriesPoint[];
   isLive: boolean;
   tier: ProvenanceTier;
   source: string;
@@ -41,8 +39,8 @@ interface Feed {
   downloadedAt?: string;
 }
 
-const DEMO_FEED: Feed = { points: null, isLive: false, tier: 'synthetic_demo', source: 'Synthetic demonstration series' };
-const AREA_FEED: Feed = { points: null, isLive: false, tier: 'reanalysis_model', source: 'NASA POWER' };
+/** Nothing to show yet, or nothing to show at all. */
+const EMPTY_FEED: Feed = { points: [], isLive: false, tier: 'reanalysis_model', source: 'NASA POWER' };
 
 const fromConnector = (res: ConnectorFetchResult, fallbackName: string): Feed => ({
   points: res.unavailable ? [] : res.points,
@@ -105,7 +103,7 @@ export function useExplorer(initial: ViewState | null) {
   const areaRequest = useRef(0);
   const lastPixelRegion = useRef<HotspotRegion>(region);
 
-  const [feed, setFeed] = useState<Feed>(DEMO_FEED);
+  const [feed, setFeed] = useState<Feed>(EMPTY_FEED);
   const [uploadedCsvText, setUploadedCsvText] = useState<string | null>(null);
 
   const [loading, setLoading] = useState<{ message: string; fraction: number | null } | null>(null);
@@ -135,17 +133,11 @@ export function useExplorer(initial: ViewState | null) {
   }, []);
   const cancelLoading = useCallback(() => {
     stopQuery();
-    // Not the synthetic series: the user asked for real data and stopped it.
-    setFeed({ ...AREA_FEED, points: [], source: 'Download cancelled', statusMessage: 'Download cancelled. Choose the place or the variable again to restart it.' });
+    setFeed({ ...EMPTY_FEED, source: 'Download cancelled', statusMessage: 'Download cancelled. Choose the place or the variable again to restart it.' });
   }, [stopQuery]);
 
-  const points = useMemo(() => {
-    // Missing months stay in the series so gaps are drawn, counted and exported.
-    if (feed.points) return feed.points;
-    // Never stand in synthetic values for the mean of an area.
-    if (region.country) return [];
-    return generateCuratedTimeSeries(region, variable);
-  }, [region, variable, feed.points]);
+  // Missing months stay in the series so gaps are drawn, counted and exported.
+  const { points } = feed;
 
   const analysis = useMemo<TrendAnalysisResponse>(
     () => analyzeTrendSafe(points, variable.id, variable.name, variable.unit, region.name, region.coordinates, true),
@@ -209,36 +201,16 @@ export function useExplorer(initial: ViewState | null) {
     const { connector } = connectorRegistry.getBestConnector(id, lat, lon);
     const signal = beginQuery(`Downloading ${variableById(id)?.shortName ?? id} from ${connector?.name ?? 'NASA POWER'}...`);
     try {
-      if (connector?.capabilities.timeSeries) {
-        try {
-          const res = await connector.fetchTimeSeries({ lat, lon, variableId: id, signal });
-          if (signal.aborted) return;
-          // An unavailable answer means no suitable station exists; it is shown, not replaced by distant data.
-          if (res.unavailable || res.points.length >= 24) return setFeed(fromConnector(res, connector.name));
-        } catch (err) {
-          if (signal.aborted) return;
-          console.warn(`Connector ${connector.id} query failed, attempting NASA POWER fallback:`, err);
-        }
-      }
-      const res = await fetchLiveNasaPowerData(lat, lon, id);
-      if (signal.aborted) return;
-      setFeed({
-        points: res.points,
-        isLive: res.isLiveNasa,
-        tier: res.isLiveNasa ? 'reanalysis_model' : 'synthetic_demo',
-        source: res.isLiveNasa ? 'NASA POWER MERRA-2 Reanalysis' : 'Synthetic demonstration series',
-        statusMessage: res.statusMessage,
-        requestedRange: res.requestedRange,
-        actualRange: res.actualRange,
-        latestValidObservation: res.latestValidObservation,
-        downloadedAt: res.isLiveNasa ? new Date().toISOString() : undefined,
-      });
+      const res = await fetchPoint(lat, lon, id, signal);
+      if (!signal.aborted) setFeed(fromConnector(res, connector?.name ?? 'NASA POWER'));
+    } catch (err) {
+      if (!signal.aborted) throw err;
     } finally {
       if (!signal.aborted) setLoading(null);
     }
   };
 
-  /** Mean over an area. A failure is reported as missing data, never replaced by synthetic values. */
+  /** Mean over an area. A failure is reported as missing data. */
   const loadArea = async (area: Country, id: VariableId) => {
     const label = `Averaging ${variableById(id)?.shortName ?? id} over ${area.name}`;
     const signal = beginQuery(`${label}...`);
@@ -251,7 +223,7 @@ export function useExplorer(initial: ViewState | null) {
       });
       if (!signal.aborted) setFeed(fromConnector(res, 'NASA POWER'));
     } catch (err) {
-      if (!signal.aborted) setFeed({ ...AREA_FEED, points: [], statusMessage: err instanceof Error ? err.message : String(err) });
+      if (!signal.aborted) setFeed({ ...EMPTY_FEED, statusMessage: err instanceof Error ? err.message : String(err) });
     } finally {
       if (!signal.aborted) setLoading(null);
     }
@@ -261,13 +233,15 @@ export function useExplorer(initial: ViewState | null) {
   const showRegion = (next: HotspotRegion, id: VariableId) => {
     stopQuery();
     setRegion(next);
-    setFeed(next.country ? AREA_FEED : DEMO_FEED);
+    setFeed(EMPTY_FEED);
     setUploadedCsvText(null);
     if (next.country) return void loadArea(next.country, id);
     const [lat, lon] = next.coordinates;
-    const { connector } = connectorRegistry.getBestConnector(id, lat, lon);
-    if (connector?.capabilities.timeSeries || NASA_POWER_PARAM_MAP[id]) void loadPixel(lat, lon, id);
+    void loadPixel(lat, lon, id);
   };
+
+  /** Asks the source again for what is on screen. */
+  const retry = () => showRegion(region, variable.id);
 
   const selectArea = (area: Country) => showRegion(areaRegion(area, variable.id), variable.id);
 
@@ -398,7 +372,7 @@ export function useExplorer(initial: ViewState | null) {
     areaMode, areaLayer, areaWithin, areaSet, areaError,
     isLoading, loading, loadingSeconds, cancelLoading,
     changeAreaMode, openLayer, showUploadedAreas, setAreaError,
-    selectArea, selectHotspot, selectCoordinates, selectVariable, showCustomData, openView,
+    selectArea, selectHotspot, selectCoordinates, selectVariable, showCustomData, openView, retry,
     setStatusMessage: (statusMessage: string) => setFeed((f) => ({ ...f, statusMessage })),
   };
 }

@@ -5,14 +5,13 @@
  * the temperature at 250 hPa are read from the maps of NASA GIBS (gibsValues.ts). Where NASA offers
  * nothing that can carry a trend, the reason is shown and no numbers.
  */
-import { loadBundled } from './areas';
+import { NO_DATA, readCell } from './bundledGrid';
 import { TREND_REFERENCE, POWER_REFERENCE } from './references';
 import { correctTogether, formatP, yearlyTrend, YearlyTrend } from './climate/trend';
 import type { IndexRow } from './climate/extremes';
 import { powerConnector } from './connectors/powerConnector';
 import { savedOr } from './downloads';
 import { GibsMonthly, MonthValue, readMonthly } from './gibsValues';
-import { loadPacked } from './packed';
 import type { AnalysisRecord } from './results';
 
 export type GasId = 'NO2' | 'CH4' | 'CO' | 'SO2';
@@ -51,32 +50,11 @@ const AIRS_GASES: Record<'CH4' | 'CO', { map: GibsMonthly; step: string; limits:
   },
 };
 
-interface No2Meta {
-  first: string;
-  months: number;
-  south: number;
-  step: number;
-  tile: number;
-  tiles: string[];
-  version: string;
-  downloadedAt: string;
-}
-const NO_DATA = 255;
 const ABOVE_SCALE = 254;
 
 async function readNo2(lat: number, lon: number): Promise<Monthly> {
-  const meta = await loadBundled<No2Meta>('no2/meta.json');
-  const { step, tile, south } = meta;
-  const row = Math.floor((lat - south) / step);
-  const column = Math.floor((lon + 180) / step) % Math.round(360 / step);
-  const name = `${Math.floor(row / tile)}_${Math.floor(column / tile)}`;
-  const data = meta.tiles.includes(name) ? new Uint8Array(await loadPacked(`no2/${name}.bin`, tile * tile * meta.months)) : null;
-  const at = ((row % tile) * tile + (column % tile)) * meta.months;
-  const [y, m] = meta.first.split('-').map(Number);
-  const months = Array.from({ length: meta.months }, (_, i): MonthValue => {
-    const month = y * 12 + m - 1 + i;
-    const date = `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}`;
-    const code = data ? data[at + i] : NO_DATA;
+  const { meta, months: cells } = await readCell('no2', lat, lon);
+  const months = cells.map(({ date, code }): MonthValue => {
     if (code === ABOVE_SCALE) return { date, value: null, beyond: 'above' };
     // Bytes hold 17.8 * sqrt(NO2 / 1e14).
     return { date, value: code === NO_DATA ? null : +((code / 17.8) ** 2 / 10).toFixed(3) };

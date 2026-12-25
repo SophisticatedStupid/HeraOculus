@@ -204,9 +204,9 @@ export const ADDITIONAL_EARTH_VARIABLES: EarthVariable[] = [
     shortName: 'Sea Surface Temp',
     unit: '°C',
     category: 'Ocean',
-    description: 'Thermal radiative skin and sub-skin temperature of the world ocean surface layers.',
+    description: 'Temperature of the sea surface, measured at night by satellite in infrared light.',
     studentExplanation: 'The temperature of the top layer of ocean water. Warmer SSTs supercharge tropical hurricanes and trigger deadly coral reef bleaching.',
-    missions: ['MODIS (Terra/Aqua)', 'VIIRS', 'GHRSST MUR L4'],
+    missions: ['MODIS (Aqua)'],
     measurementType: 'Satellite Instrument',
     typicalRange: [-2.0, 35.0],
     color: '#2563EB',
@@ -259,5 +259,3 @@ export const ADDITIONAL_EARTH_VARIABLES: EarthVariable[] = [
     driverExamples: ['Tropical rainforest canopy health', 'Agricultural crop vigor', 'Wildfire burn recovery'],
   },
 ];
-
-export { EARTH_VARIABLES as EXPANDED_EARTH_VARIABLES, NASA_POWER_PARAM_MAP as EXPANDED_POWER_PARAM_MAP } from './nasaData';
