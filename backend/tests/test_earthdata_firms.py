@@ -6,11 +6,13 @@ import os
 import tempfile
 
 import numpy as np
+import requests
 import xarray as xr
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.schemas import FirmsQueryRequest
+from app.services import firms_service
 
 client = TestClient(app)
 
@@ -88,24 +90,57 @@ def test_vertical_profile_and_trace_gas_endpoints():
     assert len(tg_data["values"]) == 72
 
 
-def test_firms_proxy_without_key_handles_gracefully():
-    resp = client.post(
-        "/api/v1/firms/fires",
-        json={
-            "west": -125.0,
-            "south": 32.0,
-            "east": -114.0,
-            "north": 42.0,
-            "source": "VIIRS_NOAA20_NRT",
-            "day_range": 5,
-            "allow_eonet_fallback": True,
-        },
-    )
+FIRE_BOX = {"west": -125.0, "south": 32.0, "east": -114.0, "north": 42.0, "region_label": "California"}
+
+
+class _Answer:
+    def __init__(self, text: str = "", payload: dict | None = None) -> None:
+        self.text, self._payload = text, payload
+
+    def raise_for_status(self) -> None:
+        pass
+
+    def json(self) -> dict | None:
+        return self._payload
+
+
+def _fires(monkeypatch, get, key: str | None) -> dict:
+    monkeypatch.setattr(firms_service.requests, "get", get)
+    monkeypatch.setattr(firms_service.auth_store, "get_firms_map_key", lambda: key)
+    resp = client.post("/api/v1/firms/fires", json=FIRE_BOX)
     assert resp.status_code == 200
-    body = resp.json()
-    assert "provenance" in body
-    assert body["provenance"]["tier"] in {"satellite_observation", "synthetic_demo"}
-    assert body["summary"]["total_detections"] >= 1
+    return resp.json()
+
+
+def test_firms_says_no_data_instead_of_inventing_fires(monkeypatch):
+    def down(url, **_):
+        raise requests.ConnectionError(f"cannot reach {url}")
+
+    for key in (None, "secret-map-key"):
+        body = _fires(monkeypatch, down, key)
+        assert set(body) == {"status", "message"}
+        assert body["status"] == "unavailable"
+        assert "does not mean that there are no fires in California" in body["message"]
+        assert "secret-map-key" not in str(body)
+
+
+def test_firms_answer_that_is_no_table_is_not_zero_fires(monkeypatch):
+    def get(url, **_):
+        return _Answer("<html>maintenance</html>") if "firms" in url else _Answer(payload={"events": []})
+
+    assert _fires(monkeypatch, get, "k")["status"] == "unavailable"
+
+
+def test_firms_real_answers_stay_available(monkeypatch):
+    header = "latitude,longitude,bright_ti4,acq_date,acq_time,satellite,confidence,frp,daynight"
+    none = _fires(monkeypatch, lambda url, **_: _Answer(header), "k")
+    assert (none["status"], none["summary"]["total_detections"]) == ("available", 0)
+    one = _fires(monkeypatch, lambda url, **_: _Answer(f"{header}\n38.5,-120.1,330,2026-12-20,0912,N20,h,12.5,N"), "k")
+    assert (one["status"], one["hotspots"][0]["frp_mw"]) == ("available", 12.5)
+
+    event = {"title": "Pine Fire", "geometry": [{"coordinates": [-120, 38], "date": "2026-12-20T09:00:00Z"}]}
+    listed = _fires(monkeypatch, lambda url, **_: _Answer(payload={"events": [event]}), None)
+    assert (listed["status"], listed["hotspots"][0]["title"]) == ("available", "Pine Fire")
 
 
 def test_firms_offers_only_satellites_that_still_send_fires():

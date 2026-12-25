@@ -119,7 +119,7 @@ Base path: `/api/v1`
 | `/stats/bayesian-mcmc` | POST | Bayesian changepoint / robust AR(1) MCMC |
 | `/stats/extreme-value` | POST | GEV block maxima / GPD POT extreme value |
 | `/stats/spatial-fdr` | POST | Spatial Mann-Kendall with FDR correction |
-| `/firms/fires` | POST | NASA FIRMS fire detections |
+| `/firms/fires` | POST | NASA FIRMS fire detections, or NASA EONET events without a key; `unavailable` status when neither has data |
 | `/earthdata/granules` | POST | NASA CMR granule search |
 | `/earthdata/appeears-point` | POST | AppEEARS point extraction |
 | `/earthdata/vertical-profile` | POST | Vertical profile extraction |

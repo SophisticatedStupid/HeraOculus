@@ -1,9 +1,8 @@
-"""NASA FIRMS Active-Fire Proxy & EONET v3 Keyless Wildfire Fallback."""
+"""NASA FIRMS Active-Fire Proxy & EONET v3 Keyless Wildfire Fallback. Never invents fires."""
 
 from __future__ import annotations
 
 import csv
-import hashlib
 import io
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -13,93 +12,6 @@ import numpy as np
 import requests
 
 from .auth_store import auth_store
-
-
-def _stable_seed(*parts: object) -> int:
-    """Return a deterministic 31-bit seed independent of PYTHONHASHSEED."""
-    digest = hashlib.sha256("|".join(map(str, parts)).encode("utf-8")).digest()
-    return int.from_bytes(digest[:4], "big") % (2**31)
-
-
-def _build_synthetic_firms_response(
-    *,
-    west: float,
-    south: float,
-    east: float,
-    north: float,
-    source: str,
-    day_range: int,
-    region_label: str,
-    reason: str,
-) -> dict:
-    """Transparent labeled fallback archive if neither FIRMS MAP_KEY nor live EONET yields regional points."""
-    rng = np.random.default_rng(_stable_seed(round(west, 1), round(south, 1), region_label))
-    hotspots = []
-    daily_buckets: dict[str, list[float]] = defaultdict(list)
-
-    n_points = 42
-    now = datetime.now(timezone.utc)
-    for i in range(n_points):
-        lat = float(rng.uniform(south + 0.1 * (north - south), north - 0.1 * (north - south)))
-        lon = float(rng.uniform(west + 0.1 * (east - west), east - 0.1 * (west - west)))
-        day_offset = int(rng.integers(0, max(1, day_range)))
-        date_str = (now.fromordinal(now.toordinal() - day_offset)).strftime("%Y-%m-%d")
-        frp = float(np.round(rng.lognormal(mean=2.6, sigma=0.75), 2))
-        bright = float(np.round(315.0 + min(75.0, frp * 0.45), 1))
-        dn = "D" if rng.random() > 0.35 else "N"
-        conf = "high" if frp > 35 else ("nominal" if frp > 10 else "low")
-        hotspots.append(
-            {
-                "latitude": round(lat, 4),
-                "longitude": round(lon, 4),
-                "acq_date": date_str,
-                "acq_time": f"{int(rng.integers(0, 24)):02d}{int(rng.integers(0, 60)):02d}",
-                "frp_mw": frp,
-                "brightness_k": bright,
-                "confidence": conf,
-                "daynight": dn,
-                "satellite": source,
-                "title": f"{region_label} Thermal Cluster #{i + 1}",
-            }
-        )
-        daily_buckets[date_str].append(frp)
-
-    frp_vals = np.array([h["frp_mw"] for h in hotspots], dtype=float)
-    daily_series = [
-        {
-            "date": d,
-            "count": len(vals),
-            "total_frp_mw": round(float(np.sum(vals)), 2),
-            "mean_frp_mw": round(float(np.mean(vals)), 2),
-        }
-        for d, vals in sorted(daily_buckets.items())
-    ]
-
-    return {
-        "provenance": {
-            "tier": "synthetic_demo",
-            "source_name": f"HeraOculus Wildfire Benchmark ({source})",
-            "dataset_id": f"DEMO_{source}",
-            "is_live": False,
-            "status_message": reason,
-        },
-        "region_label": region_label,
-        "bbox": [west, south, east, north],
-        "source": source,
-        "day_range": day_range,
-        "summary": {
-            "total_detections": len(hotspots),
-            "total_frp_mw": round(float(np.sum(frp_vals)), 2),
-            "mean_frp_mw": round(float(np.mean(frp_vals)), 2),
-            "p95_frp_mw": round(float(np.percentile(frp_vals, 95)), 2),
-            "max_frp_mw": round(float(np.max(frp_vals)), 2),
-            "day_detections": sum(1 for h in hotspots if h["daynight"] == "D"),
-            "night_detections": sum(1 for h in hotspots if h["daynight"] == "N"),
-            "high_confidence_count": sum(1 for h in hotspots if h["confidence"] == "high"),
-        },
-        "daily_series": daily_series,
-        "hotspots": hotspots,
-    }
 
 
 def _query_eonet_wildfires(
@@ -173,6 +85,7 @@ def _query_eonet_wildfires(
     ]
 
     return {
+        "status": "available",
         "provenance": {
             "tier": "satellite_observation",
             "source_name": "NASA EONET v3 Wildfires (Keyless Live Feed)",
@@ -212,7 +125,7 @@ def query_firms_fires(
     region_label: str = "Selected Region",
     allow_eonet_fallback: bool = True,
 ) -> dict:
-    """Query NASA FIRMS with MAP_KEY, or gracefully fall back to live EONET v3 / benchmark."""
+    """Query NASA FIRMS with MAP_KEY, else live EONET v3; "unavailable" when neither has data."""
     map_key = auth_store.get_firms_map_key()
 
     if map_key:
@@ -226,6 +139,8 @@ def query_firms_fires(
                 raise ValueError(f"FIRMS API returned notice: {text[:160]}")
 
             reader = csv.DictReader(io.StringIO(text))
+            if "latitude" not in (reader.fieldnames or []):
+                raise ValueError("FIRMS did not send a table of fires")
             hotspots = []
             daily_frp: dict[str, list[float]] = defaultdict(list)
 
@@ -270,6 +185,7 @@ def query_firms_fires(
             ]
 
             return {
+                "status": "available",
                 "provenance": {
                     "tier": "satellite_observation",
                     "source_name": f"NASA FIRMS {source} Live Active Fires",
@@ -298,9 +214,10 @@ def query_firms_fires(
                 "hotspots": hotspots[:300],
             }
         except Exception as exc:
-            fallback_reason = f"FIRMS live request failed ({exc}); falling back."
+            # The text of the error can hold the address, and with it the key.
+            reason = f"NASA FIRMS did not answer the request ({type(exc).__name__})."
     else:
-        fallback_reason = "No NASA_FIRMS_MAP_KEY configured (live sub-km VIIRS/MODIS FRP requires free FIRMS MAP_KEY)."
+        reason = "Satellite fire detections need a free NASA FIRMS key (NASA_FIRMS_MAP_KEY), which is not set on the backend."
 
     if allow_eonet_fallback:
         try:
@@ -314,16 +231,11 @@ def query_firms_fires(
             )
             if eonet_res is not None:
                 return eonet_res
+            reason += " NASA's general wildfire list (EONET) has no open events right now."
         except Exception:
-            pass
+            reason += " NASA's general wildfire list (EONET) did not answer either."
 
-    return _build_synthetic_firms_response(
-        west=west,
-        south=south,
-        east=east,
-        north=north,
-        source=source,
-        day_range=day_range,
-        region_label=region_label,
-        reason=fallback_reason + " Showing synthetic demonstration wildfire FRP dataset.",
-    )
+    return {
+        "status": "unavailable",
+        "message": f"{reason} This does not mean that there are no fires in {region_label}.",
+    }
