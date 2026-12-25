@@ -15,6 +15,7 @@ import {
 import { normalPValue } from '../../src/services/statistics/distributions';
 import { yearlyTrend } from '../../src/services/climate/trend';
 import { persistentCorrelation } from '../../src/services/climate/cycles';
+import { findLinks, normalScores, prepare } from '../../src/services/climate/causal';
 import { runMultiverse } from '../../src/services/climate/multiverse';
 import { attribute } from '../../src/services/climate/attribution';
 import { ar1, Check, Kind, measure, normals, toMarkdown, verdictFor } from './simulate';
@@ -214,6 +215,27 @@ describe('multiverse analysis', () => {
       expect(rate).toBeLessThanOrEqual(0.1);
     });
   }
+});
+
+describe('causal links', () => {
+  const season = (v: number[]) => v.map((x, i) => (1 + Math.sin(((i % 12) / 6) * Math.PI)) * 5 + x * (1.2 + Math.cos(((i % 12) / 6) * Math.PI)));
+  const links = (series: number[][]) => findLinks(series.map((v, i) => ({ name: `S${i}`, values: normalScores(prepare(season(v), 12)) })), 3).links;
+  const share = (list: { p: number }[]) => list.filter((l) => l.p < 0.05).length / list.length;
+  check('Causal links (PCMCI), single link', '5 unrelated monthly series, 45 years with seasons, phi 0.3-0.9', 'false positives', [0.03, 0.07], 200, (next) =>
+    share(links([0.3, 0.5, 0.7, 0.9, 0.6].map((phi) => ar1(next, 540, phi)))));
+  check('Causal links (PCMCI), any link of a network', '5 unrelated monthly series, 45 years with seasons, phi 0.9', 'false positives', [0.01, 0.1], 500, (next) =>
+    links([1, 2, 3, 4, 5].map(() => ar1(next, 540, 0.9))).some((l) => l.pAdjusted < 0.05));
+  /** A driver reaches A after 1 month and B after 3; A and B do not touch each other. */
+  const shared = (next: Next) => {
+    const d = ar1(next, 540, 0.8);
+    const [a, b] = [[0], [0]];
+    for (let t = 1; t < 540; t++) { a.push(0.4 * a[t - 1] + 0.3 * d[t - 1] + next()); b.push(0.4 * b[t - 1] + 0.3 * (d[t - 3] ?? 0) + next()); }
+    return links([d, a, b]);
+  };
+  check('Causal links (PCMCI), shared driver', 'links between two series that only share a driver', 'false positives', [0.02, 0.08], 300, (next) =>
+    share(shared(next).filter((l) => l.from + l.to === 3)));
+  check('Causal links (PCMCI), true link', 'driver to series, 45 years, strength about 0.3', 'power', [0.9, 1], 300, (next) =>
+    shared(next).some((l) => l.from === 0 && l.to === 1 && l.lag === 1 && l.pAdjusted < 0.05));
 });
 
 afterAll(() => {

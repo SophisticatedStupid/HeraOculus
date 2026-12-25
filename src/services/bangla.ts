@@ -5,6 +5,7 @@
 import type { AirResult } from './climate/air';
 import type { AttributionResult } from './climate/attribution';
 import type { Batch } from './climate/batch';
+import type { CausalResult } from './climate/causal';
 import type { CompoundResult } from './climate/compound';
 import type { CropResult } from './climate/crops';
 import type { CycleResult } from './climate/cycles';
@@ -191,6 +192,16 @@ export const banglaBatch = (b: Batch, names: Map<string, { name: string; unit: s
   const mean = s.together ? ` সব জায়গার গড়: ${change(s.together.perDecade, s.together.range, s.together.pAdjusted, unit)}।` : '';
   return `${nameBn(name)}: ${text(s.tested)}টি জায়গার মধ্যে ${text(s.rising)}টিতে স্পষ্ট বৃদ্ধি, ${text(s.falling)}টিতে স্পষ্ট হ্রাস।${mean}`;
 });
+
+export function banglaCausal(r: CausalResult, step: 'month' | 'year'): string[] {
+  const clear = r.links.filter((l) => l.pAdjusted < 0.05).sort((a, b) => a.p - b.p);
+  const unit = step === 'month' ? 'মাস' : 'বছর';
+  if (clear.length === 0) return [`${text(r.links.length)}টি সম্ভাব্য সম্পর্ক পরীক্ষা করে স্পষ্ট কোনো সম্পর্ক পাওয়া যায়নি।`];
+  return [
+    `${text(r.links.length)}টি সম্ভাব্য সম্পর্কের মধ্যে ${text(clear.length)}টি স্পষ্ট।`,
+    ...clear.slice(0, 6).map((l) => `${nameBn(r.names[l.from])} ${l.lag ? '→' : '–'} ${nameBn(r.names[l.to])}, ${l.lag ? `${text(l.lag)} ${unit} পরে` : `একই ${unit}ে (দিক জানা যায় না)`}: ${signed(l.strength)} (৯৫% সীমা ${range(l.range)})।`),
+  ];
+}
 
 export const banglaAir = (r: AirResult): string[] => {
   const last = r.years.length - 1;

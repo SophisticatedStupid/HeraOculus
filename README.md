@@ -49,6 +49,10 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 - Flood mapping from radar, and a matching Earth Engine script
 - Fine particles (PM2.5) since 1998, people exposed and health risk
 
+### Cause and effect (Climate lab)
+- PCMCI (Runge et al. 2019): which variables lead others, by how many months, once memory and shared drivers are taken out; next to a Granger test of each pair
+- For a place with El Niño and other climate cycles, or for a table of your own; checked against the reference software Tigramite
+
 ### Data check
 - NASA data against the nearest NOAA weather stations, and agreement between datasets
 - Warnings when the input data appear to jump

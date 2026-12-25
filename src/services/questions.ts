@@ -24,6 +24,7 @@ export const TOPICS: Topic[] = [
   { kind: 'heatwaves', label: 'Heatwaves', bangla: 'তাপপ্রবাহ', words: /heat ?-?waves?|hot spells?|তাপপ্রবাহ|দাবদাহ/, open: { mode: 'climate', tab: 'spells' } },
   { kind: 'cold-spells', label: 'Cold spells', bangla: 'শৈত্যপ্রবাহ', words: /cold ?-?(spells?|waves?|snaps?)|শৈত্যপ্রবাহ/, open: { mode: 'climate', tab: 'spells' } },
   { kind: 'drought', label: 'Drought', bangla: 'খরা', words: /drought|\bsp[e]?i\b|খরা|অনাবৃষ্টি/, open: { mode: 'climate', tab: 'drought' } },
+  { kind: 'causal-links', label: 'What drives what?', bangla: 'কোনটি কোনটির কারণ?', words: /what (drives|causes|controls|influences)|\bdrivers?\b|causal|cause and effect|granger|pcmci|কারণ কী|কিসের প্রভাব|কারণ ও প্রভাব/, open: { mode: 'climate', tab: 'causes' } },
   { kind: 'climate-cycles', label: 'El Niño and other climate cycles', bangla: 'এল নিনো ও জলবায়ু চক্র', words: /el ni[nñ]o|la ni[nñ]a|\benso\b|dipole|\bcycles?\b|oscillation|নিনো|নিনা|ডাইপোল|চক্র/, open: { mode: 'climate', tab: 'cycles' } },
   { kind: 'flood-map', label: 'Flood map from radar', bangla: 'রাডার থেকে বন্যার মানচিত্র', words: /flood|inundat|বন্যা|প্লাবন/, open: { mode: 'maps', tab: 'flood' } },
   { kind: 'crop-yield', label: 'Crop yield', bangla: 'ফসলের ফলন', words: /crop|yield|harvest|\brice\b|wheat|ফসল|ফলন|ধান|গম/, open: { mode: 'climate', tab: 'crops' } },

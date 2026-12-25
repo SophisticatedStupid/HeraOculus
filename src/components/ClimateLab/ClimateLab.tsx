@@ -9,6 +9,7 @@ import { DroughtPanel } from './DroughtPanel';
 import { EtccdiPanel, SpellsPanel } from './ExtremesPanels';
 import { CompoundPanel, CyclesPanel } from './LinkPanels';
 import { AttributionPanel, ProjectionsPanel } from './FuturePanels';
+import { CausalPanel } from './CausalPanel';
 import { PanelProps, placeOf } from './shared';
 
 export const CLIMATE_TABS: { id: string; label: string; Panel: React.FC<PanelProps> }[] = [
@@ -16,6 +17,7 @@ export const CLIMATE_TABS: { id: string; label: string; Panel: React.FC<PanelPro
   { id: 'spells', label: 'Heatwaves', Panel: SpellsPanel },
   { id: 'extremes', label: 'Extremes indices', Panel: EtccdiPanel },
   { id: 'cycles', label: 'El Niño and cycles', Panel: CyclesPanel },
+  { id: 'causes', label: 'Cause and effect', Panel: CausalPanel },
   { id: 'compound', label: 'Hot and dry', Panel: CompoundPanel },
   { id: 'future', label: 'Future climate', Panel: ProjectionsPanel },
   { id: 'attribution', label: 'Warming and odds', Panel: AttributionPanel },
@@ -57,7 +59,7 @@ export const ClimateLab: React.FC<{ explorer: Explorer; tab?: string; onTab: (ta
         explorer={explorer}
         note={region.country ? 'Daily data are read for one grid cell inside this area; only "Future climate" and "Crops" use all of it.' : undefined}
       />
-      <div className="max-w-md">
+      {active.id !== 'causes' && <div className="max-w-md">
         <Choice
           label="Daily weather data"
           value={dataset}
@@ -65,7 +67,7 @@ export const ClimateLab: React.FC<{ explorer: Explorer; tab?: string; onTab: (ta
           options={(Object.keys(DAILY_DATASETS) as DailyDataset[]).map((v) => ({ value: v, label: DAILY_DATASETS[v] }))}
           help="A result that holds in both datasets deserves far more trust."
         />
-      </div>
+      </div>}
       <Tabs tabs={CLIMATE_TABS} active={active.id} onChange={onTab} />
       <active.Panel place={placeOf(region, dataset)} />
     </div>

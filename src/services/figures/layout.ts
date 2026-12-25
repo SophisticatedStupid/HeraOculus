@@ -1,7 +1,8 @@
 /** Turns panels of data into a finished drawing. All sizes are in points. */
 import { Font, Fonts, textWidth } from './font';
 import { Mark, POINTS_PER_MM, Scene } from './scene';
-import { tint } from './palette';
+import { Network, networkMarks } from './network';
+import { mix, tint } from './palette';
 
 type Values = (number | null)[];
 export interface Box { q1: number; median: number; q3: number; low: number; high: number; outliers: number[] }
@@ -31,6 +32,8 @@ export interface Panel {
   layers: Layer[];
   /** Rows of marks under the plot, in groups: which choices were made for each step of x from its first value. */
   choices?: Choice[][];
+  /** Circles and arrows in place of axes, with the colours for positive and negative. */
+  network?: Network & { positive: string; negative: string };
 }
 export interface Choice { name: string; on: boolean[] }
 
@@ -151,6 +154,12 @@ function drawPanel(panel: Panel, letter: string, left: number, top: number, widt
     y += small * 1.35;
   } else if (letter && y === top + size) y += size * 0.4;
   const plotTop = Math.max(top + 4, y - size * 0.5);
+
+  if (panel.network) {
+    const { positive, negative } = panel.network;
+    const frame = { left, top: plotTop, width, height: top + height - plotTop };
+    return [...marks, ...networkMarks(panel.network, frame, size, (text, s) => textWidth(fonts.bold, text, s), { ink, quiet: mix(ink, '#ffffff', 0.35), paper: '#ffffff', positive, negative })];
+  }
 
   // Room for the text around the plot.
   const [low, high] = rangeOf(panel);
@@ -342,6 +351,7 @@ export function figureCsv(panels: Panel[]): string {
   panels.forEach((p, i) => {
     const letter = String.fromCharCode(97 + i);
     const name = (x: number) => p.names?.[x] ?? +x.toFixed(4);
+    for (const l of p.network?.links ?? []) rows.push([letter, `lag ${l.label}`, `${p.network!.nodes[l.from]} ${l.arrow ? '->' : '--'} ${p.network!.nodes[l.to]}`, l.strength, l.low, l.high]);
     const firstX = p.choices ? p.layers.flatMap((l) => ('x' in l ? l.x : [])).reduce((a, b) => Math.min(a, b), Infinity) : 0;
     for (const l of p.layers) {
       const label = l.label ?? p.title;
