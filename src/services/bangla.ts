@@ -12,7 +12,7 @@ import type { RankedArea, TrendMap } from './climate/maps';
 import type { ProjectionResult } from './climate/projections';
 import type { Comparison } from './climate/stations';
 import type { YearlyTrend } from './climate/trend';
-import type { AutoMlResponse } from './phase2Api';
+import type { AutoMlResponse, FloodResponse } from './phase2Api';
 
 const DIGITS = '০১২৩৪৫৬৭৮৯';
 export const toBanglaDigits = (text: string) => text.replace(/\d/g, (d) => DIGITS[Number(d)]);
@@ -168,6 +168,11 @@ const AGREEMENT_BN: Record<Agreement['verdict'], string> = {
 };
 const trendLine = (t: YearlyTrend | null, unit: string) => (t ? change(t.perDecade, t.range, t.p, unit) : 'হিসাবের জন্য বছর কম');
 export const banglaAgreement = (a: Agreement, unit: string): string[] => [AGREEMENT_BN[a.verdict], ...a.rows.map((r) => `${r.name}: ${trendLine(r.trend, unit)}।`)];
+
+export const banglaFlood = (r: FloodResponse): string[] => [
+  `নতুন প্লাবিত এলাকা ${num(r.flood_km2)} বর্গকিমি, যা মানচিত্রের ${num(r.flood_pct, 1)}%। পানির সীমা ১ ডেসিবেল কম-বেশি ধরলে ${num(r.flood_range_km2[0])} থেকে ${num(r.flood_range_km2[1])} বর্গকিমি।`,
+  `দুই ছবিতেই পানি (নদী, বিল): ${num(r.permanent_km2)} বর্গকিমি। গাছপালা ও দালানের নিচের পানি রাডারে ধরা পড়ে না, তাই আসল বন্যা সাধারণত আরও বড়।`,
+];
 
 export function banglaModel(r: AutoMlResponse): string[] {
   const score =

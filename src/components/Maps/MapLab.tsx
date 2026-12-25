@@ -19,6 +19,7 @@ import { ResultCard } from '../ui/ResultCard';
 import { SeriesChart } from '../ui/SeriesChart';
 import { Tabs } from '../ui/Tabs';
 import { POWER_REFERENCE, signed, TREND_REFERENCE } from '../ClimateLab/shared';
+import { FloodPanel } from './FloodPanel';
 import { GridMap } from './GridMap';
 
 const VARIABLES = EARTH_VARIABLES.filter((v) => POWER_PARAM_MAP[v.id]);
@@ -322,6 +323,7 @@ const TABS = [
   { id: 'trend-map', label: 'Trend in every pixel', Panel: TrendMapPanel, about: 'Maps the change of every grid cell inside an area, and marks the ones that are clear.' },
   { id: 'compare', label: 'Compare and rank', Panel: ComparePanel, about: 'Puts countries, states or basins side by side, and shows how certain their order is.' },
   { id: 'animate', label: 'Animation', Panel: AnimatePanel, about: 'Plays the years one after another. You can save it as a video.' },
+  { id: 'flood', label: 'Flood from radar', Panel: FloodPanel, about: 'Compares a radar image from before a flood with one during it. Radar sees through clouds and at night.' },
 ];
 
 export const MapLab: React.FC<{ explorer: Explorer; tab?: string; onTab: (tab: string) => void }> = ({ explorer, tab, onTab }) => {
@@ -329,7 +331,7 @@ export const MapLab: React.FC<{ explorer: Explorer; tab?: string; onTab: (tab: s
   return (
     <div className="space-y-5">
       <Intro title={active.label}>{active.about}</Intro>
-      <div className="rounded-2xl border border-ink-700 bg-ink-900 p-4"><AreaSelector explorer={explorer} /></div>
+      {active.id !== 'flood' && <div className="rounded-2xl border border-ink-700 bg-ink-900 p-4"><AreaSelector explorer={explorer} /></div>}
       <Tabs tabs={TABS} active={active.id} onChange={onTab} />
       <active.Panel key={active.id} explorer={explorer} />
     </div>

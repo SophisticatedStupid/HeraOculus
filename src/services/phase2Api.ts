@@ -562,6 +562,23 @@ export interface DemDiffResponse {
   };
 }
 
+export interface FloodResponse {
+  polarization: 'vh' | 'vv';
+  boundary_db: number;
+  min_drop_db: number;
+  flood_km2: number;
+  /** With the water boundary 1 dB lower and higher. */
+  flood_range_km2: [number, number];
+  permanent_km2: number;
+  mapped_km2: number;
+  flood_pct: number;
+  no_data_pct: number;
+  cautions: string[];
+  picture: string;
+  bounds: [[number, number], [number, number]] | null;
+  geotiff: string | null;
+}
+
 export interface SarChangeResponse {
   provenance: BackendProvenance;
   label: string;
@@ -904,6 +921,13 @@ export const phase2Api = {
     fd.append('threshold_mode', opts.threshold_mode);
     fd.append('input_units', opts.input_units);
     return requestApi<SarChangeResponse>('/api/v1/rasters/sar-change/upload', { method: 'POST', body: fd }, 40000);
+  },
+  runFlood: (before: File, during: File, opts: { polarization: 'vh' | 'vv'; input_units: 'auto' | 'linear' | 'db'; boundary_db?: number }) => {
+    const fd = new FormData();
+    fd.append('before_file', before);
+    fd.append('during_file', during);
+    for (const [key, value] of Object.entries(opts)) if (value !== undefined) fd.append(key, String(value));
+    return requestApi<FloodResponse>('/api/v1/rasters/flood', { method: 'POST', body: fd }, 50000);
   },
   searchAsfSar: (payload: {
     lat: number;
