@@ -76,3 +76,7 @@ AR(1) phi is the correlation between neighbouring values (persistence).
 | Multiverse, all analyses together | 3 datasets, 27-44 years, no trend, phi = 0 from year to year | false positives | 2.3% ± 1.5% | 400 | 2.0% to 10.0% | Conservative |
 | Multiverse, all analyses together | 3 datasets, 27-44 years, no trend, phi = 0.3 from year to year | false positives | 4.5% ± 2.0% | 400 | 2.0% to 10.0% | OK |
 | Multiverse, all analyses together | 3 datasets, 27-44 years, no trend, phi = 0.6 from year to year | false positives | 7.0% ± 2.5% | 400 | 2.0% to 10.0% | OK |
+| Causal links (PCMCI), single link | 5 unrelated monthly series, 45 years with seasons, phi 0.3-0.9 | false positives | 5.1% ± 3.0% | 200 | 3.0% to 7.0% | OK |
+| Causal links (PCMCI), any link of a network | 5 unrelated monthly series, 45 years with seasons, phi 0.9 | false positives | 6.4% ± 2.1% | 500 | 1.0% to 10.0% | OK |
+| Causal links (PCMCI), shared driver | links between two series that only share a driver | false positives | 4.8% ± 2.4% | 300 | 2.0% to 8.0% | OK |
+| Causal links (PCMCI), true link | driver to series, 45 years, strength about 0.3 | power | 100.0% ± 0.0% | 300 | 90.0% to 100.0% | - |
