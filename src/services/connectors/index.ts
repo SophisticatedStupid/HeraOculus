@@ -4,6 +4,7 @@
 import { connectorRegistry } from './registry';
 import { powerConnector } from './powerConnector';
 import { modisConnector } from './modisConnector';
+import { viirsConnector } from './viirsConnector';
 import { cmrConnector } from './cmrConnector';
 import { gibsConnector } from './gibsConnector';
 import { noaaConnector } from './noaaConnector';
@@ -18,6 +19,7 @@ import { smapConnector } from './smapConnector';
 // Register all available client connectors
 connectorRegistry.register(powerConnector);
 connectorRegistry.register(modisConnector);
+connectorRegistry.register(viirsConnector);
 connectorRegistry.register(cmrConnector);
 connectorRegistry.register(gibsConnector);
 connectorRegistry.register(noaaConnector);
@@ -32,6 +34,7 @@ connectorRegistry.register(modisLstConnector);
 export { connectorRegistry };
 export { powerConnector } from './powerConnector';
 export { modisConnector } from './modisConnector';
+export { viirsConnector } from './viirsConnector';
 export { cmrConnector } from './cmrConnector';
 export { gibsConnector } from './gibsConnector';
 export { noaaConnector } from './noaaConnector';

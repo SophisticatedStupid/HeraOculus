@@ -189,10 +189,10 @@ export const GIBS_LAYERS: GIBSLayer[] = [
     defaultDate: '',
   },
   {
-    id: 'MODIS_Terra_NDVI_8Day',
-    name: 'MODIS Terra NDVI (Vegetation)',
+    id: 'VIIRS_NOAA20_NDVI_8Day',
+    name: 'VIIRS NOAA-20 NDVI (Vegetation)',
     description:
-      'Rolling 8-day composite Normalized Difference Vegetation Index from MODIS Terra, tracking global vegetation greenness without orbital gores.',
+      'Rolling 8-day composite Normalized Difference Vegetation Index from VIIRS on NOAA-20, tracking global vegetation greenness without orbital gores.',
     service: 'wms',
     cadence: 'daily',
     tileMatrixSet: 'GoogleMapsCompatible_Level9',
@@ -200,7 +200,7 @@ export const GIBS_LAYERS: GIBSLayer[] = [
     maxZoom: 9,
     safeLagDays: 3,
     rollingWindowDays: 270,
-    resolutionLabel: '250m 8-Day • WMS',
+    resolutionLabel: '500m 8-Day • WMS',
     defaultDate: formatUtcDateOffset(3),
   },
   {

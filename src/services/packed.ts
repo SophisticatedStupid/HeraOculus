@@ -7,6 +7,11 @@ export async function unpack(packed: ArrayBuffer): Promise<ArrayBuffer> {
   return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
+/** Unpacks zlib data, the format inside PNG pictures. */
+export async function unpackZlib(parts: Uint8Array<ArrayBuffer>[]): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+}
+
 /** `path` inside the data folder, `bytes` the size after unpacking. */
 export function loadPacked(path: string, bytes: number): Promise<ArrayBuffer> {
   let pending = loaded.get(path);

@@ -96,7 +96,7 @@ export function hasGeeSupport(variableId: VariableId): boolean {
 
 export const GEE_DATASET_MAP: Record<VariableId, GeeDatasetConfig[]> = {
   /* ---------------------------------------------------------------- */
-  /* NDVI — MODIS MOD13Q1 (primary) + Sentinel-2 SR (computed)       */
+  /* NDVI — MODIS MOD13Q1, Sentinel-2 SR (computed), VIIRS            */
   /* ---------------------------------------------------------------- */
   ndvi: [
     {
@@ -112,7 +112,8 @@ export const GEE_DATASET_MAP: Record<VariableId, GeeDatasetConfig[]> = {
       notes:
         '16-day composite, 250 m. Apply scale factor 0.0001. Valid raw range -2000..10000; ' +
         'values outside that range are fill/no-data. Use SummaryQA/DetailedQA for quality ' +
-        'filtering if needed. V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061).',
+        'filtering if needed. V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061). ' +
+        'Terra stopped on 2026-12-01: choose VIIRS for later dates.',
     },
     {
       variableId: 'ndvi',
@@ -133,6 +134,35 @@ export const GEE_DATASET_MAP: Record<VariableId, GeeDatasetConfig[]> = {
         '(approximate; harmonized collection reconstructs QA60 from 2024-02-28). ' +
         '10 m resolution, 5-day revisit. L2 coverage 2017-2018 is not yet global.',
     },
+    {
+      variableId: 'ndvi',
+      label: 'VIIRS NOAA-21 Vegetation Indices (VJ213A1 V2) — NDVI',
+      eeCollectionId: 'NASA/VIIRS/002/VJ213A1',
+      band: 'NDVI',
+      scale: 1,
+      offset: 0,
+      units: 'index (0–1)',
+      nativeScaleMeters: 500,
+      reducer: 'mean',
+      notes:
+        '16-day composite every 8 days, 500 m, since 2023-02. Successor of MODIS Terra. Earth Engine ' +
+        'lists this band as already scaled (-1 to 1), so no factor is applied. Values differ slightly from ' +
+        'MODIS: do not join the two into one series without comparing them over the years they share.',
+    },
+    {
+      variableId: 'ndvi',
+      label: 'VIIRS Suomi NPP Vegetation Indices (VNP13A1 V2) — NDVI',
+      eeCollectionId: 'NASA/VIIRS/002/VNP13A1',
+      band: 'NDVI',
+      scale: 1,
+      offset: 0,
+      units: 'index (0–1)',
+      nativeScaleMeters: 500,
+      reducer: 'mean',
+      notes:
+        '16-day composite every 8 days, 500 m, 2012-01 to 2026-11, when the satellite ended. Useful to compare ' +
+        'with MODIS. Earth Engine lists this band as already scaled (-1 to 1), so no factor is applied.',
+    },
   ],
   /* ---------------------------------------------------------------- */
   /* EVI — MODIS MOD13Q1                                              */
@@ -150,7 +180,37 @@ export const GEE_DATASET_MAP: Record<VariableId, GeeDatasetConfig[]> = {
       reducer: 'mean',
       notes:
         '16-day composite, 250 m. Apply scale factor 0.0001. Valid raw range -2000..10000; ' +
-        'values outside that range are fill/no-data. V0.61 (061); V0.06 decommissioned 2023-07-31.',
+        'values outside that range are fill/no-data. V0.61 (061); V0.06 decommissioned 2023-07-31. ' +
+        'Terra stopped on 2026-12-01: choose VIIRS for later dates.',
+    },
+    {
+      variableId: 'evi',
+      label: 'VIIRS NOAA-21 Vegetation Indices (VJ213A1 V2) — EVI',
+      eeCollectionId: 'NASA/VIIRS/002/VJ213A1',
+      band: 'EVI',
+      scale: 1,
+      offset: 0,
+      units: 'index (0–1)',
+      nativeScaleMeters: 500,
+      reducer: 'mean',
+      notes:
+        '16-day composite every 8 days, 500 m, since 2023-02. Successor of MODIS Terra. Earth Engine ' +
+        'lists this band as already scaled (-1 to 1), so no factor is applied. Values differ slightly from ' +
+        'MODIS: do not join the two into one series without comparing them over the years they share.',
+    },
+    {
+      variableId: 'evi',
+      label: 'VIIRS Suomi NPP Vegetation Indices (VNP13A1 V2) — EVI',
+      eeCollectionId: 'NASA/VIIRS/002/VNP13A1',
+      band: 'EVI',
+      scale: 1,
+      offset: 0,
+      units: 'index (0–1)',
+      nativeScaleMeters: 500,
+      reducer: 'mean',
+      notes:
+        '16-day composite every 8 days, 500 m, 2012-01 to 2026-11, when the satellite ended. Useful to compare ' +
+        'with MODIS. Earth Engine lists this band as already scaled (-1 to 1), so no factor is applied.',
     },
   ],
   /* ---------------------------------------------------------------- */

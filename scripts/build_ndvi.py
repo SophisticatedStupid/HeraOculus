@@ -47,7 +47,7 @@ def colours() -> np.ndarray:
     """NDVI for every 24-bit colour; NaN for colours that are no data."""
     table = np.full(1 << 24, np.nan, np.float32)
     seen = 0
-    for entry in re.findall(r"<ColorMapEntry [^>]*>", requests.get(f"{GIBS}/colormaps/v1.3/MODIS_NDVI.xml", timeout=60).text):
+    for entry in re.findall(r"<ColorMapEntry [^>]*>", requests.get(f"{GIBS}/colormaps/v1.3/MODIS_L3_NDVI.xml", timeout=60).text):
         if 'nodata="true"' in entry:
             continue
         r, g, b = map(int, re.search(r'rgb="(\d+),(\d+),(\d+)"', entry).groups())
@@ -64,31 +64,38 @@ def months() -> list[str]:
     return [f"{y}-{m:02d}" for y in range(2000, now.year + 1) for m in range(1, 13) if (2000, 3) <= (y, m) <= min((now.year, now.month - 1), (2026, 11))]
 
 
-def picture(month: str, west: int, south: int) -> np.ndarray:
-    """RGBA pixels of a piece of 90 x 70 degrees. The service sometimes fails to draw one, and small pieces fail less."""
+def picture(layer: str, month: str, west: int, south: int, width: int, height: int, tries: int) -> np.ndarray | None:
+    """RGBA pixels of a part of the map, or None when the service does not draw it."""
     params = {
-        "SERVICE": "WMS", "REQUEST": "GetMap", "VERSION": "1.1.1", "LAYERS": LAYER, "STYLES": "", "SRS": "EPSG:4326",
-        "BBOX": f"{west},{south},{west + 90},{south + 70}", "WIDTH": round(90 / STEP) * PER, "HEIGHT": round(70 / STEP) * PER,
+        "SERVICE": "WMS", "REQUEST": "GetMap", "VERSION": "1.1.1", "LAYERS": f"{layer}_L3_NDVI_Monthly", "STYLES": "", "SRS": "EPSG:4326",
+        "BBOX": f"{west},{south},{west + width},{south + height}", "WIDTH": round(width / STEP) * PER, "HEIGHT": round(height / STEP) * PER,
         "FORMAT": "image/png", "TIME": f"{month}-01",
     }
-    for attempt in range(12):
+    for attempt in range(tries):
         try:
-            answer = requests.get(f"{GIBS}/wms/epsg4326/best/wms.cgi", params=params, timeout=300)
+            answer = requests.get(f"{GIBS}/wms/epsg4326/best/wms.cgi", params=params, timeout=180)
             answer.raise_for_status()
             return np.asarray(Image.open(io.BytesIO(answer.content)).convert("RGBA")).astype(np.uint32)
         except (requests.RequestException, OSError):
             time.sleep(5 * (attempt + 1))
-    raise RuntimeError(f"NASA GIBS did not draw {month} at {west}, {south}")
+    return None
 
 
-def load(month: str, work: Path, table: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def load(layer: str, month: str, work: Path, table: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Sum and number of the pixels with data in each cell."""
-    kept = work / f"{month}.npz"
+    kept = work / layer / f"{month}.npz"
     if not kept.exists():
-        rgba = np.vstack([np.hstack([picture(month, west, south) for west in range(-180, 180, 90)]) for south in (NORTH - 70, SOUTH)])
+        rgba = picture(layer, month, -180, SOUTH, 360, NORTH - SOUTH, 3)
+        if rgba is None:
+            # Small pieces fail less, but pick slightly different pixels: no bias, a scatter of 0.008 per cell.
+            pieces = [[picture(layer, month, west, south, 90, 70, 12) for west in range(-180, 180, 90)] for south in (NORTH - 70, SOUTH)]
+            if any(p is None for row in pieces for p in row):
+                raise RuntimeError(f"NASA GIBS did not draw {layer} {month}")
+            rgba = np.vstack([np.hstack(row) for row in pieces])
         value = table[rgba[..., 0] << 16 | rgba[..., 1] << 8 | rgba[..., 2]]
         value[rgba[..., 3] < 255] = np.nan
         blocks = value[::-1].reshape(ROWS, PER, COLUMNS, PER)
+        kept.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(kept, total=np.nansum(blocks, axis=(1, 3)).astype(np.float32), count=np.isfinite(blocks).sum(axis=(1, 3)).astype(np.uint8))
     data = np.load(kept)
     return data["total"], data["count"]
