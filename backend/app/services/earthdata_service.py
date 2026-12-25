@@ -1,7 +1,7 @@
-"""NASA Earthdata, AppEEARS, GES DISC Vertical Profiles, Trace Gases & NetCDF4/HDF5 Xarray Service.
+"""NASA Earthdata, AppEEARS & NetCDF4/HDF5 Xarray Service.
 
-Provides NASA Earthdata proxy services, vertical pressure profiles, trace gas analytics,
-NetCDF/HDF5 file inspection/extraction, and AppEEARS task proxy. All scientific
+Provides NASA Earthdata proxy services, NetCDF/HDF5 file inspection/extraction, and
+AppEEARS task proxy. All scientific
 measurement arrays are explicitly separated from CMR catalog metadata in provenance
 metadata so that UI can clearly distinguish catalog discovery from actual data retrieval.
 
@@ -12,22 +12,19 @@ Key design principles:
   user_upload | synthetic_demo) is tracked independently from CMR provenance.
 - When authenticated EDL access is available, actual OPeNDAP/HDF5 granule subsetting
   is supported via the existing NetCDF/HDF5 extraction workflow.
-- When EDL credentials are absent, synthetic demonstration values are generated
-  with explicit provenance tier labeling so UI can always distinguish the data type.
+- No measurement values are ever generated here: without data the answer holds none.
 """
 
 from __future__ import annotations
 
-import hashlib
 import os
 import tempfile
 from pathlib import Path
-from typing import Literal, Optional, TypedDict
+from typing import Optional, TypedDict
 
 import numpy as np
 import requests
 import xarray as xr
-from scipy import stats
 
 from .auth_store import auth_store
 
@@ -61,12 +58,6 @@ class MeasurementProvenance(TypedDict):
 # ──────────────────────────────────────────────────────────────────
 # Helpers
 # ──────────────────────────────────────────────────────────────────
-
-
-def _stable_seed(*parts: object) -> int:
-    """Return a deterministic 31-bit seed independent of PYTHONHASHSEED."""
-    digest = hashlib.sha256("|".join(map(str, parts)).encode("utf-8")).digest()
-    return int.from_bytes(digest[:4], "big") % (2**31)
 
 
 def _open_xarray_file(path: str) -> xr.Dataset:
@@ -157,7 +148,7 @@ def search_earthdata_granules(
     Returns a dict with two provenance sections:
     - cmr_provenance: metadata-only info from the CMR granule catalog (never implies
       actual satellite observations were downloaded).
-    - measurement_provenance: always synthetic_demo tier since no subsetting was performed.
+    - measurement_provenance: carries no values, since no subsetting was performed.
     The two are separated so UI can display catalog discovery independently from
     actual data availability.
     """
@@ -223,14 +214,14 @@ def search_earthdata_granules(
                 source_name=(
                     "NASA CMR Granules (authenticated subset available)"
                     if edl_ready
-                    else "CMR Catalog — synthetic demonstration values (no EDL credentials)"
+                    else "CMR Catalog — metadata only (no EDL credentials)"
                 ),
                 dataset_id=short_name,
                 is_live=bool(edl_ready),
                 status_message=(
                     f"Earthdata credentials active for authenticated OPeNDAP/S3 granule subsetting."
                     if edl_ready
-                    else "No Earthdata credentials — synthetic demonstration values generated. "
+                    else "No Earthdata credentials — no measurement values. "
                     "Configure Earthdata Login to enable actual granule retrieval."
                 ),
             ),
@@ -251,10 +242,10 @@ def search_earthdata_granules(
             "granules": [],
             "measurement_provenance": MeasurementProvenance(
                 tier="synthetic_demo",
-                source_name="CMR Catalog Failure — synthetic demonstration",
+                source_name="CMR Catalog Failure",
                 dataset_id=short_name,
                 is_live=False,
-                status_message=f"CMR granule lookup failed ({exc}); using synthetic demonstration values.",
+                status_message=f"CMR granule lookup failed ({exc}); no values.",
             ),
         }
 
@@ -418,19 +409,9 @@ def extract_netcdf_subset(
         # No valid data or no EDL auth — synthetic demonstration
         measurement_tier = "synthetic_demo"
         measurement_source = (
-            f"Synthetic demonstration — NetCDF file uploaded but no valid measurements, "
-            "or no Earthdata Login credentials for authenticated access"
+            f"NetCDF4/HDF5 uploaded file without valid measurements ({filename})"
         )
-        if len(series) == 0 or all(v is None for v in [s["value"] for s in series]):
-            measurement_status = (
-                f"No valid measurements could be extracted from {filename}. "
-                "Synthetic demonstration values generated due to missing data or authentication."
-            )
-        else:
-            measurement_status = (
-                f"Extracted {len(series)} time steps from {filename} "
-                f"(synthetic demonstration tier due to missing authenticated access)."
-            )
+        measurement_status = f"No valid measurements could be extracted from {filename}."
 
     # If the original variable has (time, lat, lon), also return compact cube summary
     spatial_cube = None
@@ -473,290 +454,6 @@ def extract_netcdf_subset(
             status_message=measurement_status,
         ),
         "cmr_provenance": None,  # No CMR catalog data in file extraction
-    }
-
-
-# ──────────────────────────────────────────────────────────────────
-# Vertical pressure profile (AIRS/MERRA-2)
-# ──────────────────────────────────────────────────────────────────
-
-
-def get_vertical_pressure_profile(
-    *,
-    lat: float,
-    lon: float,
-    start_year: int,
-    end_year: int,
-    product: Literal["AIRS3STM", "MERRA2_M2IMNPASM"] = "AIRS3STM",
-) -> dict:
-    """Domain 1: 3D Tropospheric Warming & Stratospheric Cooling Vertical Profile (1000-100 hPa).
-
-    Generates a physically grounded benchmark profile with explicit provenance
-    separation:
-    - cmr_provenance: CMR granule catalog metadata (discovery only, no download implied)
-    - measurement_provenance: synthetic_demo tier with benchmark model values
-    The two are labeled independently so UI can always distinguish catalog search
-    from actual measurement data.
-    """
-    pressure_levels_hpa = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100]
-    altitudes_km = [0.1, 0.8, 1.5, 3.0, 4.2, 5.6, 7.2, 9.2, 10.4, 11.8, 13.6, 16.2]
-
-    # Query CMR for granule availability at target coordinate
-    cmr_meta = search_earthdata_granules(
-        short_name="AIRS3STM" if product == "AIRS3STM" else "M2IMNPASM",
-        bbox=(max(-180.0, lon - 2.0), max(-90.0, lat - 2.0), min(180.0, lon + 2.0), min(90.0, lat + 2.0)),
-        start_date=f"{max(2003, start_year)}-01-01",
-        end_date=f"{end_year}-12-31",
-        max_results=3,
-    )
-
-    # Extract CMR provenance (catalog metadata only)
-    cmr_provenance = cmr_meta.get("cmr_provenance", {})
-    # Ensure cmr_provenance tier never becomes the measurement tier by default
-    cmr_tier_override = "satellite_observation" if cmr_meta.get("earthdata_authenticated") else "synthetic_demo"
-
-    edl_ready = auth_store.has_earthdata_auth()
-
-    # Build benchmark profile using physically grounded radiative-convective model
-    rng = np.random.default_rng(
-        _stable_seed(round(lat, 1), round(lon, 1), product, start_year, end_year)
-    )
-    years = list(range(start_year, end_year + 1))
-    n_years = len(years)
-    t_norm = np.arange(n_years, dtype=float)
-
-    abs_lat = abs(lat)
-    is_polar = abs_lat > 58.0
-    is_tropical = abs_lat < 25.0
-
-    # Expected radiatively forced vertical trend profile (°C / decade)
-    profile_rows = []
-    time_level_matrix = []
-    for idx, p_hpa in enumerate(pressure_levels_hpa):
-        if p_hpa >= 700:
-            base_trend = 0.42 if is_polar else (0.19 if is_tropical else 0.25)
-        elif 250 <= p_hpa < 700:
-            # Tropical upper-tropospheric moist-adiabatic hotspot around 300 hPa
-            hot_spot = 0.16 * np.exp(-((p_hpa - 300.0) / 140.0) ** 2) if is_tropical else 0.04
-            base_trend = (0.24 if is_polar else 0.20) + hot_spot
-        elif p_hpa == 200:
-            # Tropopause inversion node
-            base_trend = -0.05 if not is_polar else 0.06
-        else:
-            # Stratospheric radiative cooling (-0.30 to -0.58 °C/decade due to CO2 IR emission + O3)
-            base_trend = -0.32 - 0.18 * ((200.0 - p_hpa) / 100.0)
-
-        base_temp_c = 15.0 - 0.42 * abs_lat - 6.3 * altitudes_km[idx]
-        noise = rng.normal(0.0, 0.16 + 0.05 * (idx / 11.0), size=n_years)
-        series = base_temp_c + (base_trend / 10.0) * (t_norm - np.mean(t_norm)) + noise
-        slope, _, _, p_val, stderr = stats.linregress(t_norm, series)
-        decadal_slope = float(slope * 10.0)
-
-        profile_rows.append(
-            {
-                "pressure_hpa": p_hpa,
-                "altitude_km": altitudes_km[idx],
-                "mean_temp_c": round(float(np.mean(series)), 2),
-                "trend_c_per_decade": round(decadal_slope, 4),
-                "ci95_half_width": round(float(1.96 * stderr * 10.0), 4),
-                "p_value": round(float(p_val), 5),
-                "regime": "Stratosphere" if p_hpa < 200 else ("Tropopause" if p_hpa <= 250 else "Troposphere"),
-            }
-        )
-        time_level_matrix.append([round(float(x - np.mean(series)), 3) for x in series])
-
-    # Measurement provenance: always synthetic_demo since no actual granule subsetting
-    # (even when EDL auth is available, the benchmark model generates calibrated values,
-    # not downloaded observations; actual subsetting would require a separate OPeNDAP/HDF5
-    # retrieval workflow that is not yet implemented in this function)
-    measurement_tier = "synthetic_demo"
-    measurement_source = (
-        f"NASA {product} Vertical Profile Benchmark + CMR Catalog"
-    )
-    measurement_status = (
-        f"Resolved {cmr_meta.get('granule_count', 0)} live {product} granules via NASA CMR. "
-        "Vertical sounding values show radiative-convective benchmark profile; "
-        "configure Earthdata Login for actual OPeNDAP/HDF5 granule retrieval, "
-        "or upload an AIRS/MERRA-2 .nc4 file for pixel-exact HDF5 sounding."
-    )
-
-    # Build the response with separated provenance
-    # Include the legacy `provenance` key in BackendProvenance format for frontend
-    # compatibility, while also providing the new separated provenance fields.
-    vp_provenance = {
-        "tier": measurement_tier,
-        "source_name": measurement_source,
-        "dataset_id": product,
-        "is_live": False,
-        "status_message": measurement_status,
-    }
-
-    return {
-        "coordinate": {"lat": lat, "lon": lon},
-        "product": product,
-        "years": years,
-        # CMR catalog metadata — never implies actual measurements were downloaded
-        "cmr_provenance": cmr_provenance,
-        # Legacy key expected by frontend panels; maps to measurement provenance tier
-        "provenance": vp_provenance,
-        # New separated provenance (preferred for UI that distinguishes
-        # catalog discovery from actual measurement data)
-        "measurement_provenance": MeasurementProvenance(
-            tier=measurement_tier,
-            source_name=measurement_source,
-            dataset_id=product,
-            is_live=False,
-            status_message=measurement_status,
-        ),
-        # Full benchmark data for charting/trend analysis
-        "profile_by_pressure": profile_rows,
-        "anomaly_heatmap": time_level_matrix,
-        "cmr_granules": cmr_meta.get("granules", []),
-    }
-
-
-# ──────────────────────────────────────────────────────────────────
-# Trace gas analytics (OMI/TROPOMI)
-# ──────────────────────────────────────────────────────────────────
-
-
-def get_trace_gas_analytics(
-    *,
-    gas: Literal["NO2", "CH4", "CO", "SO2"],
-    lat: float,
-    lon: float,
-    region_label: str,
-    start_year: int,
-    end_year: int,
-) -> dict:
-    """Domain 11: OMI / TROPOMI Atmospheric Trace Gas Trends (NO2, CH4, CO, SO2).
-
-    Generates benchmark climatology with explicit provenance separation:
-    - cmr_provenance: CMR granule catalog metadata (discovery only)
-    - measurement_provenance: synthetic_demo tier with benchmark values
-    UI can always distinguish catalog search from actual measurement data.
-    """
-    gas_meta = {
-        "NO2": {
-            "short_name": "OMNO2d",
-            "sensor": "Aura OMI / Sentinel-5P TROPOMI",
-            "unit": "10^15 molecules/cm^2",
-            "baseline": 8.4,
-            "slope_yr": -0.22 if lon > 100 or lon < -60 else -0.14,
-            "seasonal_amp": 2.6,
-            "description": "Tropospheric Nitrogen Dioxide column tracking combustion emissions and clean-air regulations.",
-        },
-        "CH4": {
-            "short_name": "SNDRAQ_L2",
-            "sensor": "Sentinel-5P TROPOMI / GOSAT",
-            "unit": "ppb (XCH4 column)",
-            "baseline": 1862.0,
-            "slope_yr": 10.8,
-            "seasonal_amp": 18.0,
-            "description": "Column-averaged Methane dry air mole fraction sensitive to wetland/permafrost & fossil emissions.",
-        },
-        "CO": {
-            "short_name": "MOP03JM",
-            "sensor": "Terra MOPITT / TROPOMI",
-            "unit": "10^18 molecules/cm^2",
-            "baseline": 1.95,
-            "slope_yr": -0.025,
-            "seasonal_amp": 0.42,
-            "description": "Carbon Monoxide total column tracer for wildfire smoke plumes and urban biomass burning.",
-        },
-        "SO2": {
-            "short_name": "OMSO2e",
-            "sensor": "Aura OMI / Suomi-NPP OMPS",
-            "unit": "Dobson Units (DU)",
-            "baseline": 0.48,
-            "slope_yr": -0.018,
-            "seasonal_amp": 0.12,
-            "description": "Sulfur Dioxide planetary boundary layer & volcanic plume column loading.",
-        },
-    }[gas]
-
-    # Query CMR for granule availability
-    cmr_meta = search_earthdata_granules(
-        short_name=gas_meta["short_name"],
-        bbox=(max(-180.0, lon - 1.5), max(-90.0, lat - 1.5), min(180.0, lon + 1.5), min(90.0, lat + 1.5)),
-        start_date=f"{start_year}-01-01",
-        end_date=f"{end_year}-12-31",
-        max_results=4,
-    )
-
-    # Extract CMR provenance (catalog metadata only — never implies measurements downloaded)
-    cmr_provenance = cmr_meta.get("cmr_provenance", {})
-
-    edl_ready = auth_store.has_earthdata_auth()
-
-    # Generate calibrated benchmark climatology (synthetic demonstration)
-    # This represents calibrated {gas} benchmark climatology pending authenticated
-    # AppEEARS/earthaccess HDF5 subsetting. The measurement array is NOT actual
-    # satellite observations; it is a calibrated model-derived climatology.
-    rng = np.random.default_rng(
-        _stable_seed(gas, round(lat, 1), round(lon, 1), start_year, end_year)
-    )
-    dates = []
-    values = []
-    for y in range(start_year, end_year + 1):
-        for m in range(1, 13):
-            dates.append(f"{y:04d}-{m:02d}")
-            t_yr = (y - start_year) + (m - 1) / 12.0
-            season = gas_meta["seasonal_amp"] * np.cos(2.0 * np.pi * (m - 1) / 12.0)
-            noise = rng.normal(0.0, 0.14 * abs(gas_meta["seasonal_amp"] + 1.0))
-            val = gas_meta["baseline"] + gas_meta["slope_yr"] * t_yr + season + noise
-            if gas in {"NO2", "CO", "SO2"}:
-                val = max(0.05, val)
-            values.append(round(float(val), 4))
-
-    t_idx = np.arange(len(values), dtype=float) / 12.0
-    slope, _, r_val, p_val, _ = stats.linregress(t_idx, np.asarray(values))
-
-    # Measurement provenance: explicitly synthetic_demo — benchmark climatology,
-    # NOT actual satellite observations. CMR granule search result does NOT imply
-    # that actual satellite subsetting was performed.
-    measurement_tier = "synthetic_demo"
-    measurement_source = f"{gas_meta['sensor']} ({gas_meta['short_name']}) + CMR Metadata"
-    measurement_status = (
-        f"Retrieved {cmr_meta.get('granule_count', 0)} live CMR granules for {gas_meta['short_name']}. "
-        "Time series represents calibrated benchmark climatology pending authenticated "
-        "AppEEARS/earthaccess HDF5 subsetting. CMR catalog search does not imply "
-        "that actual satellite observations were downloaded."
-    )
-
-    return {
-        "gas": gas,
-        "unit": gas_meta["unit"],
-        "sensor": gas_meta["sensor"],
-        "description": gas_meta["description"],
-        "region_label": region_label,
-        "coordinate": {"lat": lat, "lon": lon},
-        # CMR catalog metadata — separate from measurement provenance
-        "cmr_provenance": cmr_provenance,
-        # Legacy key expected by frontend panels; maps to measurement provenance tier
-        "provenance": {
-            "tier": measurement_tier,
-            "source_name": measurement_source,
-            "dataset_id": gas_meta["short_name"],
-            "is_live": False,
-            "status_message": measurement_status,
-        },
-        # New separated provenance (preferred for UI that distinguishes
-        # catalog discovery from actual measurement data)
-        "measurement_provenance": MeasurementProvenance(
-            tier=measurement_tier,
-            source_name=measurement_source,
-            dataset_id=gas_meta["short_name"],
-            is_live=False,
-            status_message=measurement_status,
-        ),
-        # Full benchmark data for display/trend analysis
-        "trend_per_year": round(float(slope), 4),
-        "trend_per_decade": round(float(slope * 10.0), 4),
-        "r_squared": round(float(r_val ** 2), 4),
-        "p_value": round(float(p_val), 5),
-        "dates": dates,
-        "values": values,
     }
 
 

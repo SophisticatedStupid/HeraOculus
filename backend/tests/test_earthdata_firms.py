@@ -1,4 +1,4 @@
-"""Tests for NetCDF4 upload inspect/extract, vertical profiles, trace gases & FIRMS resilience."""
+"""Tests for NetCDF4 upload inspect/extract & FIRMS resilience."""
 
 from __future__ import annotations
 
@@ -67,27 +67,9 @@ def test_netcdf_inspect_and_extract_roundtrip():
     assert body["has_spatial_cube"] is True
 
 
-def test_vertical_profile_and_trace_gas_endpoints():
-    vp = client.post(
-        "/api/v1/earthdata/vertical-profile",
-        json={"lat": 78.0, "lon": 15.0, "start_year": 2003, "end_year": 2024, "product": "AIRS3STM"},
-    )
-    assert vp.status_code == 200
-    vp_data = vp.json()
-    levels = vp_data["profile_by_pressure"]
-    assert len(levels) == 12
-    # Lower troposphere should show warming trend while upper stratosphere cools
-    assert levels[0]["trend_c_per_decade"] > 0
-    assert levels[-1]["trend_c_per_decade"] < 0
-
-    tg = client.post(
-        "/api/v1/earthdata/trace-gases",
-        json={"gas": "CH4", "lat": 68.0, "lon": 25.0, "start_year": 2019, "end_year": 2024},
-    )
-    assert tg.status_code == 200
-    tg_data = tg.json()
-    assert tg_data["gas"] == "CH4"
-    assert len(tg_data["values"]) == 72
+def test_no_endpoint_serves_invented_profiles_or_gases():
+    for path in ("vertical-profile", "trace-gases"):
+        assert client.post(f"/api/v1/earthdata/{path}", json={"lat": 0, "lon": 0}).status_code == 404
 
 
 FIRE_BOX = {"west": -125.0, "south": 32.0, "east": -114.0, "north": 42.0, "region_label": "California"}

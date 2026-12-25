@@ -437,67 +437,6 @@ export interface FirmsQueryResponse {
   hotspots: FirmsHotspot[];
 }
 
-export interface VerticalProfileRequest {
-  lat: number;
-  lon: number;
-  start_year?: number;
-  end_year?: number;
-  product?: 'AIRS3STM' | 'MERRA2_M2IMNPASM';
-}
-
-export interface CmrGranuleItem {
-  id: string | null;
-  title: string | null;
-  time_start: string | null;
-  time_end: string | null;
-  granule_size_mb?: string | null;
-  links?: string[];
-}
-
-export interface VerticalProfileResponse {
-  provenance: BackendProvenance;
-  coordinate: { lat: number; lon: number };
-  product: string;
-  years: number[];
-  cmr_granules: CmrGranuleItem[];
-  profile_by_pressure: Array<{
-    pressure_hpa: number;
-    altitude_km: number;
-    mean_temp_c: number;
-    trend_c_per_decade: number;
-    ci95_half_width: number;
-    p_value: number;
-    regime: string;
-  }>;
-  anomaly_heatmap: number[][];
-}
-
-export interface TraceGasRequest {
-  gas: 'NO2' | 'CH4' | 'CO' | 'SO2';
-  lat: number;
-  lon: number;
-  region_label?: string;
-  start_year?: number;
-  end_year?: number;
-}
-
-export interface TraceGasResponse {
-  provenance: BackendProvenance;
-  gas: string;
-  unit: string;
-  sensor: string;
-  description: string;
-  region_label: string;
-  coordinate: { lat: number; lon: number };
-  cmr_granules: CmrGranuleItem[];
-  trend_per_year: number;
-  trend_per_decade: number;
-  r_squared: number;
-  p_value: number;
-  dates: string[];
-  values: number[];
-}
-
 export interface NetcdfInspectResponse {
   filename: string;
   dims: Record<string, number>;
@@ -858,11 +797,7 @@ export const phase2Api = {
   queryFirmsFires: (payload: FirmsQueryRequest) =>
     postJson<FirmsQueryResponse | FirmsUnavailable, FirmsQueryRequest>('/api/v1/firms/fires', payload, 25000),
 
-  // Earthdata, Profiles, Trace Gases & NetCDF
-  getVerticalProfile: (payload: VerticalProfileRequest) =>
-    postJson<VerticalProfileResponse, VerticalProfileRequest>('/api/v1/earthdata/vertical-profile', payload, 25000),
-  getTraceGases: (payload: TraceGasRequest) =>
-    postJson<TraceGasResponse, TraceGasRequest>('/api/v1/earthdata/trace-gases', payload, 25000),
+  // Earthdata & NetCDF
   submitAppeearsPoint: (payload: AppeearsPointRequest) =>
     postJson<AppeearsPointResponse, AppeearsPointRequest>('/api/v1/earthdata/appeears-point', payload, 25000),
   inspectNetcdf: (file: File) => {

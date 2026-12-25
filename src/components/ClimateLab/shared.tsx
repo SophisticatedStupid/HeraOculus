@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { POWER_REFERENCE, TREND_REFERENCE } from '../../services/references';
 import type { HotspotRegion } from '../../types/earthScience';
 import type { Country } from '../../services/countries';
 import type { DailySeries } from '../../services/climate/daily';
@@ -71,10 +72,9 @@ export const sourceOf = (d: DailySeries): Pick<AnalysisRecord, 'source' | 'dataV
 
 export const signed = (v: number, digits = Math.abs(v) < 0.1 ? 3 : 2) => `${v > 0 ? '+' : ''}${v.toFixed(digits)}`;
 
+export { POWER_REFERENCE, TREND_REFERENCE };
 export const ERA5_REFERENCE = 'ERA5: Hersbach et al. (2020), Q. J. R. Meteorol. Soc. 146, 1999-2049, through the Open-Meteo archive (doi:10.5281/zenodo.7970649).';
 export const dataReference = (place: Place) => (place.dataset === 'era5' ? ERA5_REFERENCE : POWER_REFERENCE);
-export const POWER_REFERENCE = 'NASA POWER Project, NASA Langley Research Center, https://power.larc.nasa.gov (MERRA-2: Gelaro et al. 2017, J. Climate 30, 5419-5454).';
-export const TREND_REFERENCE = 'Trends: Theil-Sen slope; Mann-Kendall test corrected for persistence (Hamed & Rao 1998); many tests corrected together (Benjamini & Hochberg 1995).';
 
 /** Trends of several yearly indices, with ranges and the corrected p-value. */
 export const TrendTable: React.FC<{ rows: IndexRow[]; selected: string; onSelect: (id: string) => void }> = ({ rows, selected, onSelect }) => (

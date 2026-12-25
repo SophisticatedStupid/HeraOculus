@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Bar, Line } from 'react-chartjs-2';
 import {
   CloudRain,
@@ -17,9 +17,8 @@ import {
   NetcdfInspectResponse,
   phase2Api,
   Phase2SeriesHandoff,
-  TraceGasResponse,
-  VerticalProfileResponse,
 } from '../../services/phase2Api';
+import { HeightsPanel, TraceGasPanel } from './AirPanels';
 import { InfoBanner, MetricTile, Phase2ErrorAlert, ProvenanceBanner, CHART_AXIS_TICK, CHART_AXIS_LABEL, CHART_GRID, CHART_GRID_SOFT, CHART_SERIES, CHART_LEGEND } from './shared';
 
 interface AtmosphereNetcdfPanelProps {
@@ -37,18 +36,6 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  // Domain 1: Vertical Profile
-  const [vpLat, setVpLat] = useState(0);
-  const [vpLon, setVpLon] = useState(-60);
-  const [vpProduct, setVpProduct] = useState<'AIRS3STM' | 'MERRA2_M2IMNPASM'>('AIRS3STM');
-  const [vpRes, setVpRes] = useState<VerticalProfileResponse | null>(null);
-
-  // Domain 11: Trace Gases
-  const [gas, setGas] = useState<'NO2' | 'CH4' | 'CO' | 'SO2'>('NO2');
-  const [gasLat, setGasLat] = useState(31.2);
-  const [gasLon, setGasLon] = useState(121.5);
-  const [gasRes, setGasRes] = useState<TraceGasResponse | null>(null);
-
   // NetCDF4 / HDF5 xarray
   const [ncFile, setNcFile] = useState<File | null>(null);
   const [ncInspect, setNcInspect] = useState<NetcdfInspectResponse | null>(null);
@@ -64,46 +51,6 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
   const [appLat, setAppLat] = useState(-3.1);
   const [appLon, setAppLon] = useState(-60.0);
   const [appRes, setAppRes] = useState<AppeearsPointResponse | null>(null);
-
-  const runVertical = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setVpRes(
-        await phase2Api.getVerticalProfile({
-          lat: vpLat,
-          lon: vpLon,
-          product: vpProduct,
-          start_year: 2003,
-          end_year: 2024,
-        })
-      );
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const runTraceGas = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setGasRes(
-        await phase2Api.getTraceGases({
-          gas,
-          lat: gasLat,
-          lon: gasLon,
-          start_year: 2018,
-          end_year: 2025,
-        })
-      );
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleInspectNetcdf = async (file: File) => {
     setNcFile(file);
@@ -162,18 +109,12 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (subTab === 'vertical' && !vpRes) void runVertical();
-    if (subTab === 'trace' && !gasRes) void runTraceGas();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subTab]);
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'vertical' as const, label: 'Domain 1: Vertical Pressure Profile', icon: CloudRain },
-          { id: 'trace' as const, label: 'Domain 11: Trace Gases (NO₂, CH₄, CO, SO₂)', icon: Wind },
+          { id: 'vertical' as const, label: 'Temperature by Height', icon: CloudRain },
+          { id: 'trace' as const, label: 'Trace Gases (NO₂, CH₄, CO, SO₂)', icon: Wind },
           { id: 'netcdf' as const, label: 'NetCDF4 / HDF5 Xarray Extractor', icon: FileCode2 },
           { id: 'appeears' as const, label: 'NASA AppEEARS Point Proxy', icon: Send },
         ].map((item) => {
@@ -198,269 +139,8 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
 
       <Phase2ErrorAlert error={error} />
 
-      {/* ================================================================= */}
-      {/* 1. VERTICAL SOUNDING PROFILE                                      */}
-      {/* ================================================================= */}
-      {subTab === 'vertical' && (
-        <div className="space-y-4">
-          <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-            <label className="text-xs text-silver-300 space-y-1">
-              <span className="block text-silver-500 font-semibold">Satellite / Reanalysis</span>
-              <select
-                value={vpProduct}
-                onChange={(e) => setVpProduct(e.target.value as typeof vpProduct)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
-              >
-                <option value="AIRS3STM">AIRS Level-3 (AIRS3STM)</option>
-                <option value="MERRA2_M2IMNPASM">MERRA-2 Pressure (M2IMNPASM)</option>
-              </select>
-            </label>
-            <label className="text-xs text-silver-300 space-y-1">
-              <span className="block text-silver-500 font-semibold">Latitude (°)</span>
-              <input
-                type="number"
-                value={vpLat}
-                onChange={(e) => setVpLat(Number(e.target.value) || 0)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
-              />
-            </label>
-            <label className="text-xs text-silver-300 space-y-1">
-              <span className="block text-silver-500 font-semibold">Longitude (°)</span>
-              <input
-                type="number"
-                value={vpLon}
-                onChange={(e) => setVpLon(Number(e.target.value) || 0)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
-              />
-            </label>
-            <button
-              onClick={() => void runVertical()}
-              disabled={loading}
-              className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gold-400 hover:bg-gold-400 disabled:opacity-50 text-xs font-bold text-silver-100 cursor-pointer"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-              Sound Profile + CMR
-            </button>
-          </div>
-
-          {vpRes && (
-            <>
-              <ProvenanceBanner provenance={vpRes.provenance} />
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4">
-                  <div className="text-xs font-bold text-silver-100 mb-2">
-                    Vertical Trend Fingerprint: Tropospheric Warming vs Stratospheric Cooling (°C/decade)
-                  </div>
-                  <div className="h-72">
-                    <Bar
-                      data={{
-                        labels: vpRes.profile_by_pressure.map(
-                          (r) => `${r.pressure_hpa} hPa (${r.altitude_km} km)`
-                        ),
-                        datasets: [
-                          {
-                            label: 'Decadal Trend (°C/decade)',
-                            data: vpRes.profile_by_pressure.map((r) => r.trend_c_per_decade),
-                            backgroundColor: vpRes.profile_by_pressure.map((r) =>
-                              r.trend_c_per_decade >= 0
-                                ? 'rgba(212, 175, 55, 0.72)'
-                                : 'rgba(212, 175, 55, 0.72)'
-                            ),
-                          },
-                        ],
-                      }}
-                      options={{
-                        indexAxis: 'y',
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: { legend: { display: false } },
-                        scales: {
-                          x: { ticks: { color: CHART_AXIS_TICK }, grid: { color: CHART_GRID } },
-                          y: { ticks: { color: CHART_AXIS_LABEL, font: { size: 12 } }, grid: { display: false } },
-                        },
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 overflow-x-auto space-y-3">
-                  <div className="text-xs font-bold text-silver-100">
-                    Pressure Level Summary &amp; Live NASA CMR Granules
-                  </div>
-                  <table className="w-full text-xs text-left">
-                    <thead>
-                      <tr className="text-silver-500 border-b border-ink-700">
-                        <th className="py-1 pr-2">Level</th>
-                        <th className="py-1 pr-2">Regime</th>
-                        <th className="py-1 pr-2">Trend/dec</th>
-                        <th className="py-1">p-val</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {vpRes.profile_by_pressure.map((row) => (
-                        <tr key={row.pressure_hpa} className="border-b border-ink-700/40 text-silver-300">
-                          <td className="py-1 pr-2">{row.pressure_hpa} hPa</td>
-                          <td className="py-1 pr-2 text-silver-500">{row.regime}</td>
-                          <td
-                            className={`py-1 pr-2 font-bold ${
-                              row.trend_c_per_decade >= 0 ? 'text-gold-400' : 'text-gold-400'
-                            }`}
-                          >
-                            {row.trend_c_per_decade > 0 ? '+' : ''}
-                            {row.trend_c_per_decade.toFixed(3)} °C
-                          </td>
-                          <td className="py-1">{row.p_value.toFixed(4)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-
-                  {vpRes.cmr_granules.length > 0 && (
-                    <div className="pt-2 border-t border-ink-700 text-xs space-y-1">
-                      <div className="font-bold text-silver-300">
-                        Matching Live NASA CMR Granules ({vpRes.cmr_granules.length}):
-                      </div>
-                      {vpRes.cmr_granules.map((g, i) => (
-                        <div key={i} className="flex items-center justify-between text-silver-500">
-                          <span className="truncate max-w-[260px]">{g.title || g.id}</span>
-                          {g.links?.[0] && (
-                            <a
-                              href={g.links[0]}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-gold-400 hover:underline inline-flex items-center gap-0.5 shrink-0"
-                            >
-                              OPeNDAP/Link <ExternalLink className="w-3 h-3" />
-                            </a>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* 2. TRACE GASES                                                    */}
-      {/* ================================================================= */}
-      {subTab === 'trace' && (
-        <div className="space-y-4">
-          <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-            <label className="text-xs text-silver-300 space-y-1">
-              <span className="block text-silver-500 font-semibold">Trace Gas Species</span>
-              <select
-                value={gas}
-                onChange={(e) => setGas(e.target.value as typeof gas)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
-              >
-                <option value="NO2">NO₂ (OMI / TROPOMI)</option>
-                <option value="CH4">CH₄ Methane Column</option>
-                <option value="CO">CO Wildfire Tracer</option>
-                <option value="SO2">SO₂ Volcanic/Industrial</option>
-              </select>
-            </label>
-            <label className="text-xs text-silver-300 space-y-1">
-              <span className="block text-silver-500 font-semibold">Latitude (°)</span>
-              <input
-                type="number"
-                step={0.5}
-                value={gasLat}
-                onChange={(e) => setGasLat(Number(e.target.value) || 0)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
-              />
-            </label>
-            <label className="text-xs text-silver-300 space-y-1">
-              <span className="block text-silver-500 font-semibold">Longitude (°)</span>
-              <input
-                type="number"
-                step={0.5}
-                value={gasLon}
-                onChange={(e) => setGasLon(Number(e.target.value) || 0)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
-              />
-            </label>
-            <button
-              onClick={() => void runTraceGas()}
-              disabled={loading}
-              className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gold-400 hover:bg-gold-400 disabled:opacity-50 text-xs font-bold text-silver-100 cursor-pointer"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-              Analyze {gas} Column
-            </button>
-          </div>
-
-          {gasRes && (
-            <>
-              <ProvenanceBanner provenance={gasRes.provenance} />
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <MetricTile label="Species / Sensor" value={gasRes.gas} sub={gasRes.sensor} accent="text-gold-400" />
-                <MetricTile
-                  label="Decadal Slope"
-                  value={`${gasRes.trend_per_decade > 0 ? '+' : ''}${gasRes.trend_per_decade.toFixed(3)}`}
-                  sub={`${gasRes.unit}/dec`}
-                  accent={gasRes.trend_per_decade >= 0 ? 'text-gold-300' : 'text-silver-300'}
-                />
-                <MetricTile label="R² Explained" value={gasRes.r_squared.toFixed(3)} />
-                <MetricTile label="Trend p-value" value={gasRes.p_value.toFixed(4)} />
-              </div>
-
-              <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-silver-100">
-                    {gasRes.gas} Monthly Column Series ({gasRes.unit})
-                  </div>
-                  <button
-                    onClick={() =>
-                      onSendSeries({
-                        title: `${gasRes.gas} Atmospheric Column`,
-                        unit: gasRes.unit,
-                        regionName: gasRes.region_label,
-                        dates: gasRes.dates,
-                        values: gasRes.values,
-                        provenanceTier: gasRes.provenance.tier,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold-400/80 hover:bg-gold-400 text-xs font-bold text-silver-100 cursor-pointer"
-                  >
-                    Send to SARIMA / Bayesian MCMC
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <div className="h-64">
-                  <Line
-                    data={{
-                      labels: gasRes.dates,
-                      datasets: [
-                        {
-                          label: `${gasRes.gas} (${gasRes.unit})`,
-                          data: gasRes.values,
-                          borderColor: CHART_SERIES.gold400,
-                          backgroundColor: 'rgba(212, 175, 55, 0.14)',
-                          fill: true,
-                          pointRadius: 1.4,
-                        },
-                      ],
-                    }}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
-                      scales: {
-                        x: { ticks: { color: CHART_AXIS_TICK, maxTicksLimit: 10 }, grid: { display: false } },
-                        y: { ticks: { color: CHART_AXIS_TICK }, grid: { color: CHART_GRID } },
-                      },
-                    }}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      {subTab === 'vertical' && <HeightsPanel />}
+      {subTab === 'trace' && <TraceGasPanel onSendSeries={onSendSeries} />}
 
       {/* ================================================================= */}
       {/* 3. NETCDF4 / HDF5 XARRAY FILE INSPECTOR & EXTRACTOR               */}
