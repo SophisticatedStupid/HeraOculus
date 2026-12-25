@@ -73,3 +73,6 @@ AR(1) phi is the correlation between neighbouring values (persistence).
 | OLS slope 95% interval | n = 40, normal errors | coverage | 94.5% ± 1.2% | 1500 | 92.5% to 97.5% | OK |
 | Huber slope 95% interval | n = 40, heavy-tailed errors (t, 3 df) | coverage | 94.9% ± 1.4% | 1000 | 92.5% to 97.5% | OK |
 | Bootstrap 95% interval of the mean | n = 30, normal data | coverage | 95.7% ± 1.6% | 600 | 90.0% to 97.5% | OK |
+| Multiverse, all analyses together | 3 datasets, 27-44 years, no trend, phi = 0 from year to year | false positives | 2.3% ± 1.5% | 400 | 2.0% to 10.0% | Conservative |
+| Multiverse, all analyses together | 3 datasets, 27-44 years, no trend, phi = 0.3 from year to year | false positives | 4.5% ± 2.0% | 400 | 2.0% to 10.0% | OK |
+| Multiverse, all analyses together | 3 datasets, 27-44 years, no trend, phi = 0.6 from year to year | false positives | 7.0% ± 2.5% | 400 | 2.0% to 10.0% | OK |
