@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { afterEach, expect, it, vi } from 'vitest';
 import { analyseGas, Monthly, NO_GAS_DATA, readGas, yearly } from '../src/services/atmosphere';
@@ -41,10 +42,25 @@ it('says rose, fell or no clear trend, and refuses a place without data', () => 
   const rising = analyseGas('CH4', 10, 10, { ...source, months: months(2003, 2020) });
   expect(rising.record.findings[0]).toMatch(/rose from 2003 to 2020: \+10\.0 ppb per decade/);
   const flat = analyseGas('CH4', 10, 10, { ...source, months: months(2003, 2020, (y) => ({ value: 1800 + noise(y) })) });
-  expect(flat.record.findings[0]).toContain('no clear trend');
+  expect(flat.record.findings[0]).toContain('no clear steady trend');
   expect(analyseGas('CH4', 10, 10, { ...source, months: months(2003, 2020) }, 2010).yearly.years[0]).toBe(2010);
   expect(() => analyseGas('CO', 0, 0, { ...source, months: months(2003, 2020, () => ({ value: null })) })).toThrow('no Carbon monoxide');
   expect(NO_GAS_DATA.SO2).toContain('no sulfur dioxide record');
+});
+
+it('shows the known changes of NO2 in the bundled record', async () => {
+  vi.resetModules();
+  const fresh = await import('../src/services/atmosphere');
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(readFileSync(`public${url}`))));
+  const mean = async (lat: number, lon: number, from: number) => {
+    const { yearly: y } = fresh.analyseGas('NO2', lat, lon, await fresh.readGas('NO2', lat, lon));
+    return y.values.slice(from - y.years[0], from - y.years[0] + 3).reduce((a, b) => a + b, 0) / 3;
+  };
+  // Los Angeles fell by about half, Dhaka rose, Shanghai peaked around 2010, the Amazon stayed clean.
+  expect((await mean(34, -118.2, 2017)) / (await mean(34, -118.2, 2005))).toBeLessThan(0.6);
+  expect((await mean(23.7, 90.4, 2016)) / (await mean(23.7, 90.4, 2005))).toBeGreaterThan(1.6);
+  expect((await mean(31.2, 121.5, 2010)) / (await mean(31.2, 121.5, 2020))).toBeGreaterThan(1.3);
+  expect(await mean(-5, -65, 2015)).toBeLessThan(0.5);
 });
 
 it('reads NO2 of the right cell from the bundled grid', async () => {

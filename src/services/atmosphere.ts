@@ -18,7 +18,7 @@ import type { AnalysisRecord } from './results';
 export type GasId = 'NO2' | 'CH4' | 'CO' | 'SO2';
 
 export const GASES: Record<GasId, { label: string; name: string; unit: string }> = {
-  NO2: { label: 'NO₂, nitrogen dioxide (OMI)', name: 'Nitrogen dioxide (NO₂)', unit: '10¹⁵ molecules/cm²' },
+  NO2: { label: 'NO₂, nitrogen dioxide (OMI)', name: 'Nitrogen dioxide (NO₂)', unit: '× 10¹⁵ molecules/cm²' },
   CH4: { label: 'CH₄, methane (AIRS)', name: 'Methane (CH₄) at 400 hPa', unit: 'ppb' },
   CO: { label: 'CO, carbon monoxide (AIRS)', name: 'Carbon monoxide (CO) at 500 hPa', unit: 'ppb' },
   SO2: { label: 'SO₂, sulfur dioxide', name: 'Sulfur dioxide (SO₂)', unit: '' },
@@ -145,7 +145,7 @@ export const clear = (t: YearlyTrend) => t.pAdjusted < 0.05 && t.range[0] * t.ra
 const verdict = (name: string, t: YearlyTrend, unit: string, digits: number, years: number[]) => {
   const signed = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(digits)}`;
   const numbers = `${signed(t.perDecade)} ${unit} per decade (95% range ${signed(t.range[0])} to ${signed(t.range[1])}, p ${t.pAdjusted < 0.001 ? '' : '= '}${formatP(t.pAdjusted)})`;
-  return `${name} ${clear(t) ? (t.perDecade > 0 ? 'rose' : 'fell') : 'shows no clear trend'} from ${years[0]} to ${years[years.length - 1]}: ${numbers}.`;
+  return `${name} ${clear(t) ? (t.perDecade > 0 ? 'rose' : 'fell') : 'shows no clear steady trend'} from ${years[0]} to ${years[years.length - 1]}: ${numbers}.`;
 };
 
 export interface Analysis {
@@ -168,9 +168,13 @@ export function analyseGas(gas: Exclude<GasId, 'SO2'>, lat: number, lon: number,
   if (y.trend) {
     const average = valid.reduce((a, b) => a + b, 0) / valid.length;
     findings.push(`The average is ${average.toFixed(digits)} ${unit}${clear(y.trend) ? `, so the change is ${((100 * y.trend.perDecade) / average).toFixed(1)}% per decade` : ''}.`);
+    // A fast fall that levels off is real, yet a straight line with persistent errors cannot prove it.
+    const [early, late] = [y.values.slice(0, 5), y.values.slice(-5)].map((v) => v.filter(isFinite)).map((v) => v.reduce((a, b) => a + b, 0) / v.length);
+    const end = y.years.length - 1;
+    findings.push(`The mean was ${early.toFixed(digits)} ${unit} in ${y.years[0]}-${y.years[4]} and ${late.toFixed(digits)} in ${y.years[end - 4]}-${y.years[end]}.${clear(y.trend) ? '' : ' The test looks for a steady change. A change that levels off or turns around can be real and still not pass it, so compare these two means and the chart.'}`);
   }
   if (y.leftOut.length) {
-    findings.push(`In ${months.filter((m) => m.beyond).length} months the value lies beyond the scale of the map, and the chart has a gap there. ${y.trend ? 'The trend leaves out' : 'This affects'} ${y.leftOut.map((m) => MONTHS[m - 1]).join(', ')} in all years, because leaving out only those values would hide the most polluted ones.`);
+    findings.push(`In ${months.filter((m) => m.beyond).length} months the value lies beyond the scale of the map, and the chart has a gap there. ${y.trend ? 'The trend and the means leave out' : 'This affects'} ${y.leftOut.map((m) => MONTHS[m - 1]).join(', ')} in all years, because leaving out only those values would hide the most polluted ones.`);
   }
   const yearOf = new Map(y.years.map((v, i) => [v, y.values[i]]));
   return {
