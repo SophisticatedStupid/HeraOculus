@@ -1,4 +1,5 @@
 /** The same quantity from several independent datasets, and whether they agree about its trend. */
+import { breakWarning } from './dataBreaks';
 import { fetchDaily, DailySeries } from './daily';
 import { downloadJson, powerVersion } from '../downloads';
 import { Element, fetchStation, Station } from './stations';
@@ -10,6 +11,8 @@ export interface DatasetSeries {
   downloadedAt: string;
   /** Mean of each calendar month, "YYYY-MM". */
   monthly: Map<string, number>;
+  /** A sudden jump in the input data, if there seems to be one. */
+  caution?: string;
 }
 
 function monthlyMeans(days: Iterable<[string, number]>, minDays: number): Map<string, number> {
@@ -25,6 +28,7 @@ function monthlyMeans(days: Iterable<[string, number]>, minDays: number): Map<st
 const fromDaily = (name: string, d: DailySeries, element: Element): DatasetSeries => ({
   name, version: d.dataVersion, downloadedAt: d.downloadedAt,
   monthly: monthlyMeans(d.dates.map((date, i) => [date, d[element][i]]), 28),
+  caution: breakWarning(d, element === 'tmean' ? ['tmax', 'tmin'] : [element]) ?? undefined,
 });
 
 async function fetchImerg(lat: number, lon: number, signal?: AbortSignal): Promise<DatasetSeries> {

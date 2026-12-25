@@ -17,6 +17,9 @@ export interface ChartContent {
   context?: string;
 }
 
+/** A chart that draws its own panels. */
+export interface OwnPanels { title: string; context?: string; build: (palette: Palette) => Panel[] }
+
 /** The same chart on white paper, with colours from the palette in place of the ones for the dark screen. */
 export function panelOf({ title, labels, series, yLabel, xLabel, logarithmic, horizontal }: ChartContent, palette: Palette): Panel {
   // One colour on screen stays one colour on paper, so its meaning holds.
@@ -43,10 +46,10 @@ export function panelOf({ title, labels, series, yLabel, xLabel, logarithmic, ho
   return { title, yLabel, xLabel, names: years || months ? undefined : labels.map(String), logarithmic, horizontal, layers };
 }
 
-export const FigureDialog: React.FC<{ chart: ChartContent; onClose: () => void }> = ({ chart, onClose }) => {
+export const FigureDialog: React.FC<{ chart: ChartContent | OwnPanels; onClose: () => void }> = ({ chart, onClose }) => {
   const dialog = useRef<HTMLDialogElement | null>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
-  const build = React.useCallback((palette: Palette) => [panelOf(chart, palette)], [chart]);
+  const build = React.useCallback((palette: Palette) => ('build' in chart ? chart.build(palette) : [panelOf(chart, palette)]), [chart]);
   return (
     <dialog ref={dialog} onClose={onClose} aria-label="Save as a figure" className="m-auto max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-ink-700 bg-ink-950 p-4 text-silver-100 backdrop:bg-black/80 sm:p-6">
       <div className="mb-4 flex items-center justify-between gap-3">

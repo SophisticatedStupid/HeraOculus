@@ -29,6 +29,7 @@ export const TOPICS: Topic[] = [
   { kind: 'crop-yield', label: 'Crop yield', bangla: 'ফসলের ফলন', words: /crop|yield|harvest|\brice\b|wheat|ফসল|ফলন|ধান|গম/, open: { mode: 'climate', tab: 'crops' } },
   { kind: 'air-quality', label: 'Air quality and health', bangla: 'বায়ুর মান ও স্বাস্থ্য', words: /air quality|pollut|pm ?2\.?5|smog|বায়ু ?দূষণ|বায়ুর মান|দূষণ/, open: { mode: 'maps', tab: 'air' } },
   { kind: 'station-check', label: 'Comparison with a weather station', bangla: 'আবহাওয়া স্টেশনের সঙ্গে তুলনা', words: /station|স্টেশন/, open: { mode: 'evidence', tab: 'stations' } },
+  { kind: 'multiverse', label: 'Does the trend hold whatever the method?', bangla: 'যেকোনো পদ্ধতিতেই কি ফল একই?', words: /multiverse|robust|sensitiv|fragile|depends? on the (method|period|year|dataset)|every (method|period)|other (methods|periods)|মাল্টিভার্স|পদ্ধতি|মজবুত/, open: { mode: 'evidence', tab: 'multiverse' } },
   { kind: 'dataset-agreement', label: 'Do the datasets agree?', bangla: 'ডেটাসেটগুলো কি একমত?', words: /datasets?|reliable|\btrust|নির্ভরযোগ্য|বিশ্বাস|ডেটাসেট|একমত/, open: { mode: 'evidence', tab: 'datasets' } },
   { kind: 'prediction-model', label: 'Machine learning model', bangla: 'মেশিন লার্নিং মডেল', words: /machine learning|\bmodel\b|accura|মডেল|মেশিন লার্নিং|নির্ভুল/, open: { mode: 'phase2' } },
   { kind: 'comparison', label: 'Comparison of areas', bangla: 'এলাকার তুলনা', words: /compar|\brank|which (country|state|district|division|area|region)|তুলনা|কোন (দেশ|জেলা|বিভাগ|এলাকা)/, open: { mode: 'maps', tab: 'compare' } },

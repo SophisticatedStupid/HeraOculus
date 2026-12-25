@@ -15,8 +15,9 @@ import {
 import { normalPValue } from '../../src/services/statistics/distributions';
 import { yearlyTrend } from '../../src/services/climate/trend';
 import { persistentCorrelation } from '../../src/services/climate/cycles';
+import { runMultiverse } from '../../src/services/climate/multiverse';
 import { attribute } from '../../src/services/climate/attribution';
-import { ar1, Check, Kind, measure, toMarkdown } from './simulate';
+import { ar1, Check, Kind, measure, normals, toMarkdown, verdictFor } from './simulate';
 
 // The simulations never pause; without this, Vitest's 60 s message timeout fails the run.
 afterEach(() => new Promise<void>((resolve) => setTimeout(resolve)));
@@ -186,6 +187,33 @@ describe('regression and resampling', () => {
     const b = bootstrapCI(draw(r, 30), undefined, 800);
     return b.ciLower <= 0 && 0 <= b.ciUpper;
   });
+});
+
+describe('multiverse analysis', () => {
+  // Three datasets share their weather; the third starts in 1998.
+  for (const phi of [0, 0.3, 0.6]) {
+    const [method, setting] = ['Multiverse, all analyses together', `3 datasets, 27-44 years, no trend, phi = ${phi} from year to year`];
+    it(`${method}: ${setting}`, async () => {
+      const next = normals(9000 + phi * 10);
+      const runs = 400;
+      let found = 0;
+      for (let k = 0; k < runs; k++) {
+        const years = ar1(next, 44, phi);
+        const months = years.flatMap((v) => Array.from({ length: 12 }, () => 0.4 * v + 0.8 * next()));
+        const series = [1981, 1981, 1998].map((first, d) => ({
+          name: `D${d}`, version: '', downloadedAt: '',
+          monthly: new Map(months.flatMap((v, i): [string, number][] => (1981 + i / 12 >= first ? [[`${1981 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`, v + 0.3 * next()]] : []))),
+        }));
+        const { joint } = await runMultiverse(series, { season: 'all', leastYears: 25, methods: ['yearly-sen', 'yearly-ols'] }, 99);
+        if (joint < 0.05) found++;
+        if (k % 20 === 0) await new Promise((resolve) => setTimeout(resolve));
+      }
+      const rate = found / runs;
+      checks.push({ method, setting, kind: 'false positives', runs, rate, gate: [0.02, 0.1], verdict: verdictFor('false positives', rate) });
+      expect(rate).toBeGreaterThanOrEqual(0.02);
+      expect(rate).toBeLessThanOrEqual(0.1);
+    });
+  }
 });
 
 afterAll(() => {
