@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional, Union
+from typing import ClassVar, Any, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ProvenanceTier = Literal[
@@ -89,6 +89,8 @@ class ExtremeValueRequest(BaseModel):
 class AutoMlRequest(BaseModel):
     """A table by columns. Rows with a blank target are predicted, not trained on."""
 
+    _max_rows: ClassVar[int] = 10_000
+
     columns: dict[str, list[Union[float, str, None]]] = Field(min_length=1, max_length=60)
     target: str
     features: Optional[list[str]] = Field(default=None, max_length=60)
@@ -99,13 +101,21 @@ class AutoMlRequest(BaseModel):
     task: Literal["auto", "classification", "regression"] = "auto"
     split: Literal["auto", "time", "spatial", "group", "random"] = "auto"
     use_season: bool = True
+    past_steps: int = Field(default=0, ge=0, le=12)
+    only_past: bool = False
 
     @field_validator("columns")
     @classmethod
     def _limit_size(cls, value: dict) -> dict:
-        if max(len(v) for v in value.values()) > 10_000:
-            raise ValueError("At most 10,000 rows are supported.")
+        if max(len(v) for v in value.values()) > cls._max_rows:
+            raise ValueError(f"At most {cls._max_rows:,} rows are supported.")
         return value
+
+
+class LargeAutoMlRequest(AutoMlRequest):
+    """The same table for a background job, which has more time."""
+
+    _max_rows: ClassVar[int] = 100_000
 
 
 class SpatialFdrRequest(BaseModel):
