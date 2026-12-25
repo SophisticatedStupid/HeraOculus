@@ -4,6 +4,7 @@
  */
 import type { AirResult } from './climate/air';
 import type { AttributionResult } from './climate/attribution';
+import type { Batch } from './climate/batch';
 import type { CompoundResult } from './climate/compound';
 import type { CropResult } from './climate/crops';
 import type { CycleResult } from './climate/cycles';
@@ -183,6 +184,13 @@ export const banglaMultiverse = (m: Multiverse, unit: string): string[] => [
   `${text(m.specs.length)}টি বিশ্লেষণের মাঝামাঝি ফল: প্রতি দশকে ${signed(m.median)} ${unitBn(unit)}; মাঝের ৯৫% ফল ${range(m.spread)}।`,
   `${percent(m.rising)} বিশ্লেষণে স্পষ্ট বৃদ্ধি, ${percent(m.falling)} বিশ্লেষণে স্পষ্ট হ্রাস।`,
 ];
+
+export const banglaBatch = (b: Batch, names: Map<string, { name: string; unit: string }>): string[] => b.summaries.map((s) => {
+  const { name, unit } = names.get(s.variable)!;
+  if (s.tested === 0) return `${nameBn(name)}: কোনো জায়গার পরিবর্তন হিসাব করা যায়নি।`;
+  const mean = s.together ? ` সব জায়গার গড়: ${change(s.together.perDecade, s.together.range, s.together.pAdjusted, unit)}।` : '';
+  return `${nameBn(name)}: ${text(s.tested)}টি জায়গার মধ্যে ${text(s.rising)}টিতে স্পষ্ট বৃদ্ধি, ${text(s.falling)}টিতে স্পষ্ট হ্রাস।${mean}`;
+});
 
 export const banglaAir = (r: AirResult): string[] => {
   const last = r.years.length - 1;

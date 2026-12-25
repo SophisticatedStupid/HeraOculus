@@ -45,7 +45,7 @@ const MISSING = new Set(['', 'na', 'n/a', 'nan', 'null', 'none', '-', '-999', '-
 const isMissing = (cell: string) => MISSING.has(cell.toLowerCase());
 
 /** Split one line, honouring double quotes ("" is an escaped quote). */
-function splitLine(line: string, separator: string): string[] {
+export function splitLine(line: string, separator: string): string[] {
   const cells: string[] = [];
   let cell = '';
   let quoted = false;

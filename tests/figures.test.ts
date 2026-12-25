@@ -6,6 +6,7 @@ import { autocorrelation, boxOf, captionFor, chartsFor } from '../src/services/f
 import { paletteFor } from '../src/services/figures/palette';
 import { toPdf, toSvg, withResolution } from '../src/services/figures/scene';
 import { panelOf } from '../src/components/Figures/FigureDialog';
+import { DIVERGING, NEUTRAL } from '../src/theme/chart';
 import { analyzeTrendSafe, processTimeSeries } from '../src/services/statistics';
 import { EARTH_VARIABLES } from '../src/services/nasaData';
 import type { HotspotRegion } from '../src/types/earthScience';
@@ -137,4 +138,20 @@ it('turns a chart of the app into a panel', () => {
   expect((monthly.layers[0] as { x: number[] }).x[1]).toBeCloseTo(2001.5417, 3);
   const scene = drawFigure([panel], 'T', fonts, options);
   expect(scene.marks.filter((m) => m.kind === 'path' && m.fill).length).toBe(2);
+});
+
+it('labels the value axis of a horizontal chart, marks zero, and keeps the meaning of colours', () => {
+  const chart = {
+    title: 'T', labels: ['Dhaka', 'Delhi'], yLabel: 'Change per decade', horizontal: true,
+    series: [
+      { label: 'Clear rise', kind: 'points' as const, color: DIVERGING[2], data: [1, null], ranges: { low: [0.5, null], high: [1.5, null] } },
+      { label: 'Not clear', kind: 'points' as const, color: NEUTRAL, data: [null, 0.1], ranges: { low: [null, -1], high: [null, 1] } },
+    ],
+  };
+  const panel = panelOf(chart, palette);
+  expect(panel.layers.map((l) => l.kind)).toEqual(['points', 'points', 'rule']);
+  expect(panel.layers[0]).toMatchObject({ color: palette.high, low: [0.5, null] });
+  expect(panel.layers[1]).toMatchObject({ color: palette.soft });
+  const text = drawFigure([panel], 'T', fonts, options).marks.flatMap((m) => (m.kind === 'text' ? [m.text] : []));
+  expect(text).toEqual(expect.arrayContaining(['Change per decade', 'Clear rise', 'Not clear', 'Dhaka']));
 });

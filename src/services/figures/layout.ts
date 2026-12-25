@@ -154,7 +154,8 @@ function drawPanel(panel: Panel, letter: string, left: number, top: number, widt
 
   // Room for the text around the plot.
   const [low, high] = rangeOf(panel);
-  const xText = panel.xLabel ? size * 1.35 : 0;
+  const [labelX, labelY] = horizontal ? [panel.yLabel, panel.xLabel] : [panel.xLabel, panel.yLabel];
+  const xText = labelX ? size * 1.35 : 0;
   const bottom = top + height - xText - small * 1.6;
   const valueTicks = (length: number, each: number) => {
     if (logarithmic) {
@@ -170,7 +171,7 @@ function drawPanel(panel: Panel, letter: string, left: number, top: number, widt
   const yTexts = logarithmic ? yTicks.map(String) : tickText(yTicks);
   const choiceNames = (panel.choices ?? []).flat().map((c) => shorten(fonts.regular, c.name, small, width * 0.32));
   const widest = Math.max(0, ...[...(horizontal || cells ? sideNames : yTexts), ...choiceNames].map(measure));
-  const plotLeft = left + (panel.yLabel ? size * 1.5 : 0) + widest + 5;
+  const plotLeft = left + (labelY ? size * 1.5 : 0) + widest + 5;
   const plotRight = left + width - (cells ? small * 5.2 : 4);
   const w = plotRight - plotLeft;
   const h = bottom - plotTop;
@@ -216,7 +217,6 @@ function drawPanel(panel: Panel, letter: string, left: number, top: number, widt
       marks.push({ kind: 'text', x: Math.min(Math.max(x, left + reach), left + width - reach), y: bottom + small * 1.35, text: texts[i], size: small, anchor: 'middle' });
     });
   }
-  const [labelX, labelY] = horizontal ? [panel.yLabel, panel.xLabel] : [panel.xLabel, panel.yLabel];
   if (labelX && xText) marks.push({ kind: 'text', x: plotLeft + w / 2, y: top + height - size * 0.2, text: shorten(fonts.regular, labelX, size, w * 1.1), size, anchor: 'middle' });
   if (labelY) marks.push({ kind: 'text', x: left + size * 0.85, y: plotTop + h / 2, text: shorten(fonts.regular, labelY, size, h * 1.1), size, anchor: 'middle', upwards: true });
 
