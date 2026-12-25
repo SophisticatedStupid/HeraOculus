@@ -172,7 +172,9 @@ describe('analyzeTrend — reported uncertainty', () => {
     const naive = (r.standardError / Math.sqrt((r.sampleCount * years ** 2) / 12)) * 10;
     expect(r.slopeStandardErrorPerDecade!).toBeGreaterThan(1.4 * naive);
     expect(r.slopeStandardErrorPerDecade!).toBeLessThan(3 * naive);
-    expect(r.plainEnglishVerdict).toContain(`${r.slopeStandardErrorPerDecade!.toFixed(3)} °C/decade`);
+    const [low, high] = r.slopeRangePerDecade!;
+    expect(low).toBeLessThan(r.slopePerDecade - 1.9 * r.slopeStandardErrorPerDecade!);
+    expect(r.plainEnglishVerdict).toContain(`${low.toFixed(2)} to ${high.toFixed(2)} °C/decade`);
   });
 
   it('the seasonal test does not depend on the anomaly baseline', () => {
@@ -443,5 +445,26 @@ describe('senSlopeExact', () => {
     const slope = senSlopeExact(values);
     expect(Number.isFinite(slope)).toBe(true);
     expect(slope).toBeGreaterThan(0);
+  });
+});
+
+describe('wording of weak trends', () => {
+  it('does not call a trend detected when p is above 0.05, and keeps small rates readable', () => {
+    let seen = 0;
+    for (let seed = 1; seed < 400 && seen < 3; seed++) {
+      let state = seed;
+      const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
+      const points = Array.from({ length: 240 }, (_, i) => {
+        const raw = 0.5 + 0.00004 * i + 0.03 * (random() + random() - 1);
+        return { date: `${2001 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`, value: raw };
+      });
+      const r = analyzeTrend(processTimeSeries(points), 'ndvi', 'NDVI', 'index', 'Test', [0, 0]);
+      if (r.significanceLevel !== 'Marginally Significant') continue;
+      seen++;
+      expect(r.scientificImplication).not.toContain('was detected');
+      expect(r.scientificImplication).toContain('hint at');
+      expect(r.scientificImplication).not.toMatch(/[+-]0\.00 /);
+    }
+    expect(seen).toBe(3);
   });
 });

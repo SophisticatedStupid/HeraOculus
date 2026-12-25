@@ -7,6 +7,7 @@
  * no backend, no network calls.
  */
 
+import { COUNTRY_SOURCE } from '../services/areas';
 import React from 'react';
 import {
   X,
@@ -87,6 +88,7 @@ export const GeeScriptModal: React.FC<GeeScriptModalProps> = ({
       region.country
         ? {
             kind: 'country',
+            source: region.country.boundarySource ?? COUNTRY_SOURCE,
             name: region.country.name,
             areaKm2: region.country.areaKm2,
             polygons: simplifiedBoundary(region.country),
@@ -274,7 +276,7 @@ export const GeeScriptModal: React.FC<GeeScriptModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-[10px] text-silver-500 mt-1">
+                <p className="text-xs text-silver-500 mt-1">
                   {resolveGeeDataset(variable.id as VariableId, datasetIndex)?.notes ?? ''}
                 </p>
               </div>
@@ -313,7 +315,7 @@ export const GeeScriptModal: React.FC<GeeScriptModalProps> = ({
             <div className="flex gap-2 mb-3">
               <label className="text-xs text-silver-500">Spatial reducer</label>
               {reducerButtons}
-              <span className="ml-2 text-[10px] text-silver-500">
+              <span className="ml-2 text-xs text-silver-500">
                 {region.country ? '(over the whole country)' : '(point geometry = point sample)'}
               </span>
             </div>
@@ -330,7 +332,7 @@ export const GeeScriptModal: React.FC<GeeScriptModalProps> = ({
               )}
               {!error && script ? (
                 <div className="relative">
-                  <pre className="p-4 text-[11px] font-mono text-silver-300 overflow-x-auto leading-relaxed">
+                  <pre className="p-4 text-xs font-mono text-silver-300 overflow-x-auto leading-relaxed">
                     {script}
                   </pre>
                   <div className="absolute top-3 right-3 flex gap-1.5">
@@ -363,7 +365,7 @@ export const GeeScriptModal: React.FC<GeeScriptModalProps> = ({
               )}
             </div>
 
-            <p className="text-[10px] text-silver-500 mt-3 text-center">
+            <p className="text-xs text-silver-500 mt-3 text-center">
               Paste into your own <a
                 href="https://code.earthengine.google.com/"
                 target="_blank"

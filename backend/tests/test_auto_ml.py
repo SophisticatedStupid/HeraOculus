@@ -3,6 +3,7 @@
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -173,3 +174,135 @@ def test_endpoint(signal):
     assert body["confusion"]["labels"] == ["0", "1"]
     bad = client.post("/api/v1/ml/auto", json={"columns": signal, "target": "missing"})
     assert bad.status_code == 400 and "not in the data" in bad.json()["detail"]
+
+
+# ---------------------------------------------------------------- past values, ranges, trust, background jobs
+
+
+@pytest.fixture
+def persistent():
+    rng = np.random.default_rng(3)
+    y = ar1(rng, 360, 0.8)
+    return {"y": y.tolist(), "noise": rng.standard_normal(360).tolist()}
+
+
+def test_past_values_make_a_persistent_series_predictable(persistent):
+    dates = monthly(360)
+    without = run_auto_ml(persistent, "y", dates=dates)
+    with_past = run_auto_ml(persistent, "y", dates=dates, past_steps=2, only_past=True)
+    assert with_past["metrics"]["r2"] > without["metrics"]["r2"] + 0.3
+    assert with_past["importance"][0]["feature"] == "y, 1 month earlier"
+    assert "noise" not in with_past["features"]  # a forecast uses nothing from the same date
+    assert ml.LAST_VALUE in [m["name"] for m in with_past["models"]]
+
+
+def test_a_random_walk_does_not_beat_the_last_value():
+    """Without this comparison every slowly changing series looks predictable."""
+    better = 0
+    for seed in range(12):
+        y = np.cumsum(np.random.default_rng(seed).standard_normal(240))
+        better += run_auto_ml({"y": y.tolist()}, "y", dates=monthly(240), past_steps=3, only_past=True)["verdict"] == "better"
+    assert better <= 1
+
+
+def test_past_values_follow_dates_not_rows():
+    dates = [d for i, d in enumerate(monthly(120)) if i != 60]
+    when = ml._parse_dates(dates)
+    values = pd.Series(np.arange(120, dtype=float)[np.arange(120) != 60])
+    past, unit = ml._past_values({"v": values}, when, None, [1, 12])
+    assert unit == "month"
+    assert past["v, 1 month earlier"].iloc[5] == 4
+    assert np.isnan(past["v, 1 month earlier"].iloc[60])  # the month before is missing: no value, not a wrong one
+    assert past["v, 12 months earlier"].iloc[100] == values.iloc[100] - 12
+    two = pd.Series(list(range(119)) * 2, dtype=float)
+    with pytest.raises(ValueError, match="share a date"):
+        ml._past_values({"v": two}, ml._parse_dates(dates * 2), None, [1])
+    past, _ = ml._past_values({"v": two}, ml._parse_dates(dates * 2), np.repeat([0, 1], 119), [1])
+    assert np.isnan(past.iloc[119, 0]) and past.iloc[120, 0] == 0  # a station never sees another station's past
+
+
+def test_past_values_refuse_a_leaking_split(persistent):
+    with pytest.raises(ValueError, match="would give the answer away"):
+        run_auto_ml(persistent, "y", dates=monthly(360), past_steps=1, split="random")
+    with pytest.raises(ValueError, match="date column"):
+        run_auto_ml(persistent, "y", past_steps=1)
+
+
+def test_ranges_hold_about_nine_times_in_ten():
+    held = []
+    for seed in range(12):
+        rng = np.random.default_rng(seed)
+        a = rng.standard_normal(300)
+        held.append(run_auto_ml({"a": a.tolist(), "y": (a + rng.standard_normal(300)).tolist()}, "y")["ranges"]["held_pct"])
+    assert 86 < np.mean(held) < 95
+
+
+def test_ranges_belong_to_the_predictions(signal):
+    r = run_auto_ml(signal, "y")
+    inside = [p["low"] <= p["actual"] <= p["high"] for p in r["test_predictions"]]
+    assert 100 * np.mean(inside) == pytest.approx(r["ranges"]["held_pct"])
+    signal["y"] = ["high" if v > 0 else "low" for v in signal["y"]]
+    r = run_auto_ml(signal, "y")
+    inside = [p["actual"] in p["possible"] for p in r["test_predictions"]]
+    assert 100 * np.mean(inside) == pytest.approx(r["ranges"]["held_pct"], abs=3)
+
+
+def test_flags_rows_unlike_the_training_rows(signal):
+    rng = np.random.default_rng(0)
+    signal["place"] = rng.choice(["a", "a_b", "c"], 240).tolist()
+    signal["a"] += [0.1, 40.0]
+    signal["b"] += [0.1, 0.0]
+    signal["place"] += ["a", "a"]
+    signal["y"] += [None, None]
+    r = run_auto_ml(signal, "y")
+    assert [p["unfamiliar"] for p in r["new_predictions"]] == [False, True]
+    assert r["trust"]["test_outside_pct"] < 15
+
+
+def wait_for(client, job, seconds=90):
+    import time
+
+    for _ in range(seconds * 5):
+        state = client.get(f"/api/v1/ml/jobs/{job}").json()
+        if state["state"] not in ("queued", "running"):
+            return state
+        time.sleep(0.2)
+    raise AssertionError(f"job did not finish: {state}")
+
+
+def test_background_job(signal, tmp_path, monkeypatch):
+    import gzip
+
+    from app.services import jobs
+
+    monkeypatch.setattr(jobs, "ROOT", tmp_path / "jobs")
+    client = TestClient(app)
+    body = json.dumps({"columns": signal, "target": "y"}).encode()
+    started = client.post("/api/v1/ml/jobs", content=gzip.compress(body), headers={"content-type": "application/gzip"})
+    assert started.status_code == 202
+    state = wait_for(client, started.json()["job"])
+    assert state["state"] == "done", state
+    assert state["result"]["metrics"] == json.loads(json.dumps(run_auto_ml(signal, "y")))["metrics"]
+
+    failed = client.post("/api/v1/ml/jobs", content=json.dumps({"columns": signal, "target": "nope"}))
+    assert wait_for(client, failed.json()["job"])["message"] == 'The target column "nope" is not in the data.'
+
+    second = client.post("/api/v1/ml/jobs", content=body).json()["job"]
+    assert client.post(f"/api/v1/ml/jobs/{second}/cancel").json() == {"cancelled": True}
+    assert wait_for(client, second)["state"] == "cancelled"
+
+    assert client.get("/api/v1/ml/jobs/unknown").status_code == 404
+    assert client.get("/api/v1/ml/jobs/" + "a" * 32).status_code == 404
+    assert client.post("/api/v1/ml/jobs", content=b"nonsense", headers={"content-type": "application/gzip"}).status_code == 400
+
+
+def test_a_small_file_cannot_unpack_into_a_huge_one(monkeypatch):
+    import gzip
+
+    from app.routers import auto_ml
+
+    monkeypatch.setattr(auto_ml, "MAX_UNCOMPRESSED", 1_000_000)
+    bomb = gzip.compress(b"0" * 20_000_000)
+    assert len(bomb) < 100_000
+    answer = TestClient(app).post("/api/v1/ml/jobs", content=bomb, headers={"content-type": "application/gzip"})
+    assert answer.status_code == 413

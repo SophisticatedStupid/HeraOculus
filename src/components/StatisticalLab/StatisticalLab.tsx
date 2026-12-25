@@ -436,17 +436,18 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({ onSendToPhase2 }
       // 8. Change-Point (Pettitt via statsWorker + CUSUM comparison)
       else if (config.type === 'changepoint') {
         const series = ordered?.values ?? primaryVals;
+        const seasonLength = time?.step === 'month' ? 12 : 1;
         const pettittExec = await runStatsWorkerTask<ChangePointResult>(
           'pettitt',
-          { values: series, dates: ordered?.labels },
-          () => pettittChangePoint(series, ordered?.labels)
+          { values: series, dates: ordered?.labels, seasonLength },
+          () => pettittChangePoint(series, ordered?.labels, undefined, seasonLength)
         );
         workerUsed = pettittExec.viaWorker;
         totalWorkerMs = pettittExec.durationMs;
         workerTasks.push('pettitt');
 
         newResults.changePoint = pettittExec.result;
-        newResults.cusumChangePoint = cusumChangePoint(series, ordered?.labels);
+        newResults.cusumChangePoint = cusumChangePoint(series, ordered?.labels, seasonLength);
         setDiagnosticsResult(runDiagnostics(primaryVals));
       }
 

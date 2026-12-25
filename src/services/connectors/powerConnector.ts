@@ -11,8 +11,14 @@ import type {
   TimeSeriesPoint,
 } from './types';
 import { globalCoverage } from './types';
-import { fromPowerUnits } from './powerUnits';
+import { fromPowerUnits, isImerg, powerFirstYear, powerTimeStandard } from './powerUnits';
 import { processTimeSeries } from '../statistics';
+import { downloadJson, powerVersion } from '../downloads';
+
+interface PowerMonthly {
+  header?: { api?: { version?: string }; sources?: string[] };
+  properties?: { parameter?: Record<string, Record<string, number>> };
+}
 
 // ── Expanded NASA POWER parameter map ─────────────────────────────────
 
@@ -20,6 +26,7 @@ export const POWER_PARAM_MAP: Partial<Record<VariableId, string>> = {
   // Original mappings
   temp_air: 'T2M',            // Temperature at 2 Meters (°C)
   precip: 'PRECTOTCORR',      // Precipitation Corrected (mm/day → mm/month)
+  precip_sat: 'IMERG_PRECTOT', // GPM IMERG satellite rain (mm/day → mm/month)
   lst_day: 'TS',              // Earth Skin Temperature (°C)
   evapo: 'EVLAND',            // Evaporation Land (mm/day → mm/month)
   aod: 'AOD_55',              // Aerosol Optical Depth 550nm (dimensionless)
@@ -77,12 +84,11 @@ export const powerConnector: EarthDataConnector = {
 
   async fetchTimeSeries(options: ConnectorFetchOptions): Promise<ConnectorFetchResult> {
     const { lat, lon, variableId } = options;
-    // Default historical start year is 1995 (MERRA-2 era); users may override via options.
-    const startYear = options.startYear ?? 1995;
     // Default end year is the current calendar year; never silently capped at 2024.
     const currentYear = new Date().getFullYear();
     const endYear = options.endYear ?? currentYear;
     const nasaParam = POWER_PARAM_MAP[variableId];
+    const startYear = powerFirstYear(nasaParam ?? '', options.startYear ?? 1995);
 
     if (!nasaParam) {
       return {
@@ -111,20 +117,10 @@ export const powerConnector: EarthDataConnector = {
       `&latitude=${lat.toFixed(2)}` +
       `&start=${startYear}` +
       `&end=${endYear}` +
-      `&format=JSON`;
+      `&format=JSON${powerTimeStandard(nasaParam)}`;
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 7000);
-
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error(`NASA POWER API returned status ${response.status}`);
-      }
-
-      const json = await response.json();
+      const { data: json, downloadedAt } = await downloadJson<PowerMonthly>(url, { signal: options.signal, timeoutMs: 25_000, retryDelaysMs: [1500] });
       const parameterData = json?.properties?.parameter?.[nasaParam];
 
       if (!parameterData || typeof parameterData !== 'object') {
@@ -189,12 +185,14 @@ export const powerConnector: EarthDataConnector = {
 
       const result: ConnectorFetchResult = {
         points: processTimeSeries(rawPoints),
-        provenance: 'reanalysis_model',
-        sourceLabel: `NASA POWER (${nasaParam})`,
+        provenance: isImerg(nasaParam) ? 'satellite_observation' : 'reanalysis_model',
+        sourceLabel: isImerg(nasaParam) ? 'GPM IMERG satellite rain, through NASA POWER' : `NASA POWER (${nasaParam})`,
         statusMessage: `Successfully retrieved ${validCount} valid months (${rawPoints.length - validCount} missing/polar-night slots preserved) of NASA POWER (${nasaParam}) from ${requestedRange}; data available through ${actualMaxYear}.`,
         requestedRange,
         actualRange,
         latestValidObservation: latestValidObservation || undefined,
+        dataVersion: powerVersion(json),
+        downloadedAt,
       };
 
       // Cache the result
@@ -205,6 +203,7 @@ export const powerConnector: EarthDataConnector = {
 
       return result;
     } catch (err) {
+      options.signal?.throwIfAborted();
       console.warn(`NASA POWER connector error for ${variableId}:`, err);
       return {
         points: [],

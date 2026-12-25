@@ -1,11 +1,16 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Bar, Line, Scatter } from 'react-chartjs-2';
-import { AlertTriangle, Download, Loader2, Play, Upload } from 'lucide-react';
-import { buildMlRequest, findCoordinates, MAX_ML_COLUMNS, MAX_ML_ROWS, MlSetup, predictionsCsv, usableColumns } from '../../services/autoMl';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bar, Scatter } from 'react-chartjs-2';
+import { AlertTriangle, Download, Play, Upload } from 'lucide-react';
+import { buildMlRequest, findCoordinates, MAX_ML_COLUMNS, MAX_ML_ROWS, mlRecord, MlSetup, predictionsCsv, runMl, usableColumns } from '../../services/autoMl';
+import { storeRecord } from '../../services/results';
 import { ParsedTable, parseTable } from '../../services/csvTable';
-import { AutoMlResponse, phase2Api } from '../../services/phase2Api';
+import { useJob } from '../../hooks/useJob';
+import type { AutoMlResponse } from '../../services/phase2Api';
 import { Button } from '../ui/Button';
-import { CHART_AXIS_LABEL, CHART_AXIS_TICK, CHART_GRID, CHART_GRID_SOFT, CHART_LEGEND, CHART_SERIES, InfoBanner, MetricTile, Phase2ErrorAlert } from './shared';
+import { SERIES } from '../../theme/chart';
+import { JobStatus } from '../ui/JobStatus';
+import { SeriesChart } from '../ui/SeriesChart';
+import { CHART_AXIS_LABEL, CHART_AXIS_TICK, CHART_GRID, CHART_GRID_SOFT, CHART_LEGEND, CHART_SERIES, InfoBanner, MetricTile } from './shared';
 
 const SAMPLE = { url: '/data/ml_sample_dhaka.csv', name: 'Dhaka monthly weather (NASA POWER, 1995-2025)', target: 'rain_class', leavesOut: ['rainfall_mm'] };
 
@@ -42,7 +47,8 @@ const axis = (title: string, soft = false) => ({
   grid: { color: soft ? CHART_GRID_SOFT : CHART_GRID },
 });
 
-const Results: React.FC<{ result: AutoMlResponse }> = ({ result: r }) => {
+const Results: React.FC<{ result: AutoMlResponse; sourceName: string }> = ({ result: r, sourceName }) => {
+  useEffect(() => void storeRecord(mlRecord(r, sourceName)), [r]);
   const tests = [...r.test_predictions].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.row - b.row);
   const oneRowPerDate = r.split === 'time' && new Set(tests.map((t) => t.date)).size === tests.length;
   const top = r.importance.slice(0, 10);
@@ -71,6 +77,18 @@ const Results: React.FC<{ result: AutoMlResponse }> = ({ result: r }) => {
           )}
         </div>
         <p className="text-xs text-silver-300">{r.split_description}</p>
+        <p className="text-xs text-silver-300">
+          {r.ranges.margin !== null
+            ? `Single predictions: expect the true value within ±${number(r.ranges.margin)} of the prediction, nine times in ten.`
+            : 'Each prediction in the CSV lists every category that cannot be ruled out, meant to hold nine times in ten.'}{' '}
+          On the test rows this held for {pct(r.ranges.held_pct)}.
+        </p>
+        <p className="text-xs text-silver-300">
+          {r.trust.test_outside_pct < 0.5
+            ? 'All test rows resemble the training data.'
+            : `${pct(r.trust.test_outside_pct)} of the test rows are unlike anything in the training data, so the model should not be trusted there.`}
+          {r.trust.error_outside !== null && r.trust.error_inside !== null && ` Error on familiar rows: ${number(r.trust.error_inside)}; on unfamiliar rows: ${number(r.trust.error_outside)} (${r.error_name}).`}
+        </p>
         {r.cautions.map((c) => (
           <p key={c} className="flex items-start gap-2 text-xs text-gold-300">
             <AlertTriangle className="w-4 h-4 shrink-0" /> {c}
@@ -89,7 +107,7 @@ const Results: React.FC<{ result: AutoMlResponse }> = ({ result: r }) => {
         </div>
         {r.new_predictions.length > 0 && (
           <p className="text-xs text-silver-300">
-            {r.new_predictions.length} rows had no value for {r.target}. Their predictions are in the CSV, marked "blank target".
+            {r.new_predictions.length} rows had no value for {r.target}. Their predictions, with ranges, are in the CSV, marked "blank target".{r.new_predictions.some((p) => p.unfamiliar) && ` ${r.new_predictions.filter((p) => p.unfamiliar).length} of them are unlike the training data and should not be trusted.`}
           </p>
         )}
       </section>
@@ -123,15 +141,16 @@ const Results: React.FC<{ result: AutoMlResponse }> = ({ result: r }) => {
           ) : (
             <div className="h-72">
               {oneRowPerDate ? (
-                <Line
-                  data={{
-                    labels: tests.map((t) => t.date),
-                    datasets: [
-                      { label: 'Actual', data: tests.map((t) => t.actual as number), borderColor: CHART_SERIES.silver500, borderWidth: 2, pointRadius: 0 },
-                      { label: 'Predicted', data: tests.map((t) => t.predicted as number), borderColor: CHART_SERIES.gold400, borderWidth: 2, borderDash: [5, 3], pointRadius: 0 },
-                    ],
-                  }}
-                  options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: CHART_LEGEND }, scales: { x: axis('Test dates', true), y: axis(r.target) } }}
+                <SeriesChart
+                  title={`Actual and predicted ${r.target}`}
+                  labels={tests.map((t) => t.date ?? '')}
+                  xLabel="Test dates"
+                  yLabel={r.target}
+                  height={288}
+                  series={[
+                    { label: 'Predicted', color: SERIES[0], dash: true, data: tests.map((t) => t.predicted as number), band: { label: '90% prediction range', low: tests.map((t) => t.low ?? null), high: tests.map((t) => t.high ?? null) } },
+                    { label: 'Actual', color: SERIES[1], data: tests.map((t) => t.actual as number) },
+                  ]}
                 />
               ) : (
                 <Scatter
@@ -206,23 +225,18 @@ const Results: React.FC<{ result: AutoMlResponse }> = ({ result: r }) => {
 export const AutoMlPanel: React.FC = () => {
   const [table, setTable] = useState<ParsedTable | null>(null);
   const [sourceName, setSourceName] = useState('');
-  const [setup, setSetup] = useState<MlSetup>({ target: '', features: [], task: 'auto', split: 'auto', group: '' });
-  const [result, setResult] = useState<AutoMlResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const [setup, setSetup] = useState<MlSetup>({ target: '', features: [], task: 'auto', split: 'auto', group: '', pastSteps: 0, onlyPast: false });
+  const job = useJob<AutoMlResponse>();
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const currentRun = useRef(0);
 
   const columns = useMemo(() => (table ? usableColumns(table) : []), [table]);
   const hasCoordinates = table ? !!findCoordinates(table).latitude : false;
 
   /** Any change makes the shown result out of date. */
   const change = (next: Partial<MlSetup>) => {
-    currentRun.current++;
-    setLoading(false);
-    setResult(null);
-    setError(null);
+    job.cancel();
+    job.setResult(null);
     setSetup((s) => ({ ...s, ...next }));
   };
 
@@ -237,7 +251,7 @@ export const AutoMlPanel: React.FC = () => {
       const usable = usableColumns(parsed);
       setTable(parsed);
       setSourceName(name);
-      change({ target: target ?? '', features: usable.filter((c) => !leavesOut.includes(c)), task: 'auto', split: 'auto', group: '' });
+      change({ target: target ?? '', features: usable.filter((c) => !leavesOut.includes(c)), task: 'auto', split: 'auto', group: '', pastSteps: 0, onlyPast: false });
     } catch (err) {
       setFileError(err instanceof Error ? err.message : String(err));
     }
@@ -253,21 +267,7 @@ export const AutoMlPanel: React.FC = () => {
     }
   };
 
-  const run = async () => {
-    if (!table) return;
-    const id = ++currentRun.current;
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    try {
-      const response = await phase2Api.runAutoMl(buildMlRequest(table, setup));
-      if (id === currentRun.current) setResult(response);
-    } catch (err) {
-      if (id === currentRun.current) setError(err);
-    } finally {
-      if (id === currentRun.current) setLoading(false);
-    }
-  };
+  const run = () => table && job.run('Building and testing...', (context) => runMl(buildMlRequest(table, setup), table.rowCount, context));
 
   const predictors = columns.filter((c) => c !== setup.target && !(setup.split === 'group' && c === setup.group));
   const selected = predictors.filter((c) => setup.features.includes(c));
@@ -368,6 +368,41 @@ export const AutoMlPanel: React.FC = () => {
             </div>
           </fieldset>
 
+          {table.rowDates && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <label className="text-xs text-silver-300 space-y-1">
+                <span className="block font-semibold">Learn from past values</span>
+                <select className={field} value={setup.pastSteps} onChange={(e) => change({ pastSteps: Number(e.target.value), split: Number(e.target.value) && ['random', 'spatial'].includes(setup.split) ? 'auto' : setup.split })}>
+                  <option value={0}>No</option>
+                  <option value={1}>1 step back</option>
+                  <option value={3}>1 to 3 steps back</option>
+                  <option value={6}>Up to 6 steps back</option>
+                  <option value={12}>Up to 12 steps back</option>
+                </select>
+              </label>
+              {setup.pastSteps > 0 && (
+                <>
+                  <label className="text-xs text-silver-300 space-y-1">
+                    <span className="block font-semibold">Same-date values</span>
+                    <select className={field} value={setup.onlyPast ? 'past' : 'both'} onChange={(e) => change({ onlyPast: e.target.value === 'past' })}>
+                      <option value="both">Use them too</option>
+                      <option value="past">Leave out: a real forecast</option>
+                    </select>
+                  </label>
+                  {setup.split !== 'group' && (
+                    <label className="text-xs text-silver-300 space-y-1">
+                      <span className="block font-semibold">Station or place column</span>
+                      <select className={field} value={setup.group} onChange={(e) => change({ group: e.target.value })}>
+                        <option value="">One place only</option>
+                        {columns.filter((c) => c !== setup.target).map((c) => <option key={c}>{c}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {(setup.split === 'random' || (setup.split === 'auto' && autoSplit === 'random rows')) && (
             <InfoBanner>
               Random rows are only a fair test when rows are independent. For repeated measurements of the same place, choose whole groups.
@@ -375,15 +410,14 @@ export const AutoMlPanel: React.FC = () => {
             </InfoBanner>
           )}
 
-          <Button variant="primary" disabled={!ready || loading} onClick={() => void run()}>
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-            {loading ? 'Building and testing' : 'Build and test'}
+          <Button variant="primary" disabled={!ready || job.running} onClick={() => void run()}>
+            <Play className="w-4 h-4" /> Build and test
           </Button>
         </section>
       )}
 
-      {error !== null && <Phase2ErrorAlert error={error} onRetry={() => void run()} />}
-      {result && <Results result={result} />}
+      <JobStatus job={job} />
+      {job.result && <Results result={job.result} sourceName={sourceName} />}
     </div>
   );
 };

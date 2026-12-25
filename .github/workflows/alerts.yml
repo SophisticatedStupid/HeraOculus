@@ -1,0 +1,39 @@
+name: Climate alerts
+
+# Emails the owner when a threshold in alerts/rules.json is crossed.
+# Does nothing while that file holds no rules. Setup: docs/alerts.md
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: climate-alerts
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Remember which alerts were already sent
+        uses: actions/cache@v5
+        with:
+          path: alerts-state
+          key: alerts-${{ github.run_id }}
+          restore-keys: alerts-
+
+      - name: Check the rules
+        run: python3 scripts/check_alerts.py
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_FROM: ${{ secrets.ALERT_FROM }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}

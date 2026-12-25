@@ -43,12 +43,24 @@ AR(1) phi is the correlation between neighbouring values (persistence).
 | Slope ± 1.96 standard errors (Explorer) | 20 years monthly, trend 0.05/year, phi 0 | coverage | 97.2% ± 2.0% | 250 | 90.0% to 99.0% | OK |
 | Slope ± 1.96 standard errors (Explorer) | 20 years monthly, trend 0.05/year, phi 0.6 | coverage | 92.8% ± 3.2% | 250 | 85.0% to 98.0% | OK |
 | Trend acceleration flag | 20 years monthly, no curvature, phi 0.3 | false positives | 5.0% ± 2.1% | 400 | 1.0% to 10.0% | OK |
-| Pettitt | 50 independent values, no change | false positives | 2.9% ± 0.9% | 1500 | 1.0% to 7.5% | OK |
-| Pettitt | 50 values, 1 SD step | power | 84.0% ± 3.2% | 500 | 60.0% to 100.0% | - |
-| Pettitt | 50 values, no change, phi 0.6 | false positives | 43.2% ± 4.3% | 500 | 20.0% to 60.0% | LIMITATION: too many false alarms |
-| CUSUM | 50 independent values, no change | false positives | 2.6% ± 0.8% | 1500 | 1.0% to 7.5% | OK |
-| CUSUM | 50 values, 1 SD step | power | 81.2% ± 3.4% | 500 | 60.0% to 100.0% | - |
-| CUSUM | 50 values, no change, phi 0.6 | false positives | 41.4% ± 4.3% | 500 | 20.0% to 60.0% | LIMITATION: too many false alarms |
+| Yearly trend (climate lab) | 45 years, no trend, phi 0 | false positives | 2.5% ± 0.8% | 1500 | 1.0% to 8.0% | Conservative |
+| Yearly trend 95% range | 45 years, trend 0.03 SD a year, phi 0 | coverage | 96.9% ± 0.9% | 1500 | 92.0% to 99.0% | OK |
+| Climate cycle correlation | 45 years, no link, phi 0 | false positives | 5.6% ± 1.0% | 2000 | 2.5% to 7.5% | OK |
+| Yearly trend (climate lab) | 45 years, no trend, phi 0.5 | false positives | 4.9% ± 1.1% | 1500 | 1.0% to 8.0% | OK |
+| Yearly trend 95% range | 45 years, trend 0.03 SD a year, phi 0.5 | coverage | 94.7% ± 1.1% | 1500 | 92.0% to 99.0% | OK |
+| Climate cycle correlation | 45 years, no link, phi 0.5 | false positives | 5.8% ± 1.0% | 2000 | 2.5% to 7.5% | OK |
+| Event attribution, change in intensity | 45 yearly maxima, true change 1.2 °C per °C | coverage | 94.5% ± 3.2% | 200 | 88.0% to 99.0% | OK |
+| Pettitt | 20 years monthly with a seasonal cycle, no change, phi 0.3 | false positives | 5.3% ± 2.2% | 400 | 1.0% to 9.0% | OK |
+| Pettitt | 50 independent values, no change | false positives | 2.3% ± 0.8% | 1500 | 1.0% to 7.5% | Conservative |
+| Pettitt | 50 values, 1 SD step | power | 74.8% ± 3.8% | 500 | 60.0% to 100.0% | - |
+| Pettitt | 50 values, no change, phi 0.6 | false positives | 4.5% ± 1.1% | 1500 | 1.0% to 9.0% | OK |
+| Pettitt | 100 values, no change, phi 0.8 | false positives | 3.8% ± 1.0% | 1500 | 1.0% to 9.0% | OK |
+| Pettitt | 100 values, 1.5 SD step, phi 0.3 | power | 99.2% ± 0.8% | 500 | 80.0% to 100.0% | - |
+| CUSUM | 50 independent values, no change | false positives | 1.9% ± 0.7% | 1500 | 1.0% to 7.5% | Conservative |
+| CUSUM | 50 values, 1 SD step | power | 71.4% ± 4.0% | 500 | 60.0% to 100.0% | - |
+| CUSUM | 50 values, no change, phi 0.6 | false positives | 3.0% ± 0.9% | 1500 | 1.0% to 9.0% | OK |
+| CUSUM | 100 values, no change, phi 0.8 | false positives | 3.1% ± 0.9% | 1500 | 1.0% to 9.0% | OK |
+| CUSUM | 100 values, 1.5 SD step, phi 0.3 | power | 99.6% ± 0.6% | 500 | 80.0% to 100.0% | - |
 | One-sample t-test | n = 15 | false positives | 5.9% ± 0.8% | 3000 | 2.5% to 7.5% | OK |
 | Welch t-test | n = 10 and 30, SD 3 and 1 | false positives | 5.0% ± 0.8% | 3000 | 2.5% to 7.5% | OK |
 | Welch t-test 95% interval | n = 10 and 30, SD 3 and 1 | coverage | 95.0% ± 0.8% | 3000 | 92.5% to 97.5% | OK |

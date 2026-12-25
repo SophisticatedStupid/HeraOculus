@@ -183,7 +183,7 @@ export const RasterChangePanel: React.FC = () => {
       {tab === 'dem' && (
         <div className="space-y-4">
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Benchmark Terrain Scenario</span>
               <select
                 value={demScenario}
@@ -199,7 +199,7 @@ export const RasterChangePanel: React.FC = () => {
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">LoD Error Threshold (m)</span>
               <input
                 type="number"
@@ -212,23 +212,23 @@ export const RasterChangePanel: React.FC = () => {
               />
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Before DEM GeoTIFF</span>
               <input
                 type="file"
                 accept=".tif,.tiff"
                 onChange={(e) => setDemFiles((p) => ({ ...p, before: e.target.files?.[0] || null }))}
-                className="w-full text-[10px] text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
+                className="w-full text-xs text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
               />
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">After DEM GeoTIFF</span>
               <input
                 type="file"
                 accept=".tif,.tiff"
                 onChange={(e) => setDemFiles((p) => ({ ...p, after: e.target.files?.[0] || null }))}
-                className="w-full text-[10px] text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
+                className="w-full text-xs text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
               />
             </label>
 
@@ -279,7 +279,7 @@ export const RasterChangePanel: React.FC = () => {
                   { title: `LoD Mask (|ΔZ| ≥ ${demRes.lod_threshold_m} m)`, src: demRes.images.lod_mask_png },
                 ].map((panel) => (
                   <div key={panel.title} className="bg-ink-900/90 border border-ink-700 rounded-xl p-2.5 space-y-1.5">
-                    <div className="text-[11px] font-bold text-silver-300">{panel.title}</div>
+                    <div className="text-xs font-bold text-silver-300">{panel.title}</div>
                     <img src={panel.src} alt={panel.title} className="w-full rounded-lg bg-ink-950 border border-ink-700" />
                   </div>
                 ))}
@@ -317,7 +317,7 @@ export const RasterChangePanel: React.FC = () => {
       {tab === 'sar' && (
         <div className="space-y-4">
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1 lg:col-span-2">
+            <label className="text-xs text-silver-300 space-y-1 lg:col-span-2">
               <span className="block text-silver-500 font-semibold">SAR Scenario / GeoTIFF Pair</span>
               <select
                 value={sarScenario}
@@ -333,7 +333,7 @@ export const RasterChangePanel: React.FC = () => {
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Speckle Filter</span>
               <select
                 value={speckleFilter}
@@ -346,7 +346,7 @@ export const RasterChangePanel: React.FC = () => {
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Window (px)</span>
               <select
                 value={windowSize}
@@ -359,7 +359,7 @@ export const RasterChangePanel: React.FC = () => {
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Threshold Mode</span>
               <select
                 value={thresholdMode}
@@ -371,7 +371,7 @@ export const RasterChangePanel: React.FC = () => {
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Log-Ratio Cutoff (dB)</span>
               <input
                 type="number"
@@ -393,7 +393,7 @@ export const RasterChangePanel: React.FC = () => {
               Run SAR Ratio
             </button>
 
-            <label className="text-[11px] text-silver-300 space-y-1 lg:col-span-6">
+            <label className="text-xs text-silver-300 space-y-1 lg:col-span-6">
               <span className="block text-silver-500 font-semibold">Units of uploaded backscatter</span>
               <select
                 value={sarUnits}
@@ -406,22 +406,22 @@ export const RasterChangePanel: React.FC = () => {
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1 lg:col-span-3">
+            <label className="text-xs text-silver-300 space-y-1 lg:col-span-3">
               <span className="block text-silver-500 font-semibold">Optional Pre-Event SAR GeoTIFF</span>
               <input
                 type="file"
                 accept=".tif,.tiff"
                 onChange={(e) => setSarFiles((p) => ({ ...p, before: e.target.files?.[0] || null }))}
-                className="w-full text-[10px] text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
+                className="w-full text-xs text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
               />
             </label>
-            <label className="text-[11px] text-silver-300 space-y-1 lg:col-span-3">
+            <label className="text-xs text-silver-300 space-y-1 lg:col-span-3">
               <span className="block text-silver-500 font-semibold">Optional Post-Event SAR GeoTIFF</span>
               <input
                 type="file"
                 accept=".tif,.tiff"
                 onChange={(e) => setSarFiles((p) => ({ ...p, after: e.target.files?.[0] || null }))}
-                className="w-full text-[10px] text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
+                className="w-full text-xs text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
               />
             </label>
           </div>
@@ -462,7 +462,7 @@ export const RasterChangePanel: React.FC = () => {
                   { title: `Change Mask (±${sarRes.applied_threshold_db} dB)`, src: sarRes.images.change_mask_png },
                 ].map((panel) => (
                   <div key={panel.title} className="bg-ink-900/90 border border-ink-700 rounded-xl p-2.5 space-y-1.5">
-                    <div className="text-[11px] font-bold text-silver-300">{panel.title}</div>
+                    <div className="text-xs font-bold text-silver-300">{panel.title}</div>
                     <img src={panel.src} alt={panel.title} className="w-full rounded-lg bg-ink-950 border border-ink-700" />
                   </div>
                 ))}
@@ -477,7 +477,7 @@ export const RasterChangePanel: React.FC = () => {
                 <div className="text-xs font-bold text-silver-100">
                   Live Keyless NASA Alaska Satellite Facility (ASF DAAC) SAR Granule Search
                 </div>
-                <p className="text-[11px] text-silver-500">
+                <p className="text-xs text-silver-500">
                   Queries public ESA Sentinel-1, ALOS PALSAR, and UAVSAR scenes around a target coordinate.
                 </p>
               </div>
@@ -523,7 +523,7 @@ export const RasterChangePanel: React.FC = () => {
                 <ProvenanceBanner provenance={asfRes.provenance} />
                 {asfRes.granules.length > 0 && (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-[11px] text-left">
+                    <table className="w-full text-xs text-left">
                       <thead>
                         <tr className="text-silver-500 border-b border-ink-700">
                           <th className="py-1.5 pr-3">Scene ID</th>
@@ -582,7 +582,7 @@ export const RasterChangePanel: React.FC = () => {
       {tab === 'lulc' && (
         <div className="space-y-4">
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Land Cover Transition Preset</span>
               <select
                 value={lulcScenario}
@@ -598,23 +598,23 @@ export const RasterChangePanel: React.FC = () => {
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Epoch 1 Classified GeoTIFF</span>
               <input
                 type="file"
                 accept=".tif,.tiff"
                 onChange={(e) => setLulcFiles((p) => ({ ...p, before: e.target.files?.[0] || null }))}
-                className="w-full text-[10px] text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
+                className="w-full text-xs text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
               />
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Epoch 2 Classified GeoTIFF</span>
               <input
                 type="file"
                 accept=".tif,.tiff"
                 onChange={(e) => setLulcFiles((p) => ({ ...p, after: e.target.files?.[0] || null }))}
-                className="w-full text-[10px] text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
+                className="w-full text-xs text-silver-500 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-ink-800 file:text-silver-100"
               />
             </label>
 
@@ -662,7 +662,7 @@ export const RasterChangePanel: React.FC = () => {
                   { title: 'Class Transition Mask (Red = Changed)', src: lulcRes.images.change_mask_png },
                 ].map((panel) => (
                   <div key={panel.title} className="bg-ink-900/90 border border-ink-700 rounded-xl p-2.5 space-y-1.5">
-                    <div className="text-[11px] font-bold text-silver-300">{panel.title}</div>
+                    <div className="text-xs font-bold text-silver-300">{panel.title}</div>
                     <img src={panel.src} alt={panel.title} className="w-full rounded-lg bg-ink-950 border border-ink-700" />
                   </div>
                 ))}
@@ -671,7 +671,7 @@ export const RasterChangePanel: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 overflow-x-auto">
                   <div className="text-xs font-bold text-silver-100 mb-2">Class Net Area Change Budget</div>
-                  <table className="w-full text-[11px] text-left">
+                  <table className="w-full text-xs text-left">
                     <thead>
                       <tr className="text-silver-500 border-b border-ink-700">
                         <th className="py-1.5 pr-3">Class</th>
@@ -710,7 +710,7 @@ export const RasterChangePanel: React.FC = () => {
                   <div className="text-xs font-bold text-silver-100 mb-2">
                     From → To Transition Area Matrix (km²)
                   </div>
-                  <table className="w-full text-[10px] text-left">
+                  <table className="w-full text-xs text-left">
                     <thead>
                       <tr className="text-silver-500 border-b border-ink-700">
                         <th className="py-1.5 pr-2">From \ To</th>

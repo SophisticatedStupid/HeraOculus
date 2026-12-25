@@ -3,6 +3,7 @@ import type { Country } from '../services/countries';
 export type VariableId = 
   | 'temp_air'
   | 'precip'
+  | 'precip_sat'
   | 'ndvi'
   | 'soil_moist'
   | 'evapo'
@@ -156,6 +157,8 @@ export interface TrendAnalysisResult {
   standardError: number;
   /** Standard error of slopePerDecade, widened for AR(1) residuals. */
   slopeStandardErrorPerDecade?: number;
+  /** 95% confidence interval of slopePerDecade, allowing for AR(1) persistence. */
+  slopeRangePerDecade?: [number, number];
   /** Lag-1 autocorrelation of the regression residuals. */
   lag1Autocorrelation?: number;
   /** AR(1) effective number of independent observations. */
@@ -197,6 +200,10 @@ export interface TrendAnalysisResult {
   actualRange?: string;
   /** Most recent month with a valid observation, e.g. "2025-11" */
   latestValidObservation?: string;
+  /** Version the source states for itself, e.g. "NASA POWER API v2.10.6 (MERRA2)". */
+  dataVersion?: string;
+  /** ISO time at which the data were downloaded from the source. */
+  downloadedAt?: string;
 }
 
 // ── Safe trend analysis result (no-throw wrapper) ────────────────────
@@ -262,6 +269,8 @@ export interface ConnectorFetchOptions {
   startYear?: number;
   endYear?: number;
   parameter?: string; // connector-specific parameter override
+  /** Cancels the download. */
+  signal?: AbortSignal;
 }
 
 /** Scientific metadata describing the physical station behind a measurement */
@@ -299,6 +308,10 @@ export interface ConnectorFetchResult {
   actualRange?: string;
   /** Most recent month with a valid observation, e.g. "2025-11" */
   latestValidObservation?: string;
+  /** Version the source states for itself, e.g. "NASA POWER API v2.10.6 (MERRA2)". */
+  dataVersion?: string;
+  /** ISO time at which the data were downloaded from the source. */
+  downloadedAt?: string;
 }
 
 export interface EarthDataConnector {
@@ -396,6 +409,8 @@ export interface ChangePointResult {
   meanBefore: number;
   meanAfter: number;
   shift: number;
+  /** Lag-1 correlation of neighbouring values that the p-value allows for. */
+  persistence?: number;
   /** Assumption problems that make the p-value unreliable. */
   warnings?: string[];
 }

@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  CircleHelp,
+  FolderKanban,
+  MessageCircleQuestion,
+  CloudSun,
   Globe2,
+  ShieldCheck,
+  Map as MapIcon,
   Search,
   GitCompare,
   BookOpen,
@@ -19,7 +25,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export type AppMode = 'explorer' | 'detective' | 'contrast' | 'encyclopedia' | 'upload' | 'lab' | 'phase2' | 'interpolation' | 'imagery';
+export const APP_MODES = ['explorer', 'climate', 'maps', 'evidence', 'ask', 'share', 'detective', 'contrast', 'encyclopedia', 'upload', 'lab', 'phase2', 'interpolation', 'imagery'] as const;
+export type AppMode = (typeof APP_MODES)[number];
 export type DataFeedSource = 'live' | 'calibrated' | 'csv' | 'satellite' | 'reanalysis';
 
 const DATA_FEED_META: Record<
@@ -70,10 +77,16 @@ interface NavbarProps {
   dataFeedSource: DataFeedSource;
   selectedRegionName: string;
   isLoadingFeed?: boolean;
+  onStartTour: () => void;
 }
 
 const navItems: { mode: AppMode; label: string; Icon: LucideIcon }[] = [
   { mode: 'explorer', label: 'Trend explorer', Icon: Globe2 },
+  { mode: 'climate', label: 'Climate lab', Icon: CloudSun },
+  { mode: 'maps', label: 'Maps and ranking', Icon: MapIcon },
+  { mode: 'evidence', label: 'Data check', Icon: ShieldCheck },
+  { mode: 'ask', label: 'Ask', Icon: MessageCircleQuestion },
+  { mode: 'share', label: 'Report and projects', Icon: FolderKanban },
   { mode: 'detective', label: 'Data detective', Icon: Search },
   { mode: 'contrast', label: 'Opposite trends lab', Icon: GitCompare },
   { mode: 'encyclopedia', label: 'Encyclopedia', Icon: BookOpen },
@@ -107,6 +120,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   dataFeedSource,
   selectedRegionName,
   isLoadingFeed = false,
+  onStartTour,
 }) => {
   const feedMeta = DATA_FEED_META[dataFeedSource];
   const FeedIcon = feedMeta.icon;
@@ -142,7 +156,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="font-display text-xl font-semibold leading-none text-silver-100">
                 HeraOculus
               </span>
-              <span className="px-1.5 py-0.5 text-[10px] font-medium bg-ink-800 text-silver-300 rounded border border-ink-700">
+              <span className="px-1.5 py-0.5 text-xs font-medium bg-ink-800 text-silver-300 rounded border border-ink-700">
                 HeraOculus
               </span>
             </div>
@@ -159,7 +173,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <>
                 <Loader2 className="w-3.5 h-3.5 text-gold-300 animate-spin" />
                 <div>
-                  <span className="text-silver-500 text-[10px] block leading-none">Data feed</span>
+                  <span className="text-silver-500 text-xs block leading-none">Data feed</span>
                   <span className="font-semibold text-gold-300">Fetching live data…</span>
                 </div>
               </>
@@ -169,13 +183,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className={`w-3.5 h-3.5 ${feedMeta.colorClass} ${feedMeta.pulse ? 'motion-safe:animate-pulse' : ''}`}
                 />
                 <div>
-                  <span className="text-silver-500 text-[10px] block leading-none">Data feed</span>
+                  <span className="text-silver-500 text-xs block leading-none">Data feed</span>
                   <span className={`font-semibold ${feedMeta.colorClass}`}>{feedMeta.label}</span>
                 </div>
               </>
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={onStartTour}
+            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-silver-100 border border-ink-700 hover:bg-ink-800 transition-colors"
+          >
+            <CircleHelp className="w-3.5 h-3.5 text-gold-400" aria-hidden />
+            <span>Tour</span>
+          </button>
           <button
             type="button"
             onClick={onOpenExport}
@@ -201,13 +223,14 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Desktop nav */}
-      <nav className="hidden md:flex max-w-7xl mx-auto mt-3 items-center gap-1 overflow-x-auto">
+      <nav className="hidden md:flex max-w-7xl mx-auto mt-3 flex-wrap items-center gap-x-1 gap-y-0.5">
         {navItems.map(({ mode, label, Icon }) => {
           const active = currentMode === mode;
           return (
             <button
               key={mode}
               type="button"
+              data-tour={`nav-${mode}`}
               onClick={() => handleSelect(mode)}
               className={`relative flex items-center space-x-2 px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 active ? 'text-gold-400' : 'text-silver-500 hover:text-silver-100'
@@ -265,6 +288,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </>
               )}
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                onStartTour();
+                setDrawerOpen(false);
+              }}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-silver-100 border border-ink-700 hover:bg-ink-800"
+            >
+              <CircleHelp className="w-3.5 h-3.5 text-gold-400" aria-hidden />
+              <span>Tour</span>
+            </button>
             <button
               type="button"
               onClick={() => {

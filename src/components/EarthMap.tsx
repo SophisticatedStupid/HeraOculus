@@ -412,7 +412,7 @@ export const EarthMap: React.FC<EarthMapProps> = ({
       <div ref={mapContainerRef} className="z-0 h-72 w-full sm:h-84 md:h-96" />
 
       {/* Floating Map Controls & Overlays */}
-      <div className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2">
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start gap-2 [&>*]:pointer-events-auto">
         {/* Layer Switcher */}
         <div className="flex items-center rounded-lg border border-ink-700 bg-ink-950/90 p-1 text-xs backdrop-blur-md">
           <Layers className="ml-1.5 mr-1 h-3.5 w-3.5 text-silver-500" />
@@ -438,20 +438,20 @@ export const EarthMap: React.FC<EarthMapProps> = ({
         </div>
 
         {/* Click-to-Pin Helper */}
-        <div className="hidden items-center gap-1.5 rounded-lg border border-ink-700 bg-ink-950/85 px-2.5 py-1.5 text-xs text-silver-300 backdrop-blur-md md:flex">
+        <div className="hidden items-center gap-1.5 rounded-lg border border-ink-700 bg-ink-950/85 px-2.5 py-1.5 text-xs text-silver-300 backdrop-blur-md 2xl:flex">
           <Crosshair className="h-3.5 w-3.5 animate-spin-slow text-gold-400" />
-          <span>{countryMode ? 'Click a country to average its data' : 'Click any point on Earth to query NASA data'}</span>
+          <span>{countryMode ? 'Click an area to average its data' : 'Click any point on Earth to query NASA data'}</span>
         </div>
-      </div>
 
-      {/* GIBS Satellite Overlay Floating Controller (Top Right — accessible on all viewports) */}
-      <div className="absolute right-3 top-3 z-10">
+      {/* Satellite overlay, pushed to the right end of the row */}
+      <div className="ml-auto max-w-full">
         <GIBSOverlay
           onSelectLayer={handleGIBSLayerSelect}
           onOpacityChange={handleGIBSOpacityChange}
           tileStatus={gibsStatus}
           failedTileCount={gibsFailedCount}
         />
+      </div>
       </div>
 
       {/* Selected Region Status Pill (Bottom Left) */}
@@ -463,7 +463,7 @@ export const EarthMap: React.FC<EarthMapProps> = ({
           <div className="overflow-hidden">
             <div className="flex items-center gap-2">
               <h4 className="font-display truncate text-sm font-semibold text-silver-100">{selectedRegion.name}</h4>
-              <span className="shrink-0 rounded border border-ink-700 bg-ink-800 px-1.5 py-0.5 text-[10px] font-medium text-gold-400">
+              <span className="shrink-0 rounded border border-ink-700 bg-ink-800 px-1.5 py-0.5 text-xs font-medium text-gold-400">
                 {selectedRegion.category}
               </span>
             </div>
@@ -471,7 +471,7 @@ export const EarthMap: React.FC<EarthMapProps> = ({
               {selectedRegion.hasCoordinates === false
                 ? `No coordinates provided • ${selectedRegion.keyPhenomenon}`
                 : selectedRegion.country
-                ? `${Math.round(selectedRegion.country.areaKm2).toLocaleString('en')} km² • whole-country mean`
+                ? `${Math.round(selectedRegion.country.areaKm2).toLocaleString('en')} km² • mean over the whole area`
                 : `${selectedRegion.coordinates[0].toFixed(2)}°, ${selectedRegion.coordinates[1].toFixed(2)}° • ${selectedRegion.keyPhenomenon}`}
             </p>
           </div>

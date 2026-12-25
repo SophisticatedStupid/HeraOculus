@@ -151,7 +151,7 @@ export const DataIngestion: React.FC<DataIngestionProps> = ({ onDataLoaded }) =>
               <div className="font-semibold text-xs text-silver-100 group-hover:text-gold-400">
                 {s.name}
               </div>
-              <p className="text-[11px] text-silver-500 mt-0.5 line-clamp-1">
+              <p className="text-xs text-silver-500 mt-0.5 line-clamp-1">
                 {s.description}
               </p>
             </button>
@@ -213,12 +213,12 @@ export const DataIngestion: React.FC<DataIngestionProps> = ({ onDataLoaded }) =>
                 Loaded: {datasetName}
               </span>
             </div>
-            <span className="text-[11px] text-silver-500">
+            <span className="text-xs text-silver-500">
               {parsedColumns.length} columns detected
             </span>
           </div>
 
-          <p className="text-[11px] text-silver-300">{timeNote}</p>
+          <p className="text-xs text-silver-300">{timeNote}</p>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
             {parsedColumns.map((col, idx) => (
@@ -229,7 +229,7 @@ export const DataIngestion: React.FC<DataIngestionProps> = ({ onDataLoaded }) =>
                 <div className="font-semibold text-silver-100 truncate" title={col.name}>
                   {col.name}
                 </div>
-                <div className="flex items-center justify-between text-[10px] text-silver-500">
+                <div className="flex items-center justify-between text-xs text-silver-500">
                   <span className={`px-1.5 py-0.5 rounded ${
                     col.type === 'numeric' ? 'bg-gold-400/10 text-gold-400' : 'bg-ink-800 text-silver-500'
                   }`}>
@@ -238,7 +238,7 @@ export const DataIngestion: React.FC<DataIngestionProps> = ({ onDataLoaded }) =>
                   <span>{col.values.length - col.missing} values</span>
                 </div>
                 {col.missing > 0 && (
-                  <div className="text-[10px] text-gold-300">
+                  <div className="text-xs text-gold-300">
                     {col.missing} missing
                   </div>
                 )}

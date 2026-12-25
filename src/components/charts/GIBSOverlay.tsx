@@ -142,10 +142,10 @@ export const GIBSOverlay: React.FC<GIBSOverlayProps> = ({
           {/* Layer select */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[10px] text-silver-500">
+              <label className="text-xs text-silver-500">
                 Select Satellite Product
               </label>
-              <span className="text-[10px] text-gold-400/80">
+              <span className="text-xs text-gold-400/80">
                 {activeLayer.resolutionLabel}
               </span>
             </div>
@@ -167,7 +167,7 @@ export const GIBSOverlay: React.FC<GIBSOverlayProps> = ({
           {/* Date / Composite Period Control */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[10px] text-silver-500 flex items-center space-x-1">
+              <label className="text-xs text-silver-500 flex items-center space-x-1">
                 <Calendar className="w-3 h-3 text-gold-400" />
                 <span>
                   {activeLayer.cadence === '8day'
@@ -183,7 +183,7 @@ export const GIBSOverlay: React.FC<GIBSOverlayProps> = ({
                 <button
                   type="button"
                   onClick={handleSnapToLatest}
-                  className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
+                  className={`text-xs px-1.5 py-0.5 rounded border transition-colors ${
                     isLatestComplete
                       ? 'bg-gold-400/20 text-gold-400 border-gold-400/40'
                       : 'bg-ink-800 text-silver-300 border-ink-700 hover:text-silver-100'
@@ -196,7 +196,7 @@ export const GIBSOverlay: React.FC<GIBSOverlayProps> = ({
             </div>
 
             {isStaticLayer ? (
-              <div className="w-full bg-ink-900/70 border border-ink-700/70 rounded-lg px-2 py-1.5 text-silver-300 text-[11px]">
+              <div className="w-full bg-ink-900/70 border border-ink-700/70 rounded-lg px-2 py-1.5 text-silver-300 text-xs">
                 Cloud-Free Seasonal Mosaic
               </div>
             ) : isCompositeSelect ? (
@@ -224,7 +224,7 @@ export const GIBSOverlay: React.FC<GIBSOverlayProps> = ({
             )}
 
             {activeLayer.rollingWindowDays && (
-              <p className="text-[10px] text-silver-500 mt-1">
+              <p className="text-xs text-silver-500 mt-1">
                 Rolling window: {dateBounds.minDate} to {dateBounds.maxDate}
               </p>
             )}
@@ -232,7 +232,7 @@ export const GIBSOverlay: React.FC<GIBSOverlayProps> = ({
 
           {/* Opacity slider */}
           <div>
-            <div className="flex justify-between text-[10px] text-silver-500 mb-0.5">
+            <div className="flex justify-between text-xs text-silver-500 mb-0.5">
               <span>Opacity</span>
               <span className="">{Math.round(opacity * 100)}%</span>
             </div>
@@ -252,7 +252,7 @@ export const GIBSOverlay: React.FC<GIBSOverlayProps> = ({
           </div>
 
           {/* Tile Stream Status */}
-          <div className="flex items-center justify-between pt-1 border-t border-ink-700/80 text-[10px]">
+          <div className="flex items-center justify-between pt-1 border-t border-ink-700/80 text-xs">
             {tileStatus === 'loading' && (
               <span className="flex items-center gap-1 text-gold-400">
                 <Loader2 className="w-3 h-3 animate-spin" />

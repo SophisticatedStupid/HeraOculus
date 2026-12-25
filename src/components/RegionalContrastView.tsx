@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { REGIONAL_CONTRASTS } from '../services/regionalContrasts';
 import { HOTSPOT_REGIONS, EARTH_VARIABLES, generateCuratedTimeSeries } from '../services/nasaData';
-import { analyzeTrend } from '../services/statistics';
+import { analyzeTrend, rateDigits } from '../services/statistics';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { SignificanceBadge } from './SignificanceBadge';
 import { SyntheticDataNotice } from './SyntheticDataNotice';
@@ -61,7 +61,7 @@ export const RegionalContrastView: React.FC = () => {
       <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-ink-700 bg-ink-900 p-6 md:flex-row md:items-center">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/30 bg-ink-800 px-2.5 py-0.5 text-[11px] font-semibold text-gold-400">
+            <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/30 bg-ink-800 px-2.5 py-0.5 text-xs font-semibold text-gold-400">
               <GitCompare className="h-3 w-3" />
               <span>Regional comparison</span>
             </span>
@@ -76,7 +76,7 @@ export const RegionalContrastView: React.FC = () => {
         </div>
 
         <div className="flex w-full flex-col gap-2 md:w-auto">
-          <span className="text-[11px] font-semibold text-silver-500">
+          <span className="text-xs font-semibold text-silver-500">
             Example scenarios
           </span>
           <div className="flex flex-wrap gap-2">
@@ -106,7 +106,7 @@ export const RegionalContrastView: React.FC = () => {
             <Globe2 className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-[10px] font-semibold text-gold-400">
+            <span className="text-xs font-semibold text-gold-400">
               Common planetary process
             </span>
             <h3 className="font-display text-lg font-semibold text-silver-100">{scenario.commonDriver}</h3>
@@ -127,7 +127,7 @@ export const RegionalContrastView: React.FC = () => {
         <div className="space-y-4 rounded-2xl border border-ink-700 bg-ink-900 p-5">
           <div className="flex items-start justify-between border-b border-ink-700 pb-3">
             <div>
-              <span className="text-[10px] font-semibold text-silver-500">
+              <span className="text-xs font-semibold text-silver-500">
                 Region A (trend 1)
               </span>
               <h4 className="font-display text-base font-semibold text-silver-100">{regionA.name}</h4>
@@ -140,16 +140,16 @@ export const RegionalContrastView: React.FC = () => {
 
           <div className="flex items-center justify-between rounded-xl border border-ink-700 bg-ink-950 p-3.5">
             <div>
-              <span className="mb-0.5 block text-[11px] font-semibold text-silver-500">
+              <span className="mb-0.5 block text-xs font-semibold text-silver-500">
                 Rate of change in the synthetic series
               </span>
               <span className={`text-xl font-semibold tabular-nums ${slopeClass(statsA.slopePerDecade)}`}>
-                {statsA.slopePerDecade > 0 ? '+' : ''}{statsA.slopePerDecade.toFixed(2)} {variable.unit}/decade
+                {statsA.slopePerDecade > 0 ? '+' : ''}{statsA.slopePerDecade.toFixed(rateDigits(statsA.slopePerDecade))} {variable.unit}/decade
               </span>
             </div>
             <div className="text-right text-xs tabular-nums text-silver-500">
               <span>Total: {statsA.totalChange > 0 ? '+' : ''}{statsA.totalChange.toFixed(1)} {variable.unit}</span>
-              <span className="block text-[11px] text-silver-500">MK Z = {statsA.mkZ}</span>
+              <span className="block text-xs text-silver-500">MK Z = {statsA.mkZ}</span>
             </div>
           </div>
 
@@ -169,7 +169,7 @@ export const RegionalContrastView: React.FC = () => {
         <div className="space-y-4 rounded-2xl border border-ink-700 bg-ink-900 p-5">
           <div className="flex items-start justify-between border-b border-ink-700 pb-3">
             <div>
-              <span className="text-[10px] font-semibold text-gold-400">
+              <span className="text-xs font-semibold text-gold-400">
                 Region B (trend 2)
               </span>
               <h4 className="font-display text-base font-semibold text-silver-100">{regionB.name}</h4>
@@ -182,16 +182,16 @@ export const RegionalContrastView: React.FC = () => {
 
           <div className="flex items-center justify-between rounded-xl border border-ink-700 bg-ink-950 p-3.5">
             <div>
-              <span className="mb-0.5 block text-[11px] font-semibold text-silver-500">
+              <span className="mb-0.5 block text-xs font-semibold text-silver-500">
                 Rate of change in the synthetic series
               </span>
               <span className={`text-xl font-semibold tabular-nums ${slopeClass(statsB.slopePerDecade)}`}>
-                {statsB.slopePerDecade > 0 ? '+' : ''}{statsB.slopePerDecade.toFixed(2)} {variable.unit}/decade
+                {statsB.slopePerDecade > 0 ? '+' : ''}{statsB.slopePerDecade.toFixed(rateDigits(statsB.slopePerDecade))} {variable.unit}/decade
               </span>
             </div>
             <div className="text-right text-xs tabular-nums text-silver-500">
               <span>Total: {statsB.totalChange > 0 ? '+' : ''}{statsB.totalChange.toFixed(1)} {variable.unit}</span>
-              <span className="block text-[11px] text-silver-500">MK Z = {statsB.mkZ}</span>
+              <span className="block text-xs text-silver-500">MK Z = {statsB.mkZ}</span>
             </div>
           </div>
 

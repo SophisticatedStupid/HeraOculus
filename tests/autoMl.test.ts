@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { buildMlRequest, findCoordinates, MlSetup, predictionsCsv, usableColumns } from '../src/services/autoMl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildMlRequest, findCoordinates, MlSetup, predictionsCsv, runMl, usableColumns } from '../src/services/autoMl';
 import { parseTable } from '../src/services/csvTable';
-import type { AutoMlResponse } from '../src/services/phase2Api';
+import { AutoMlRequest, AutoMlResponse, phase2Api } from '../src/services/phase2Api';
 
-const setup = (s: Partial<MlSetup>): MlSetup => ({ target: 'y', features: [], task: 'auto', split: 'auto', group: '', ...s });
+const setup = (s: Partial<MlSetup>): MlSetup => ({ target: 'y', features: [], task: 'auto', split: 'auto', group: '', pastSteps: 0, onlyPast: false, ...s });
 
 describe('machine-learning request', () => {
   it('keeps text as written, gaps as null, and dates shared by several stations', () => {
@@ -38,8 +38,50 @@ describe('machine-learning request', () => {
 
 it('writes predictions as a safe CSV', () => {
   const result = {
-    test_predictions: [{ row: 1, date: '2020-01', actual: '=cmd()', predicted: 'a,b' }],
-    new_predictions: [{ row: 2, date: null, predicted: -1.5 }],
+    test_predictions: [{ row: 1, date: '2020-01', actual: '=cmd()', predicted: 'a,b', possible: ['a,b', 'c'], unfamiliar: true }],
+    new_predictions: [{ row: 2, date: null, predicted: -1.5, low: -2, high: -1, unfamiliar: false }],
   } as unknown as AutoMlResponse;
-  expect(predictionsCsv(result)).toBe('row,date,use,actual,predicted\n1,2020-01,test,\'=cmd(),"a,b"\n2,,blank target,,-1.5\n');
+  expect(predictionsCsv(result)).toBe('row,date,use,actual,predicted,range_low_90,range_high_90,possible_categories_90,unlike_training_data\n1,2020-01,test,\'=cmd(),"a,b",,,"a,b | c",yes\n2,,blank target,,-1.5,-2,-1,,no\n');
+});
+
+describe('running a model', () => {
+  const context = (signal = new AbortController().signal) => ({ signal, progress: vi.fn(async () => {}) });
+  const request = { target: 'y' } as AutoMlRequest;
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it('asks directly for a small table and in the background for a large one, surviving one lost answer', async () => {
+    vi.useFakeTimers();
+    const direct = vi.spyOn(phase2Api, 'runAutoMl').mockResolvedValue({ target: 'direct' } as AutoMlResponse);
+    vi.spyOn(phase2Api, 'startMlJob').mockResolvedValue('id');
+    const poll = vi.spyOn(phase2Api, 'mlJob')
+      .mockResolvedValueOnce({ state: 'running', progress: 0.4, message: 'Comparing models' })
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({ state: 'done', message: 'Done', result: { target: 'large' } as AutoMlResponse });
+    expect((await runMl(request, 100, context())).target).toBe('direct');
+    const c = context();
+    const running = runMl(request, 50_000, c);
+    await vi.advanceTimersByTimeAsync(7000);
+    expect((await running).target).toBe('large');
+    expect(c.progress).toHaveBeenCalledWith(0.4, 1, 'Comparing models...');
+    expect(direct).toHaveBeenCalledTimes(1);
+    expect(poll).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops the job on the server when cancelled, and reports a failed one', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(phase2Api, 'startMlJob').mockResolvedValue('id');
+    const poll = vi.spyOn(phase2Api, 'mlJob').mockResolvedValue({ state: 'running', message: '' });
+    const cancel = vi.spyOn(phase2Api, 'cancelMlJob').mockResolvedValue({ cancelled: true });
+    const stop = new AbortController();
+    const cancelled = expect(runMl(request, 50_000, context(stop.signal))).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(1000);
+    stop.abort();
+    await vi.advanceTimersByTimeAsync(2000);
+    await cancelled;
+    expect(cancel).toHaveBeenCalledWith('id');
+    poll.mockResolvedValue({ state: 'failed', message: 'Too few rows' });
+    const failed = expect(runMl(request, 50_000, context())).rejects.toThrow('Too few rows');
+    await vi.advanceTimersByTimeAsync(2500);
+    await failed;
+  });
 });

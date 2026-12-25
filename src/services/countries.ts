@@ -13,6 +13,8 @@ export interface Country {
   areaKm2: number;
   /** GeoJSON MultiPolygon coordinates, [lon, lat], largest polygon first. */
   polygons: number[][][][];
+  /** Origin of the outline when it is not the bundled country file. */
+  boundarySource?: string;
 }
 
 /** Part of one grid cell that lies inside a country. */

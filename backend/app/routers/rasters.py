@@ -50,6 +50,7 @@ from ..services.raster_inspection_service import (
     RasterInspectionResult,
     inspect_raster_from_file,
 )
+from ..services.raster.flood import map_flood
 from ..services.raster_service import (
     compute_dem_differencing,
     compute_dem_differencing_from_paths,
@@ -761,6 +762,36 @@ async def sar_change_upload(
     finally:
         cleanup_temp_file(b1_path)
         cleanup_temp_file(b2_path)
+
+
+@router.post("/flood")
+@limiter.limit(LIMIT_HEAVY)
+async def flood_map(
+    request: Request,
+    before_file: UploadFile = File(...),
+    during_file: UploadFile = File(...),
+    polarization: Literal["vh", "vv"] = Form(default="vh"),
+    boundary_db: Optional[float] = Form(default=None, ge=-35, le=-5),
+    input_units: Literal["auto", "linear", "db"] = Form(default="auto"),
+) -> dict:
+    """New flood and permanent water from a dry-season and a flood image."""
+    paths: list[Optional[str]] = [None, None]
+    try:
+        for i, file in enumerate((before_file, during_file)):
+            paths[i], _ = await read_checked_upload(file)
+            validate_upload_signature(paths[i], "geotiff")
+        return await run_heavy_task(
+            map_flood, (paths[0], paths[1]),
+            kwargs={"polarization": polarization, "boundary_db": boundary_db, "input_units": input_units},
+            timeout=RASTER_PROCESS_TIMEOUT,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except rasterio.errors.RasterioError as exc:
+        raise HTTPException(status_code=400, detail="One of the images could not be read as a GeoTIFF.") from exc
+    finally:
+        for path in paths:
+            cleanup_temp_file(path)
 
 
 @router.post("/asf-search")

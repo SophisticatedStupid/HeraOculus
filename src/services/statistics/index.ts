@@ -344,6 +344,7 @@ export function analyzeTrend(
   }
 
   const slopePerYear = olsSlope;
+  const slopeMargin = tCritical * slopeSE * 10;
   const slopePerDecade = olsSlope * 10;
   const totalDurationYears = times[n - 1] - times[0];
   const totalChange = slopePerYear * totalDurationYears;
@@ -384,13 +385,14 @@ export function analyzeTrend(
   }
 
   const dirText = direction === 'Increasing' ? 'upward (increasing)' : direction === 'Decreasing' ? 'downward (decreasing)' : 'flat';
-  const rateFmt = Math.abs(slopePerDecade).toFixed(2);
+  const digits = rateDigits(slopePerDecade);
+  const rateFmt = Math.abs(slopePerDecade).toFixed(digits);
   const testNote = mk.warnings ? ` Note: ${mk.warnings.join(' ')}` : '';
   const pFmt = p < 0.001 ? '< 0.001' : `= ${p.toFixed(3)}`;
 
   let plainEnglishVerdict = '';
   if (significanceLevel === 'Extremely Significant' || significanceLevel === 'Highly Significant' || significanceLevel === 'Significant') {
-    plainEnglishVerdict = `A statistically detectable monotonic ${dirText} trend was detected in ${variableName} for ${regionName}. Over the analysis period (${Math.round(totalDurationYears)} years), the estimated change is ${totalChange > 0 ? '+' : ''}${totalChange.toFixed(2)} ${unit} (rate of ${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p ${pFmt}, ${mk.label}). The standard error of that rate is ${(slopeSE * 10).toFixed(3)} ${unit}/decade, allowing for month-to-month persistence; treat the magnitude as an estimate with uncertainty, not an exact value. Statistical significance indicates the observed pattern is unlikely under a null hypothesis of no trend; it does not establish causality or identify a specific physical mechanism. Natural variability cannot be ruled out as a partial contributor.${testNote}`;
+    plainEnglishVerdict = `A statistically detectable monotonic ${dirText} trend was detected in ${variableName} for ${regionName}. Over the analysis period (${Math.round(totalDurationYears)} years), the estimated change is ${totalChange > 0 ? '+' : ''}${totalChange.toFixed(digits)} ${unit} (rate of ${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p ${pFmt}, ${mk.label}). The 95% range of that rate is ${(slopePerDecade - slopeMargin).toFixed(digits)} to ${(slopePerDecade + slopeMargin).toFixed(digits)} ${unit}/decade, allowing for month-to-month persistence. Statistical significance indicates the observed pattern is unlikely under a null hypothesis of no trend; it does not establish causality or identify a specific physical mechanism. Natural variability cannot be ruled out as a partial contributor.${testNote}`;
   } else if (significanceLevel === 'Marginally Significant') {
     plainEnglishVerdict = `A weak or emerging ${dirText} trend is visible (${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p = ${p.toFixed(3)}), but it falls slightly short of conventional 95% certainty (p < 0.05). The evidence is suggestive but not conclusive; additional observational years would help distinguish a directional signal from natural decadal variability.${testNote}`;
   } else {
@@ -409,10 +411,10 @@ export function analyzeTrend(
     endDate: points[totalSlots - 1].date,
     sampleCount: n,
     missingCount,
-    slopePerYear: +slopePerYear.toFixed(4),
-    slopePerDecade: +slopePerDecade.toFixed(3),
-    sensSlopePerDecade: +sensSlopePerDecade.toFixed(3),
-    totalChange: +totalChange.toFixed(3),
+    slopePerYear: +slopePerYear.toFixed(6),
+    slopePerDecade: +slopePerDecade.toFixed(5),
+    sensSlopePerDecade: +sensSlopePerDecade.toFixed(5),
+    totalChange: +totalChange.toFixed(5),
     percentChange: +percentChange.toFixed(2),
     direction,
     rSquared: +rSquared.toFixed(3),
@@ -420,6 +422,7 @@ export function analyzeTrend(
     olsIntercept: +olsIntercept.toFixed(3),
     standardError: +standardError.toFixed(3),
     slopeStandardErrorPerDecade: +(slopeSE * 10).toPrecision(4),
+    slopeRangePerDecade: [+(slopePerDecade - slopeMargin).toFixed(5), +(slopePerDecade + slopeMargin).toFixed(5)],
     lag1Autocorrelation: +lag1.toFixed(3),
     effectiveSampleSize: +nEff.toFixed(1),
     trendTestMethod: mk.label,
@@ -536,6 +539,9 @@ function buildExplanation(
   return parts.join(' ');
 }
 
+/** Decimals that keep small rates, such as those of NDVI, from being shown as zero. */
+export const rateDigits = (rate: number) => (Math.abs(rate) < 0.1 ? 3 : 2);
+
 /**
  * generateScientificImplication
  */
@@ -551,8 +557,11 @@ function generateScientificImplication(
     return `In ${regionName}, no statistically detectable directional trend was identified for this variable. This is not evidence of a static or unchanging system; it means the data do not show a clear monotonic pattern beyond natural variability. Physical processes may still be active, but the current record does not resolve a sustained directional change.`;
   }
 
-  const magnitude = Math.abs(ratePerDecade).toFixed(2);
+  const magnitude = Math.abs(ratePerDecade).toFixed(rateDigits(ratePerDecade));
   const dirWord = direction === 'Increasing' ? 'an increasing' : 'a decreasing';
+  if (significance === 'Marginally Significant') {
+    return `The data hint at ${dirWord} trend in ${regionName} (~${direction === 'Increasing' ? '+' : '-'}${magnitude} ${unit}/decade), but not clearly enough to call it detected. A longer record or a second dataset could settle it.`;
+  }
 
   switch (variableId) {
     case 'temp_air':
@@ -562,6 +571,7 @@ function generateScientificImplication(
         : `The data show ${dirWord} thermal trend (~${magnitude} ${unit}/decade cooling) in ${regionName}. Possible contributors include regional radiative anomalies, cloud-cover feedbacks, or aerosol effects; establishing causation requires further analysis.`;
 
     case 'precip':
+    case 'precip_sat':
       return direction === 'Increasing'
         ? `An increasing precipitation trend (~+${magnitude} ${unit}/decade) was detected in ${regionName}. This may be consistent with changes in regional moisture transport or circulation, but a monotonic trend alone does not identify the physical driver.`
         : `A decreasing precipitation trend (~${magnitude} ${unit}/decade) was detected in ${regionName}. This could relate to shifting moisture transport, circulation changes, or other factors; attributing the cause requires additional analysis.`;
@@ -668,6 +678,6 @@ function generateScientificImplication(
         : `An increasing EVI trend (~+${magnitude}/decade) was detected in ${regionName}, consistent with increased canopy greenness. Possible contributors include land management, climate, or recovery; attribution requires additional analysis.`;
 
     default:
-      return `A ${dirWord} trend was detected in ${regionName} (~${direction === 'Increasing' ? '+' : '-'}${magnitude} ${unit}/decade). The physical driver(s) cannot be determined from the trend test alone; attribution requires additional analysis.`;
+      return `${dirWord[0].toUpperCase()}${dirWord.slice(1)} trend was detected in ${regionName} (~${direction === 'Increasing' ? '+' : '-'}${magnitude} ${unit}/decade). The physical driver(s) cannot be determined from the trend test alone; attribution requires additional analysis.`;
   }
 }

@@ -23,6 +23,7 @@ import {
   Sparkles,
   Loader2
 } from 'lucide-react';
+import { rateDigits } from '../services/statistics';
 import { tokens, trendColor } from '../theme/tokens';
 
 ChartJS.register(
@@ -44,6 +45,9 @@ interface TimeSeriesChartProps {
   isLoading?: boolean;
   loadingMessage?: string | null;
   loadingElapsedSeconds?: number;
+  /** 0 to 1, or null while unknown. */
+  loadingFraction?: number | null;
+  onCancelLoading?: () => void;
 }
 
 const silver600Soft = `${tokens.silver600}73`; // ~45%
@@ -60,6 +64,8 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   isLoading = false,
   loadingMessage,
   loadingElapsedSeconds,
+  loadingFraction = null,
+  onCancelLoading,
 }) => {
   const chartRef = useRef<any>(null);
 
@@ -108,6 +114,12 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   const visibleCount = filteredPoints.length;
 
   const labels = filteredPoints.map(p => p.date);
+  // The trend is fitted to the anomalies. Over raw values it is drawn around their mean instead of around zero.
+  const trendOffset = React.useMemo(() => {
+    const normals = points.flatMap(p => (p.raw !== null && p.anomaly !== undefined ? [p.raw - p.anomaly] : []));
+    return normals.length ? normals.reduce((a, b) => a + b, 0) / normals.length : 0;
+  }, [points]);
+  const onAxis = (value: number | undefined) => (value === undefined ? null : value + (showAnomaly ? 0 : trendOffset));
   const trendStroke = stats.mkPValue < 0.05 ? tokens.gold400 : tokens.silver300;
   const trendDash = stats.mkPValue < 0.05 ? [] : [6, 4];
   const ciFill = stats.mkPValue < 0.05 ? 'rgba(212, 175, 55, 0.12)' : 'rgba(192, 192, 192, 0.12)';
@@ -167,8 +179,8 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   // 4. Linear Trend Line
   if (showTrend) {
     datasets.push({
-      label: `OLS Trend Line (${stats.slopePerDecade > 0 ? '+' : ''}${stats.slopePerDecade.toFixed(2)} ${variable.unit}/decade)`,
-      data: filteredPoints.map(p => p.trend),
+      label: `OLS Trend Line (${stats.slopePerDecade > 0 ? '+' : ''}${stats.slopePerDecade.toFixed(rateDigits(stats.slopePerDecade))} ${variable.unit}/decade)`,
+      data: filteredPoints.map(p => onAxis(p.trend)),
       borderColor: trendStroke,
       backgroundColor: 'transparent',
       borderWidth: 2.5,
@@ -183,7 +195,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   if (showCI && showTrend) {
     datasets.push({
       label: '95% CI Upper Bound',
-      data: filteredPoints.map(p => p.ciUpper),
+      data: filteredPoints.map(p => onAxis(p.ciUpper)),
       borderColor: 'transparent',
       backgroundColor: ciFill,
       fill: '+1', // fill down to the next dataset (CI Lower Bound)
@@ -195,7 +207,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
     // 6. 95% Confidence Interval Lower Bound
     datasets.push({
       label: '95% CI Lower Bound',
-      data: filteredPoints.map(p => p.ciLower),
+      data: filteredPoints.map(p => onAxis(p.ciLower)),
       borderColor: 'transparent',
       backgroundColor: 'transparent',
       fill: false,
@@ -243,7 +255,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             const label = context.dataset.label || '';
             const val = context.parsed.y;
             if (val === null || val === undefined) return '';
-            return ` ${label.split('(')[0].trim()}: ${val.toFixed(2)} ${variable.unit}`;
+            return ` ${label.split('(')[0].trim()}: ${val.toFixed(Math.abs(val) < 1 ? 3 : 2)} ${variable.unit}`;
           },
         },
       },
@@ -303,7 +315,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
               <span className="text-gold-400">{regionName}</span>
             </h3>
             {isLoading && (
-              <span className="inline-flex animate-pulse items-center gap-1.5 rounded-lg border border-gold-400/40 bg-ink-800 px-2.5 py-0.5 text-[11px] font-medium text-gold-300">
+              <span className="inline-flex animate-pulse items-center gap-1.5 rounded-lg border border-gold-400/40 bg-ink-800 px-2.5 py-0.5 text-xs font-medium text-gold-300">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 <span className="tabular-nums">
                   {loadingMessage || 'Fetching live feed...'}
@@ -318,7 +330,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             </span>
             {stats.provenance && (
               <span
-                className={`rounded-lg border border-ink-700 bg-ink-950 px-2 py-0.5 text-[10px] font-medium ${PROVENANCE_META[stats.provenance].colorClass}`}
+                className={`rounded-lg border border-ink-700 bg-ink-950 px-2 py-0.5 text-xs font-medium ${PROVENANCE_META[stats.provenance].colorClass}`}
                 title={stats.statusMessage || PROVENANCE_META[stats.provenance].description}
               >
                 {PROVENANCE_META[stats.provenance].icon}{' '}
@@ -326,7 +338,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
               </span>
             )}
             {(stats.missingCount ?? 0) > 0 && (
-              <span className="rounded-lg border border-gold-400/30 bg-ink-800 px-2 py-0.5 text-[10px] tabular-nums text-gold-300">
+              <span className="rounded-lg border border-gold-400/30 bg-ink-800 px-2 py-0.5 text-xs tabular-nums text-gold-300">
                 {stats.missingCount} missing / polar-night slots preserved
               </span>
             )}
@@ -462,16 +474,30 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
                 NASA/USGS remote servers are slicing multi-year satellite granules on the fly. This can take 10–25 seconds. Please wait while data is validated.
               </div>
             ) : (
-              <span className="mt-2 text-[11px] text-silver-500">
+              <span className="mt-2 text-xs text-silver-500">
                 Verifying live NASA feeds before rendering chart and statistical trends...
               </span>
             )}
 
             {loadingElapsedSeconds !== undefined && loadingElapsedSeconds > 0 && (
-              <div className="mt-2 text-[10px] text-silver-500">
+              <div className="mt-2 text-xs text-silver-500">
                 Elapsed:{' '}
                 <span className="tabular-nums font-semibold text-gold-300">{loadingElapsedSeconds}s</span>
               </div>
+            )}
+            {loadingFraction !== null && (
+              <div className="mt-3 h-1.5 w-56 overflow-hidden rounded-full bg-ink-800" role="progressbar" aria-valuenow={Math.round(loadingFraction * 100)}>
+                <div className="h-full rounded-full bg-gold-400 transition-[width]" style={{ width: `${Math.round(loadingFraction * 100)}%` }} />
+              </div>
+            )}
+            {onCancelLoading && (
+              <button
+                type="button"
+                onClick={onCancelLoading}
+                className="mt-3 rounded-lg border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs font-semibold text-silver-100 hover:bg-ink-800"
+              >
+                Cancel
+              </button>
             )}
           </div>
         )}

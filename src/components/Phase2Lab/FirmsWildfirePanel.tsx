@@ -68,7 +68,7 @@ export const FirmsWildfirePanel: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-        <label className="text-[11px] text-silver-300 space-y-1 lg:col-span-2">
+        <label className="text-xs text-silver-300 space-y-1 lg:col-span-2">
           <span className="block text-silver-500 font-semibold">Fire Regime / Region Preset</span>
           <select
             value={presetIdx}
@@ -83,7 +83,7 @@ export const FirmsWildfirePanel: React.FC = () => {
           </select>
         </label>
 
-        <label className="text-[11px] text-silver-300 space-y-1">
+        <label className="text-xs text-silver-300 space-y-1">
           <span className="block text-silver-500 font-semibold">FIRMS Instrument</span>
           <select
             value={source}
@@ -96,7 +96,7 @@ export const FirmsWildfirePanel: React.FC = () => {
           </select>
         </label>
 
-        <label className="text-[11px] text-silver-300 space-y-1">
+        <label className="text-xs text-silver-300 space-y-1">
           <span className="block text-silver-500 font-semibold">Lookback (Days)</span>
           <input
             type="number"
@@ -108,9 +108,9 @@ export const FirmsWildfirePanel: React.FC = () => {
           />
         </label>
 
-        <div className="text-[11px] text-silver-300 space-y-1">
+        <div className="text-xs text-silver-300 space-y-1">
           <span className="block text-silver-500 font-semibold">BBox [W, S, E, N]</span>
-          <div className="grid grid-cols-4 gap-1 text-[10px]">
+          <div className="grid grid-cols-4 gap-1 text-xs">
             {(['west', 'south', 'east', 'north'] as const).map((k) => (
               <input
                 key={k}
@@ -195,7 +195,7 @@ export const FirmsWildfirePanel: React.FC = () => {
                   options={{
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                    plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                     scales: {
                       x: { ticks: { color: CHART_AXIS_TICK }, grid: { display: false } },
                       y: { ticks: { color: CHART_AXIS_TICK }, grid: { color: CHART_GRID } },
@@ -227,7 +227,7 @@ export const FirmsWildfirePanel: React.FC = () => {
                   options={{
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                    plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                     scales: {
                       x: {
                         title: { display: true, text: 'Longitude (°E)', color: CHART_AXIS_TICK },
@@ -250,7 +250,7 @@ export const FirmsWildfirePanel: React.FC = () => {
             <div className="text-xs font-bold text-silver-100 mb-2">
               Detected Fire Hotspots ({res.hotspots.length} shown)
             </div>
-            <table className="w-full text-[11px] text-left">
+            <table className="w-full text-xs text-left">
               <thead>
                 <tr className="text-silver-500 border-b border-ink-700">
                   <th className="py-1.5 pr-3">Event / Detection</th>

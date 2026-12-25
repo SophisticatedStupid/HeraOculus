@@ -6,6 +6,10 @@ Order of work, and why it does not leak:
 2. Models are compared by cross-validation inside the training rows, with folds
    built the same way. All preprocessing is fitted inside each fold.
 3. Only the winner is scored on the test rows, once, next to a simple guess.
+4. Prediction ranges come from the errors of step 2 (split conformal prediction),
+   so they are not tuned on the test rows; how often they hold is reported.
+5. Rows unlike the training rows are flagged with the area of applicability of
+   Meyer & Pebesma (2021, doi:10.1111/2041-210X.13650).
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ from sklearn.model_selection import (
     StratifiedKFold,
     TimeSeriesSplit,
 )
+from sklearn.neighbors import NearestNeighbors
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -43,6 +48,10 @@ MAX_CLASSES = 20
 MIN_GROUPS = 5
 MIN_UNITS_FOR_INTERVAL = 8
 N_BOOTSTRAP = 1000
+COVERAGE = 0.9  # prediction ranges are meant to hold nine times out of ten
+MAX_LAG_STEPS = 12
+SPEED_ROWS = 5000  # rows used for importance and distances; more changes little and takes long
+LAST_VALUE = "The last known value"
 SEASON = ["season (sin)", "season (cos)"]
 SEASON_LABEL = "time of year"
 
@@ -57,13 +66,18 @@ SPLIT_TEXT = {
 # ---------------------------------------------------------------- models
 
 
+def _column_name(column: str, _level: Any) -> str:
+    """Every indicator column keeps the name of the column it came from."""
+    return column
+
+
 def _preprocess(numeric: list[str], categorical: list[str]) -> ColumnTransformer:
     return ColumnTransformer(
         [
             ("num", Pipeline([("fill", SimpleImputer(strategy="median", keep_empty_features=True)), ("scale", StandardScaler())]), numeric),
             (
                 "cat",
-                OneHotEncoder(handle_unknown="infrequent_if_exist", max_categories=20, sparse_output=False),
+                OneHotEncoder(handle_unknown="infrequent_if_exist", max_categories=20, sparse_output=False, feature_name_combiner=_column_name),
                 categorical,
             ),
         ]
@@ -107,7 +121,13 @@ class _SimpleGuess:
             self.monthly = {m: self._summary(y[month == m]) for m in np.unique(month)}
         return self
 
-    def predict(self, month: Optional[np.ndarray], n: int) -> np.ndarray:
+    def predict(self, month: Optional[np.ndarray], n: int, last: Optional[np.ndarray] = None) -> np.ndarray:
+        if last is not None:
+            usual = self.predict(month, n)
+            if self.classes is None:
+                return np.where(np.isnan(last), usual, last)
+            certain = (last[:, None] == self.classes[None, :]).astype(float)
+            return np.where(certain.sum(axis=1, keepdims=True) > 0, certain, usual)
         if not self.monthly or month is None:
             return np.array([self.overall] * n)
         return np.array([self.monthly.get(m, self.overall) for m in month])
@@ -145,6 +165,40 @@ def _detect_task(target: pd.Series) -> str:
 def _label(value: Any) -> str:
     """Class names as written: 1.0 in a numeric column was 1 in the file."""
     return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
+
+
+def _date_steps(when: pd.Series) -> tuple[np.ndarray, int, str]:
+    """Each date as a whole number, the usual distance between dates, and its unit."""
+    if (when.dt.day == 1).all():
+        number = (when.dt.year * 12 + when.dt.month - 1).to_numpy()
+        if (when.dt.month == when.dt.month.iloc[0]).all():
+            return number // 12, 1, "year"
+        unit = "month"
+    else:
+        number, unit = when.to_numpy().astype("datetime64[D]").astype(np.int64), "day"
+    gaps = np.diff(np.unique(number))
+    values, counts = np.unique(gaps, return_counts=True)
+    return number, int(values[counts.argmax()]), unit
+
+
+def _past_values(columns: dict[str, pd.Series], when: pd.Series, series: Optional[np.ndarray], lags: list[int]) -> tuple[pd.DataFrame, str]:
+    """Earlier values of each column, looked up by date so that a gap gives a blank and never a wrong row."""
+    number, step, unit = _date_steps(when)
+    names = series if series is not None else np.zeros(len(number), int)
+    index = pd.MultiIndex.from_arrays([names, number])
+    if index.duplicated().any():
+        raise ValueError(
+            "Several rows share a date, so it is unclear which row came before. Choose the column that names the station or place, "
+            "or switch past values off."
+        )
+    out = {}
+    for name, column in columns.items():
+        known = pd.Series(column.to_numpy(), index=index)
+        for lag in lags:
+            steps = lag * step
+            earlier = pd.MultiIndex.from_arrays([names, number - steps])
+            out[f"{name}, {steps} {unit}{'' if steps == 1 else 's'} earlier"] = known.reindex(earlier).to_numpy()
+    return pd.DataFrame(out), unit
 
 
 # ---------------------------------------------------------------- splitting
@@ -297,7 +351,11 @@ def run_auto_ml(
     task: str = "auto",
     split: str = "auto",
     use_season: bool = True,
+    past_steps: int = 0,
+    only_past: bool = False,
+    progress: Callable[[float, str], None] = lambda fraction, message: None,
 ) -> dict:
+    progress(0.02, "Preparing the table")
     if target not in columns:
         raise ValueError(f'The target column "{target}" is not in the data.')
     lengths = {len(v) for v in columns.values()} | ({len(dates)} if dates else set())
@@ -340,6 +398,36 @@ def run_auto_ml(
             angle = 2 * np.pi * (when.dt.day_of_year.to_numpy() - 1) / 365.25
             data[SEASON[0]], data[SEASON[1]] = np.sin(angle), np.cos(angle)
             numeric += SEASON
+
+    last_target = None
+    if only_past and past_steps < 1:
+        raise ValueError("A forecast needs at least one past value.")
+    if past_steps:
+        if when is None:
+            raise ValueError("Past values need a date column.")
+        if split in ("random", "spatial"):
+            raise ValueError("With past values, test on the latest dates or on whole groups. Neighbouring rows would give the answer away in any other split.")
+        steps = min(past_steps, MAX_LAG_STEPS)
+        lags = list(range(1, steps + 1)) if steps <= 3 else sorted({1, 2, 3, steps // 2, steps})
+        series = pd.factorize(pd.Series(columns[group], dtype=object).map(str))[0] if group else None
+        sources = {name: data[name] for name in numeric if name not in SEASON}
+        past, _ = _past_values({**sources, target: target_all}, when, series, lags)
+        if only_past:
+            numeric, categorical = [c for c in numeric if c in SEASON], []
+        for name in past:
+            known = past[name][labelled].dropna()
+            if known.nunique() < 2:
+                continue
+            data[name] = past[name]
+            (categorical if past[name].dtype == object else numeric).append(name)
+        # The first lag of the target is also the simplest forecast of all.
+        first = past.columns[len(sources) * len(lags)]
+        last_target = past[first]
+        if split == "auto":
+            split = "time"
+        notes.append(
+            f"Past values of {target} are real measurements, also in the test rows: the score is for forecasting one step ahead, not several."
+        )
     if not numeric and not categorical:
         raise ValueError("No usable predictor columns are left. Choose at least one column that varies.")
     used = numeric + categorical
@@ -424,6 +512,11 @@ def run_auto_ml(
     def predict(model: Pipeline, frame: pd.DataFrame) -> np.ndarray:
         return model.predict(frame) if classes is None else _probabilities(model, frame, classes)
 
+    last = None
+    if last_target is not None:
+        known = last_target[labelled].to_numpy()
+        last = known.astype(float) if classes is None else np.array(["" if v is None or v != v else _label(v) for v in known])
+
     def score(losses: list[np.ndarray]) -> tuple[float, float]:
         """Error over all folds, and how much it varies between folds."""
         root = np.sqrt if classes is None else (lambda v: v)
@@ -434,19 +527,27 @@ def run_auto_ml(
     guesses = {"The usual value": False}
     if months is not None:
         guesses["The usual value for the month"] = True
+    if last is not None:
+        guesses[LAST_VALUE] = months is not None
+    last_train = last[train] if last is not None else None
     for label, by_month in guesses.items():
         losses = []
         for tr, te in folds:
             guess = _SimpleGuess(classes, by_month).fit(y_train[tr], months_train[tr] if months_train is not None else None)
-            losses.append(_row_loss(y_train[te], guess.predict(months_train[te] if months_train is not None else None, len(te)), classes))
+            losses.append(_row_loss(y_train[te], guess.predict(months_train[te] if months_train is not None else None, len(te), last_train[te] if label == LAST_VALUE else None), classes))
         table.append({"name": label, "kind": "simple guess", "losses": losses})
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        for name in _models(task, len(train)):
+        held_out: dict[str, list] = {}
+        names = list(_models(task, len(train)))
+        for k, name in enumerate(names):
             losses = []
-            for tr, te in folds:
+            held_out[name] = []
+            for f, (tr, te) in enumerate(folds):
+                progress(0.05 + 0.6 * (k + f / len(folds)) / len(names), f"Comparing models: {name.lower()}")
                 model = build(name, len(tr)).fit(X_train.iloc[tr], y_train[tr])
-                losses.append(_row_loss(y_train[te], predict(model, X_train.iloc[te]), classes))
+                held_out[name].append((te, predict(model, X_train.iloc[te])))
+                losses.append(_row_loss(y_train[te], held_out[name][-1][1], classes))
             table.append({"name": name, "kind": "model", "losses": losses})
         for row in table:
             row["cv_error"], row["cv_spread"] = score(row.pop("losses"))
@@ -454,17 +555,19 @@ def run_auto_ml(
         base = min((r for r in table if r["kind"] == "simple guess"), key=lambda r: r["cv_error"])
 
         # The one and only look at the test rows
+        progress(0.68, "Training the winner and testing it once")
         final = build(best["name"], len(train)).fit(X_train, y_train)
         X_test, y_test, units_test = X.iloc[test], y[test], units[test]
         raw = predict(final, X_test)
     guess = _SimpleGuess(classes, guesses[base["name"]]).fit(y_train, months_train)
-    raw_base = guess.predict(months[test] if months is not None else None, len(test))
+    uses_last = base["name"] == LAST_VALUE
+    raw_base = guess.predict(months[test] if months is not None else None, len(test), last[test] if uses_last else None)
 
     # Dates close together are not independent evidence. How slowly the target drifts around the simple
     # guess is measured on the longer training record: a short test period alone would hide it.
     length = 1
     if split == "time":
-        expected = guess.predict(months_train, len(train))
+        expected = guess.predict(months_train, len(train), last_train if uses_last else None)
         drift = [y_train - expected] if classes is None else [(y_train == c) - expected[:, k] for k, c in enumerate(classes)]
         length = max(_block_length(_by_date(units_train, d)) for d in drift)
 
@@ -524,9 +627,37 @@ def run_auto_ml(
         cautions.append(f"The test rows hold only about {independent} independent pieces of information, too few for a trustworthy range or verdict.")
 
     # What the model relies on, measured on the test rows
+    progress(0.8, "Measuring what the model relies on")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         importance = _importance(final, X_test, y_test, classes, predict)
+
+    # How far off a single prediction can be, learned from the held-out training rows
+    margin = _margin(np.concatenate([_miss(y_train[te], p, classes) for te, p in held_out[best["name"]]]))
+    inside = _miss(y_test, raw, classes) <= margin
+    result["ranges"] = {
+        "target_pct": 100 * COVERAGE,
+        "margin": margin if classes is None else None,
+        "held_pct": 100 * float(inside.mean()),
+        "n_calibration": int(sum(len(te) for te, _ in held_out[best["name"]])),
+    }
+    if inside.mean() < COVERAGE - 0.1:
+        cautions.append(
+            f"The {100 * COVERAGE:.0f}% prediction ranges held for only {100 * inside.mean():.0f}% of the test rows, "
+            "so conditions there differ from the training rows. Treat the ranges as too narrow."
+        )
+
+    # Where the model has never seen anything similar
+    progress(0.9, "Checking where the model can be trusted")
+    trust = _Applicability(final, X_train, importance, folds)
+    unfamiliar = trust.is_outside(X_test)
+    loss_of = lambda rows: float((np.sqrt if classes is None else (lambda v: v))(_row_loss(y_test[rows], raw[rows], classes).mean())) if rows.any() else None  # noqa: E731
+    result["trust"] = {
+        "threshold": trust.threshold,
+        "test_outside_pct": 100 * float(unfamiliar.mean()),
+        "error_inside": loss_of(~unfamiliar),
+        "error_outside": loss_of(unfamiliar),
+    }
 
     copies = _copies_of_target(X_train, y_train, [c for c in numeric if c not in SEASON], categorical, task)
     if copies:
@@ -553,9 +684,11 @@ def run_auto_ml(
     if len(new_rows):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            answer = predict(build(best["name"], len(X)).fit(X, y), data.iloc[new_rows])
+            fresh = data.iloc[new_rows]
+            answer = predict(build(best["name"], len(X)).fit(X, y), fresh)
+            unknown = trust.is_outside(fresh)
         for k, row in enumerate(new_rows):
-            item = {"row": int(row) + 1, "date": dates[row] if dates else None}
+            item = {"row": int(row) + 1, "date": dates[row] if dates else None, "unfamiliar": bool(unknown[k]), **_range_of(answer[k], margin, classes)}
             if classes is None:
                 item["predicted"] = float(answer[k])
             else:
@@ -590,8 +723,10 @@ def run_auto_ml(
                 "date": dates[r] if dates else None,
                 "actual": float(a) if classes is None else str(a),
                 "predicted": float(p) if classes is None else str(p),
+                "unfamiliar": bool(u),
+                **_range_of(full, margin, classes),
             }
-            for r, a, p in zip(rows_in_file, y_test, predicted)
+            for r, a, p, u, full in zip(rows_in_file, y_test, predicted, unfamiliar, raw)
         ],
         "new_predictions": filled,
         "cautions": cautions,
@@ -600,12 +735,73 @@ def run_auto_ml(
     }
 
 
+def _miss(y: np.ndarray, predicted: np.ndarray, classes: Optional[np.ndarray]) -> np.ndarray:
+    """How wrong each prediction was: the distance, or the probability not given to the true class."""
+    if classes is None:
+        return np.abs(y - predicted)
+    return 1 - predicted[np.arange(len(y)), np.searchsorted(classes, y)]
+
+
+def _margin(misses: np.ndarray) -> float:
+    """Split-conformal quantile, with the small-sample correction (n + 1)."""
+    rank = int(np.ceil((len(misses) + 1) * COVERAGE))
+    return float(np.sort(misses)[min(rank, len(misses)) - 1])
+
+
+def _range_of(predicted: Any, margin: float, classes: Optional[np.ndarray]) -> dict:
+    if classes is None:
+        return {"low": float(predicted - margin), "high": float(predicted + margin)}
+    likely = [str(c) for c, p in zip(classes, predicted) if 1 - p <= margin]
+    return {"possible": likely or [str(classes[int(np.argmax(predicted))])]}
+
+
+class _Applicability:
+    """Distance to the nearest training row, with predictors weighted by importance and scaled by the
+    average distance between training rows. Beyond the largest usual distance between folds, the model
+    has seen nothing similar (Meyer & Pebesma 2021)."""
+
+    def __init__(self, model: Pipeline, X: pd.DataFrame, importance: list[dict], folds: list):
+        self.prepare = model.named_steps["prepare"]
+        rise = {r["feature"]: max(0.0, r["error_increase"]) for r in importance}
+        columns = [SEASON_LABEL if c in SEASON else c for c in self.prepare.transformers_[0][2]]
+        if categorical := self.prepare.transformers_[1][2]:
+            columns += list(self.prepare.named_transformers_["cat"].get_feature_names_out(categorical))
+        weights = np.array([rise.get(c, 0.0) for c in columns])
+        self.weights = weights if weights.sum() > 0 else np.ones(len(columns))
+        rng = np.random.default_rng(SEED)
+        keep = np.sort(rng.permutation(len(X))[:SPEED_ROWS])
+        points = self._points(X.iloc[keep])
+        pairs = rng.integers(0, len(points), (20_000, 2))
+        self.scale = float(np.linalg.norm(points[pairs[:, 0]] - points[pairs[:, 1]], axis=1).mean()) or 1.0
+        usual = []
+        position = np.full(len(X), -1)
+        position[keep] = np.arange(len(keep))
+        for tr, te in folds:
+            a, b = position[tr], position[te]
+            a, b = a[a >= 0], b[b >= 0]
+            if len(a) and len(b):
+                usual.append(NearestNeighbors(n_neighbors=1).fit(points[a]).kneighbors(points[b])[0][:, 0])
+        distances = np.concatenate(usual) / self.scale
+        low, high = np.percentile(distances, [25, 75])
+        self.threshold = float(min(distances.max(), high + 1.5 * (high - low)))
+        self.nearest = NearestNeighbors(n_neighbors=1).fit(points)
+
+    def _points(self, X: pd.DataFrame) -> np.ndarray:
+        return self.prepare.transform(X) * self.weights
+
+    def is_outside(self, X: pd.DataFrame) -> np.ndarray:
+        return self.nearest.kneighbors(self._points(X))[0][:, 0] / self.scale > self.threshold
+
+
 def _importance(model: Pipeline, X: pd.DataFrame, y: np.ndarray, classes: Optional[np.ndarray], predict: Callable) -> list[dict]:
     """Rise in test error when one predictor is shuffled. The two season columns move together."""
     root = np.sqrt if classes is None else (lambda v: v)
     error = lambda frame: float(root(_row_loss(y, predict(model, frame), classes).mean()))  # noqa: E731
-    before = error(X)
     rng = np.random.default_rng(SEED)
+    if len(X) > SPEED_ROWS:
+        keep = rng.permutation(len(X))[:SPEED_ROWS]
+        X, y = X.iloc[keep], y[keep]
+    before = error(X)
     names = [[c] for c in X.columns if c not in SEASON] + ([SEASON] if SEASON[0] in X.columns else [])
     out = []
     for group in names:

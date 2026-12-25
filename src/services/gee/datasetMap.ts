@@ -21,7 +21,7 @@ export type GeeGeometry =
   | { kind: 'bbox'; west: number; south: number; east: number; north: number }
   | { kind: 'polygon'; rings: number[][][] }
   /** A country: `name` and `areaKm2` describe it, `polygons` is its GeoJSON MultiPolygon. */
-  | { kind: 'country'; name: string; areaKm2: number; polygons: number[][][][] };
+  | { kind: 'country'; name: string; areaKm2: number; source: string; polygons: number[][][][] };
 
 export interface GeeDatasetConfig {
   variableId: VariableId;
@@ -156,6 +156,23 @@ export const GEE_DATASET_MAP: Record<VariableId, GeeDatasetConfig[]> = {
   /* ---------------------------------------------------------------- */
   /* Precipitation — CHIRPS (primary) + GPM IMERG                     */
   /* ---------------------------------------------------------------- */
+  precip_sat: [
+    {
+      variableId: 'precip_sat',
+      label: 'GPM IMERG Final V07 — Precipitation',
+      eeCollectionId: 'NASA/GPM_L3/IMERG_V07',
+      band: 'precipitation',
+      scale: 1,
+      offset: 0,
+      units: 'mm/hr',
+      nativeScaleMeters: 11132,
+      reducer: 'mean',
+      notes:
+        'Half-hourly, global 0.1°. Units mm/hr. Final-run products transitioned to V08 ' +
+        'after 2025-09-30; check provisional/permanent status for your date range.',
+      coverageNote: 'Global (90°S–90°N).',
+    },
+  ],
   precip: [
     {
       variableId: 'precip',

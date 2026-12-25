@@ -206,14 +206,37 @@ describe('change-points', () => {
     for (const c of ref.kolmogorov) expect(kolmogorovSurvival(c.x)).toBeCloseTo(c.sf, 10);
   });
 
-  it('gaps do not move the reported position, and persistence is flagged', () => {
+  it('gaps do not move the reported position, and persistence raises the p-value', () => {
     const x = Array.from({ length: 40 }, (_, i) => (i < 25 ? 0 : 10) + (i % 2));
     x[3] = NaN;
     x[10] = NaN;
     expect(pettittChangePoint(x).changePointIndex).toBe(25);
     expect(cusumChangePoint(x).changePointIndex).toBe(24);
     expect(pettittChangePoint(x).warnings).toBeUndefined();
-    expect(pettittChangePoint(monthlyAr1(normals(3), 10, 0.6)).warnings).toHaveLength(1);
+    const persistent = pettittChangePoint(monthlyAr1(normals(3), 10, 0.6));
+    expect(persistent.persistence).toBeGreaterThan(0.3);
+  });
+
+  it('a steady trend is not presented as a sudden shift', () => {
+    const next = normals(5);
+    const trend = Array.from({ length: 60 }, (_, i) => 0.1 * i + 0.5 * next());
+    const shift = Array.from({ length: 60 }, (_, i) => (i < 30 ? 0 : 4) + 0.5 * next());
+    for (const test of [pettittChangePoint, cusumChangePoint]) {
+      const r = test(trend);
+      expect(r.pValue >= 0.05 || r.warnings?.[0].includes('steady trend')).toBe(true);
+      expect(test(shift).pValue).toBeLessThan(0.001);
+      expect(test(shift).warnings).toBeUndefined();
+    }
+  });
+
+  it('a seasonal cycle does not hide or fake a shift', () => {
+    const next = normals(8);
+    const x = Array.from({ length: 240 }, (_, i) => 20 + 10 * Math.sin((2 * Math.PI * i) / 12) + (i < 120 ? 0 : 1.5) + next());
+    const r = pettittChangePoint(x, undefined, undefined, 12);
+    expect(Math.abs(r.changePointIndex - 120)).toBeLessThanOrEqual(6);
+    expect(r.pValue).toBeLessThan(0.01);
+    expect(r.shift).toBeCloseTo(1.5, 0);
+    expect(r.meanBefore).toBeGreaterThan(15); // still in the data's own units
   });
 
   it('diagnostics stay finite when values are missing', () => {

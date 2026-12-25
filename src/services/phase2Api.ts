@@ -64,6 +64,17 @@ export interface AutoMlRequest {
   group?: string;
   task: 'auto' | 'classification' | 'regression';
   split: 'auto' | 'time' | 'spatial' | 'group' | 'random';
+  /** Earlier values of every numeric column used as predictors, 0 to 12 steps back. */
+  past_steps?: number;
+  /** A real forecast: nothing from the same date is used. */
+  only_past?: boolean;
+}
+
+export interface MlJobState {
+  state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  progress?: number;
+  message: string;
+  result?: AutoMlResponse;
 }
 
 type Range = [number, number] | null;
@@ -72,6 +83,12 @@ export interface MlPrediction {
   row: number;
   date: string | null;
   predicted: number | string;
+  /** 90% prediction range (numbers), or the categories that cannot be ruled out. */
+  low?: number;
+  high?: number;
+  possible?: string[];
+  /** Unlike anything in the training rows. */
+  unfamiliar: boolean;
 }
 
 interface AutoMlCommon {
@@ -82,6 +99,8 @@ interface AutoMlCommon {
   n_train: number;
   n_test: number;
   error_name: string;
+  ranges: { target_pct: number; margin: number | null; held_pct: number; n_calibration: number };
+  trust: { threshold: number; test_outside_pct: number; error_inside: number | null; error_outside: number | null };
   models: { name: string; kind: 'model' | 'simple guess'; cv_error: number; cv_spread: number }[];
   best_model: string;
   baseline: string;
@@ -543,6 +562,23 @@ export interface DemDiffResponse {
   };
 }
 
+export interface FloodResponse {
+  polarization: 'vh' | 'vv';
+  boundary_db: number;
+  min_drop_db: number;
+  flood_km2: number;
+  /** With the water boundary 1 dB lower and higher. */
+  flood_range_km2: [number, number];
+  permanent_km2: number;
+  mapped_km2: number;
+  flood_pct: number;
+  no_data_pct: number;
+  cautions: string[];
+  picture: string;
+  bounds: [[number, number], [number, number]] | null;
+  geotiff: string | null;
+}
+
 export interface SarChangeResponse {
   provenance: BackendProvenance;
   label: string;
@@ -793,6 +829,21 @@ export const phase2Api = {
   runExtremeValue: (payload: ExtremeValueRequest) =>
     postJson<ExtremeValueResponse, ExtremeValueRequest>('/api/v1/stats/extreme-value', payload, 35000),
   runAutoMl: (payload: AutoMlRequest) => postJson<AutoMlResponse, AutoMlRequest>('/api/v1/ml/auto', payload, 130000),
+  /** Large tables: sent compressed, and answered later through mlJob. */
+  startMlJob: async (payload: AutoMlRequest): Promise<string> => {
+    const body = JSON.stringify(payload);
+    const canCompress = typeof CompressionStream !== 'undefined';
+    const packed = canCompress ? await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))).blob() : new Blob([body]);
+    if (packed.size > 4.4 * 1024 * 1024) throw new Error('This table is too large to send, even compressed. Use fewer rows or columns.');
+    const answer = await requestApi<{ job: string }>(
+      '/api/v1/ml/jobs',
+      { method: 'POST', body: packed, headers: { 'Content-Type': canCompress ? 'application/gzip' : 'application/json' } },
+      50000
+    );
+    return answer.job;
+  },
+  mlJob: (job: string) => requestApi<MlJobState>(`/api/v1/ml/jobs/${encodeURIComponent(job)}`, { method: 'GET' }, 25000),
+  cancelMlJob: (job: string) => requestApi<{ cancelled: boolean }>(`/api/v1/ml/jobs/${encodeURIComponent(job)}/cancel`, { method: 'POST' }, 10000),
   runSpatialFdr: (payload: SpatialFdrRequest) =>
     postJson<SpatialFdrResponse, SpatialFdrRequest>('/api/v1/stats/spatial-fdr', payload, 30000),
 
@@ -870,6 +921,13 @@ export const phase2Api = {
     fd.append('threshold_mode', opts.threshold_mode);
     fd.append('input_units', opts.input_units);
     return requestApi<SarChangeResponse>('/api/v1/rasters/sar-change/upload', { method: 'POST', body: fd }, 40000);
+  },
+  runFlood: (before: File, during: File, opts: { polarization: 'vh' | 'vv'; input_units: 'auto' | 'linear' | 'db'; boundary_db?: number }) => {
+    const fd = new FormData();
+    fd.append('before_file', before);
+    fd.append('during_file', during);
+    for (const [key, value] of Object.entries(opts)) if (value !== undefined) fd.append(key, String(value));
+    return requestApi<FloodResponse>('/api/v1/rasters/flood', { method: 'POST', body: fd }, 50000);
   },
   searchAsfSar: (payload: {
     lat: number;

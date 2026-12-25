@@ -1,5 +1,7 @@
 import React from 'react';
 import { EarthVariable, HotspotRegion, PROVENANCE_META, TimeSeriesPoint, TrendAnalysisResult } from '../types/earthScience';
+import { COUNTRY_SOURCE } from '../services/areas';
+import { rateDigits } from '../services/statistics';
 import { buildCitation, buildCsv } from '../services/exportDataset';
 import {
   X,
@@ -50,6 +52,8 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
         dataSource: {
           type: stats.provenance ?? 'unknown',
           name: stats.provenanceSource ?? null,
+          version: stats.dataVersion ?? null,
+          downloadedAt: stats.downloadedAt ?? null,
           isObservation: stats.provenance === 'satellite_observation' || stats.provenance === 'in_situ_gauge',
         },
         citation: citationText,
@@ -60,7 +64,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
           coordinates: region.coordinates,
           phenomenon: region.keyPhenomenon,
           wholeCountry: region.country
-            ? { id: region.country.id, areaKm2: region.country.areaKm2, boundary: 'Natural Earth 1:50m admin-0, version 5.1.1' }
+            ? { id: region.country.id, areaKm2: region.country.areaKm2, boundary: region.country.boundarySource ?? COUNTRY_SOURCE }
             : undefined,
         },
         variable: {
@@ -144,7 +148,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
             <span className="text-silver-500">Rate of change</span>
             <span className="tabular-nums font-semibold text-silver-100">
               {stats.slopePerDecade > 0 ? '+' : ''}
-              {stats.slopePerDecade.toFixed(2)} {variable.unit}/decade
+              {stats.slopePerDecade.toFixed(rateDigits(stats.slopePerDecade))} {variable.unit}/decade
             </span>
           </div>
           <div className="flex justify-between border-b border-ink-700 pb-2">
@@ -170,7 +174,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
           >
             <FileSpreadsheet className="w-6 h-6 text-silver-500 group-hover:scale-105 transition-transform mb-2" />
             <span className="text-xs font-semibold text-silver-100 block">Download CSV</span>
-            <span className="text-[10px] text-silver-500">Raw, anomaly & trend data</span>
+            <span className="text-xs text-silver-500">Raw, anomaly & trend data</span>
           </button>
 
           <button
@@ -180,7 +184,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
           >
             <FileText className="w-6 h-6 text-gold-400 group-hover:scale-105 transition-transform mb-2" />
             <span className="text-xs font-semibold text-silver-100 block">Download JSON</span>
-            <span className="text-[10px] text-silver-500">Structured statistical API payload</span>
+            <span className="text-xs text-silver-500">Structured statistical API payload</span>
           </button>
 
           <button
@@ -190,7 +194,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
           >
             <Printer className="w-6 h-6 text-silver-300 group-hover:scale-105 transition-transform mb-2" />
             <span className="text-xs font-semibold text-silver-100 block">Print / PDF report</span>
-            <span className="text-[10px] text-silver-500">Formatted dossier summary</span>
+            <span className="text-xs text-silver-500">Formatted dossier summary</span>
           </button>
         </div>
 
@@ -210,7 +214,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
               <span>{copiedCitation ? 'Copied to clipboard' : 'Copy citation'}</span>
             </button>
           </div>
-          <div className="p-3 bg-ink-950 rounded-xl border border-ink-700 text-[11px] text-silver-300 leading-relaxed">
+          <div className="p-3 bg-ink-950 rounded-xl border border-ink-700 text-xs text-silver-300 leading-relaxed">
             {citationText}
           </div>
         </div>

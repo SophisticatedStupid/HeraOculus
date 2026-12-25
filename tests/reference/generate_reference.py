@@ -22,7 +22,7 @@ import scipy
 import scipy.stats as st
 import statsmodels
 import statsmodels.api as sm
-from scipy.optimize import curve_fit
+from scipy.optimize import curve_fit, minimize
 from scipy.special import kolmogorov
 from statsmodels.formula.api import ols
 from statsmodels.stats.anova import anova_lm
@@ -291,6 +291,26 @@ for n, phi, slope, gaps in [(20, 0.5, 0.0, 0), (40, 0.6, 0.05, 0), (40, 0.0, 0.0
     z = (s - np.sign(s)) / np.sqrt(base * factor)
     out["ar1_trend"].append({"x": clean(x), "s": s, "rho": rho, "factor": float(factor), "exact_factor": float(exact / base),
                              "df": float(dof), "p": float(2 * st.t.sf(abs(z), dof))})
+
+# Drought indices: gamma (SPI) and generalized logistic (SPEI) distributions, and FAO-56 radiation.
+rng_climate = np.random.default_rng(77)
+_x = np.sort(rng_climate.gamma(1.7, 60, 45))
+_a, _, _b = st.gamma.fit(_x, floc=0)
+_q = [20.0, 60.0, 120.0, 300.0]
+out["spi_gamma"] = {"x": clean(_x), "q": _q, "cdf": [float(st.gamma.cdf(v, _a, scale=_b)) for v in _q]}
+_y = rng_climate.gamma(3, 40, 45) - 90
+_p = lmoments3.distr.glo.lmom_fit(_y)
+_q = [-60.0, 0.0, 60.0, 150.0]
+out["spei_logistic"] = {"x": clean(_y), "q": _q, "cdf": [float(lmoments3.distr.glo(**_p).cdf(v)) for v in _q]}
+# FAO Irrigation and Drainage Paper 56, example 8: 20 degrees S, 3 September, Ra = 32.2 MJ/m2/day
+out["fao56_radiation"] = {"latitude": -20, "day": 246, "ra": 32.2}
+_t = np.arange(45) / 45
+_e = st.genextreme.rvs(0.1, loc=38 + 1.2 * _t, scale=1.1, random_state=5)
+def _nll(p):
+    v = st.genextreme.logpdf(_e, -p[3], loc=p[0] + p[1] * _t, scale=np.exp(p[2]))
+    return np.inf if not np.isfinite(v).all() else -v.sum() + p[3] ** 2 / 0.08
+_f = min((minimize(_nll, [38, a, 0, -0.05], method="Nelder-Mead", options={"maxiter": 8000, "xatol": 1e-9, "fatol": 1e-11}) for a in (0, 1, 2)), key=lambda r: r.fun)
+out["gev_shift"] = {"x": clean(_e), "t": clean(_t), "params": [round(float(v), 3) for v in _f.x]}
 
 target = Path(__file__).with_name("statistics.json")
 if "--check" not in sys.argv:

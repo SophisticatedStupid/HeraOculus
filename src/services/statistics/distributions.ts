@@ -226,6 +226,15 @@ export function tQuantile(p: number, df: number): number {
   return t;
 }
 
+/** Inverse of the standard normal CDF, refined by Newton steps. */
+export function normalQuantile(p: number): number {
+  if (p <= 0) return -Infinity;
+  if (p >= 1) return Infinity;
+  let z = normalQuantileApprox(p);
+  for (let i = 0; i < 4; i++) z -= (normalCdf(z) - p) / (Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI));
+  return z;
+}
+
 /** t distribution PDF (for Newton-Raphson) */
 function tPDF(t: number, df: number): number {
   const lnCoef = lnGamma((df + 1) / 2) - 0.5 * Math.log(df * Math.PI) - lnGamma(df / 2);

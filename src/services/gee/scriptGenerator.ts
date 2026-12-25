@@ -184,7 +184,7 @@ function jsGeometry(geom: GeeGeometry): string {
 /** Text for the script header: a country's outline is far too long to repeat there. */
 function describeGeometry(geom: GeeGeometry): string {
   return geom.kind === 'country'
-    ? `${geom.name}, whole country (Natural Earth 1:50m boundary, simplified)`
+    ? `${geom.name}, whole area (${geom.source}, simplified)`
     : JSON.stringify(geom);
 }
 

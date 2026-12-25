@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterEach, afterAll, describe, expect, it } from 'vitest';
 import { analyzeTrend, processTimeSeries } from '../../src/services/statistics';
 import { shapiroWilkTest } from '../../src/services/statistics/anova';
 import { dagostinoTest, detectOutliers } from '../../src/services/statistics/diagnostics';
@@ -13,7 +13,13 @@ import {
   trendAcceleration,
 } from '../../src/services/statistics/timeseries';
 import { normalPValue } from '../../src/services/statistics/distributions';
+import { yearlyTrend } from '../../src/services/climate/trend';
+import { persistentCorrelation } from '../../src/services/climate/cycles';
+import { attribute } from '../../src/services/climate/attribution';
 import { ar1, Check, Kind, measure, toMarkdown } from './simulate';
+
+// The simulations never pause; without this, Vitest's 60 s message timeout fails the run.
+afterEach(() => new Promise<void>((resolve) => setTimeout(resolve)));
 
 type Next = () => number;
 const checks: Check[] = [];
@@ -96,16 +102,41 @@ describe('trend tests', () => {
     trendAcceleration(monthly(r, 20, 0.3), 12).isAccelerating);
 });
 
+describe('climate lab', () => {
+  for (const phi of [0, 0.5]) {
+    check('Yearly trend (climate lab)', `45 years, no trend, phi ${phi}`, 'false positives', [0.01, 0.08], 1500, r => yearlyTrend(ar1(r, 45, phi))!.p < 0.05);
+    check('Yearly trend 95% range', `45 years, trend 0.03 SD a year, phi ${phi}`, 'coverage', [0.92, 0.99], 1500, r => {
+      const t = yearlyTrend(ar1(r, 45, phi).map((e, i) => e + 0.03 * i))!;
+      return t.range[0] <= 0.3 && 0.3 <= t.range[1];
+    });
+    check('Climate cycle correlation', `45 years, no link, phi ${phi}`, 'false positives', FP, 2000, r =>
+      persistentCorrelation(ar1(r, 45, phi), ar1(r, 45, phi))!.p < 0.05);
+  }
+  const years = Array.from({ length: 45 }, (_, i) => 1981 + i);
+  const global = { source: '', downloadedAt: '', years: Array.from({ length: 49 }, (_, i) => 1977 + i), values: Array.from({ length: 49 }, (_, i) => 0.02 * i) };
+  const gumbel = (r: Next) => -Math.log(-Math.log(Math.min(1 - 1e-12, Math.max(1e-12, 1 - normalPValue(r()) ))));
+  check('Event attribution, change in intensity', '45 yearly maxima, true change 1.2 °C per °C', 'coverage', [0.88, 0.99], 200, r => {
+    const x = years.map((_, i) => 38 + 1.2 * 0.02 * i + 0.8 * gumbel(r));
+    const a = attribute('hot-day', years, x, global, { year: 2025, value: 40.5 }, { compareWith: 0, draws: 120 });
+    const truth = 1.2 * a.difference;
+    return a.intensity.range[0] <= truth && truth <= a.intensity.range[1];
+  });
+});
+
 describe('change-points', () => {
   const step = (x: number[], size: number) => x.map((v, i) => v + (i >= x.length / 2 ? size : 0));
   const methods = {
     Pettitt: (x: number[]) => pettittChangePoint(x).pValue < 0.05,
     CUSUM: (x: number[]) => cusumChangePoint(x).pValue < 0.05,
   };
+  check('Pettitt', '20 years monthly with a seasonal cycle, no change, phi 0.3', 'false positives', [0.01, 0.09], 400, r =>
+    pettittChangePoint(monthly(r, 20, 0.3), undefined, undefined, 12).pValue < 0.05);
   for (const [name, found] of Object.entries(methods)) {
     check(name, '50 independent values, no change', 'false positives', [0.01, 0.075], 1500, r => found(draw(r, 50)));
     check(name, '50 values, 1 SD step', 'power', [0.6, 1], 500, r => found(step(draw(r, 50), 1)));
-    check(name, '50 values, no change, phi 0.6', 'false positives', [0.2, 0.6], 500, r => found(ar1(r, 50, 0.6)));
+    check(name, '50 values, no change, phi 0.6', 'false positives', [0.01, 0.09], 1500, r => found(ar1(r, 50, 0.6)));
+    check(name, '100 values, no change, phi 0.8', 'false positives', [0.01, 0.09], 1500, r => found(ar1(r, 100, 0.8)));
+    check(name, '100 values, 1.5 SD step, phi 0.3', 'power', [0.8, 1], 500, r => found(step(ar1(r, 100, 0.3), 1.5)));
   }
 });
 

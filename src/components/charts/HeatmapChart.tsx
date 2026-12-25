@@ -69,7 +69,7 @@ export const HeatmapChart: React.FC<HeatmapChartProps> = ({
       }
 
       // Draw Row label
-      ctx.fillStyle = '#8A8A8A';
+      ctx.fillStyle = '#9A9A9A';
       ctx.font = '10px Inter, sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
@@ -93,7 +93,7 @@ export const HeatmapChart: React.FC<HeatmapChartProps> = ({
           <h4 className="text-xs font-semibold text-silver-300">
             {title}
           </h4>
-          <div className="flex items-center space-x-2 text-[10px] text-silver-500">
+          <div className="flex items-center space-x-2 text-xs text-silver-500">
             <span className="flex items-center space-x-1">
               <span className="w-2.5 h-2.5 rounded-sm bg-gold-400 inline-block"></span>
               <span>-1 (Neg)</span>

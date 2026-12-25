@@ -106,7 +106,7 @@ describe('country mean', () => {
   it('says so when a variable has no gridded source', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    const res = await fetchCountryMean(byId('BGD'), 'ndvi', range);
+    const res = await fetchCountryMean(byId('BGD'), 'evi', range);
     expect(res.points).toEqual([]);
     expect(res.statusMessage).toContain('not available for this variable');
     expect(fetchSpy).not.toHaveBeenCalled();

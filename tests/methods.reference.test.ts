@@ -135,7 +135,9 @@ describe('change-point', () => {
     const r = pettittChangePoint(ref.pettitt.x);
     expect(r.testStatistic).toBe(ref.pettitt.k);
     expect(r.changePointIndex).toBe(ref.pettitt.index);
-    close(r.pValue, ref.pettitt.p);
+    // The reference p-value assumes independence; the reported one widens the null by (1 + r) / (1 - r).
+    const factor = (1 + r.persistence!) / (1 - r.persistence!);
+    close(r.pValue, Math.min(1, 2 * (ref.pettitt.p / 2) ** (1 / factor)));
   });
 });
 
