@@ -90,11 +90,11 @@ export const HistogramChart: React.FC<HistogramChartProps> = ({
     scales: {
       x: {
         grid: { color: `${tokens.ink700}40` },
-        ticks: { color: tokens.silver500, font: { size: 10 }, maxRotation: 45 },
+        ticks: { color: tokens.silver500, font: { size: 12 }, maxRotation: 45 },
       },
       y: {
         grid: { color: `${tokens.ink700}40` },
-        ticks: { color: tokens.silver500, font: { size: 10 } },
+        ticks: { color: tokens.silver500, font: { size: 12 } },
       },
     },
   };

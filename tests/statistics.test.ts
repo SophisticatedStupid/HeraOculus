@@ -172,7 +172,9 @@ describe('analyzeTrend — reported uncertainty', () => {
     const naive = (r.standardError / Math.sqrt((r.sampleCount * years ** 2) / 12)) * 10;
     expect(r.slopeStandardErrorPerDecade!).toBeGreaterThan(1.4 * naive);
     expect(r.slopeStandardErrorPerDecade!).toBeLessThan(3 * naive);
-    expect(r.plainEnglishVerdict).toContain(`${r.slopeStandardErrorPerDecade!.toFixed(3)} °C/decade`);
+    const [low, high] = r.slopeRangePerDecade!;
+    expect(low).toBeLessThan(r.slopePerDecade - 1.9 * r.slopeStandardErrorPerDecade!);
+    expect(r.plainEnglishVerdict).toContain(`${low.toFixed(2)} to ${high.toFixed(2)} °C/decade`);
   });
 
   it('the seasonal test does not depend on the anomaly baseline', () => {

@@ -13,6 +13,9 @@ import {
   trendAcceleration,
 } from '../../src/services/statistics/timeseries';
 import { normalPValue } from '../../src/services/statistics/distributions';
+import { yearlyTrend } from '../../src/services/climate/trend';
+import { persistentCorrelation } from '../../src/services/climate/cycles';
+import { attribute } from '../../src/services/climate/attribution';
 import { ar1, Check, Kind, measure, toMarkdown } from './simulate';
 
 type Next = () => number;
@@ -94,6 +97,27 @@ describe('trend tests', () => {
   }
   check('Trend acceleration flag', '20 years monthly, no curvature, phi 0.3', 'false positives', [0.01, 0.1], 400, r =>
     trendAcceleration(monthly(r, 20, 0.3), 12).isAccelerating);
+});
+
+describe('climate lab', () => {
+  for (const phi of [0, 0.5]) {
+    check('Yearly trend (climate lab)', `45 years, no trend, phi ${phi}`, 'false positives', [0.01, 0.08], 1500, r => yearlyTrend(ar1(r, 45, phi))!.p < 0.05);
+    check('Yearly trend 95% range', `45 years, trend 0.03 SD a year, phi ${phi}`, 'coverage', [0.92, 0.99], 1500, r => {
+      const t = yearlyTrend(ar1(r, 45, phi).map((e, i) => e + 0.03 * i))!;
+      return t.range[0] <= 0.3 && 0.3 <= t.range[1];
+    });
+    check('Climate cycle correlation', `45 years, no link, phi ${phi}`, 'false positives', FP, 2000, r =>
+      persistentCorrelation(ar1(r, 45, phi), ar1(r, 45, phi))!.p < 0.05);
+  }
+  const years = Array.from({ length: 45 }, (_, i) => 1981 + i);
+  const global = { source: '', downloadedAt: '', years: Array.from({ length: 49 }, (_, i) => 1977 + i), values: Array.from({ length: 49 }, (_, i) => 0.02 * i) };
+  const gumbel = (r: Next) => -Math.log(-Math.log(Math.min(1 - 1e-12, Math.max(1e-12, 1 - normalPValue(r()) ))));
+  check('Event attribution, change in intensity', '45 yearly maxima, true change 1.2 °C per °C', 'coverage', [0.88, 0.99], 200, r => {
+    const x = years.map((_, i) => 38 + 1.2 * 0.02 * i + 0.8 * gumbel(r));
+    const a = attribute('hot-day', years, x, global, { year: 2025, value: 40.5 }, { compareWith: 0, draws: 120 });
+    const truth = 1.2 * a.difference;
+    return a.intensity.range[0] <= truth && truth <= a.intensity.range[1];
+  });
 });
 
 describe('change-points', () => {

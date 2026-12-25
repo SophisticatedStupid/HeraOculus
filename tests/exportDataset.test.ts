@@ -29,12 +29,18 @@ describe('exports say where the data came from', () => {
     expect(buildCitation(region, variable, withSource(undefined))).toMatch(/not recorded/);
   });
 
+  it('records the data version and the download date', () => {
+    const stats = { ...withSource('reanalysis_model', 'NASA POWER'), dataVersion: 'NASA POWER API v2.10.6 (MERRA2, POWER)', downloadedAt: '2026-12-25T10:00:00.000Z' };
+    expect(buildCitation(region, variable, stats)).toContain('NASA POWER API v2.10.6 (MERRA2, POWER), downloaded 2026-12-25');
+    expect(buildCsv(region, variable, points, stats).split('\n')[1]).toMatch(/NASA POWER API v2\.10\.6 \(MERRA2 POWER\),2026-12-25$/);
+  });
+
   it('labels every CSV row, and the file re-imports with gaps intact', () => {
     const gappy = points.map((p, i) => (i === 5 ? { ...p, raw: null } : p));
     const csv = buildCsv(region, variable, gappy, withSource('synthetic_demo', 'Demo, "quoted"'));
     const lines = csv.trim().split('\n');
-    expect(lines[0].endsWith('Data_Type,Data_Source')).toBe(true);
-    expect(lines.slice(1).every(l => l.endsWith('synthetic_demo,Demo quoted'))).toBe(true);
+    expect(lines[0].endsWith('Data_Type,Data_Source,Data_Version,Downloaded_On')).toBe(true);
+    expect(lines.slice(1).every(l => l.endsWith('synthetic_demo,Demo quoted,not stated by source,'))).toBe(true);
     const table = parseTable(csv);
     expect(table.rowCount).toBe(points.length);
     expect(table.time?.step).toBe('month');

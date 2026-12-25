@@ -19,7 +19,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export type AppMode = 'explorer' | 'detective' | 'contrast' | 'encyclopedia' | 'upload' | 'lab' | 'phase2' | 'interpolation' | 'imagery';
+export const APP_MODES = ['explorer', 'detective', 'contrast', 'encyclopedia', 'upload', 'lab', 'phase2', 'interpolation', 'imagery'] as const;
+export type AppMode = (typeof APP_MODES)[number];
 export type DataFeedSource = 'live' | 'calibrated' | 'csv' | 'satellite' | 'reanalysis';
 
 const DATA_FEED_META: Record<
@@ -142,7 +143,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="font-display text-xl font-semibold leading-none text-silver-100">
                 HeraOculus
               </span>
-              <span className="px-1.5 py-0.5 text-[10px] font-medium bg-ink-800 text-silver-300 rounded border border-ink-700">
+              <span className="px-1.5 py-0.5 text-xs font-medium bg-ink-800 text-silver-300 rounded border border-ink-700">
                 HeraOculus
               </span>
             </div>
@@ -159,7 +160,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <>
                 <Loader2 className="w-3.5 h-3.5 text-gold-300 animate-spin" />
                 <div>
-                  <span className="text-silver-500 text-[10px] block leading-none">Data feed</span>
+                  <span className="text-silver-500 text-xs block leading-none">Data feed</span>
                   <span className="font-semibold text-gold-300">Fetching live data…</span>
                 </div>
               </>
@@ -169,7 +170,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className={`w-3.5 h-3.5 ${feedMeta.colorClass} ${feedMeta.pulse ? 'motion-safe:animate-pulse' : ''}`}
                 />
                 <div>
-                  <span className="text-silver-500 text-[10px] block leading-none">Data feed</span>
+                  <span className="text-silver-500 text-xs block leading-none">Data feed</span>
                   <span className={`font-semibold ${feedMeta.colorClass}`}>{feedMeta.label}</span>
                 </div>
               </>
@@ -201,7 +202,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Desktop nav */}
-      <nav className="hidden md:flex max-w-7xl mx-auto mt-3 items-center gap-1 overflow-x-auto">
+      <nav className="hidden md:flex max-w-7xl mx-auto mt-3 flex-wrap items-center gap-x-1 gap-y-0.5">
         {navItems.map(({ mode, label, Icon }) => {
           const active = currentMode === mode;
           return (

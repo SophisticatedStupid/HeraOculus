@@ -131,7 +131,7 @@ export const InterpolationLab: React.FC<InterpolationLabProps> = ({ onClose }) =
                     isCompleted ? 'bg-gold-400' : 'bg-ink-800'
                   }`} />
                 )}
-                <span className="text-[10px] truncate w-16 text-center">{stageLabels[s]}</span>
+                <span className="text-xs truncate w-16 text-center">{stageLabels[s]}</span>
               </div>
             );
           })}

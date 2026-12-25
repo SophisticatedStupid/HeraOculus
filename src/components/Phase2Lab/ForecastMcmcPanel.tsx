@@ -156,11 +156,11 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                 {activeSeries.regionName}
               </span>
             )}
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded bg-ink-950 border border-ink-700 ${provMeta.colorClass}`}>
+            <span className={`text-xs font-bold px-2 py-0.5 rounded bg-ink-950 border border-ink-700 ${provMeta.colorClass}`}>
               {provMeta.icon} {provMeta.shortLabel}
             </span>
           </div>
-          <p className="text-[11px] text-silver-500 mt-1">
+          <p className="text-xs text-silver-500 mt-1">
             {activeSeries.dates[0]} to {activeSeries.dates[activeSeries.dates.length - 1]} &middot;{' '}
             {validCount} valid / {activeSeries.values.length} slots &middot; Unit: {activeSeries.unit || 'native'}
           </p>
@@ -237,7 +237,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
       {subEngine === 'sarima' && (
         <div className="space-y-4">
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Order Selection</span>
               <select
                 value={autoOrder ? 'auto' : 'manual'}
@@ -249,7 +249,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Horizon (steps)</span>
               <input
                 type="number"
@@ -261,7 +261,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               />
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Seasonal Period (s)</span>
               <input
                 type="number"
@@ -273,7 +273,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               />
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Holdout Backtest</span>
               <input
                 type="number"
@@ -286,7 +286,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
             </label>
 
             {!autoOrder && (
-              <label className="text-[11px] text-silver-300 space-y-1">
+              <label className="text-xs text-silver-300 space-y-1">
                 <span className="block text-silver-500 font-semibold">(p,d,q) / (P,D,Q)</span>
                 <div className="flex gap-1">
                   <input
@@ -438,7 +438,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                       responsive: true,
                       maintainAspectRatio: false,
                       interaction: { mode: 'index', intersect: false },
-                      plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                      plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                       scales: DARK_SCALES,
                     }}
                   />
@@ -475,7 +475,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                         options={{
                           responsive: true,
                           maintainAspectRatio: false,
-                          plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                          plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                           scales: DARK_SCALES,
                         }}
                       />
@@ -487,7 +487,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                   <div className="text-xs font-bold text-silver-100 mb-2">
                     Candidate SARIMA AIC / BIC Ranking &amp; Forecast Tail
                   </div>
-                  <table className="w-full text-[11px] text-left">
+                  <table className="w-full text-xs text-left">
                     <thead>
                       <tr className="text-silver-500 border-b border-ink-700">
                         <th className="py-1.5 pr-3">Model Spec</th>
@@ -528,7 +528,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
       {subEngine === 'mcmc' && (
         <div className="space-y-4">
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1 col-span-2 sm:col-span-2">
+            <label className="text-xs text-silver-300 space-y-1 col-span-2 sm:col-span-2">
               <span className="block text-silver-500 font-semibold">Hierarchical Model Specification</span>
               <select
                 value={mcmcModel}
@@ -540,7 +540,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Chains</span>
               <select
                 value={mcmcChains}
@@ -553,7 +553,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Draws / Chain</span>
               <select
                 value={mcmcDraws}
@@ -678,7 +678,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                       options={{
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                        plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                         scales: DARK_SCALES,
                       }}
                     />
@@ -708,7 +708,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                       options={{
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                        plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                         scales: DARK_SCALES,
                       }}
                     />
@@ -739,7 +739,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                       options={{
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                        plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                         scales: DARK_SCALES,
                       }}
                     />
@@ -750,7 +750,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                   <div className="text-xs font-bold text-silver-100 mb-2">
                     Posterior Parameter Summary &amp; Gelman-Rubin Convergence
                   </div>
-                  <table className="w-full text-[11px] text-left">
+                  <table className="w-full text-xs text-left">
                     <thead>
                       <tr className="text-silver-500 border-b border-ink-700">
                         <th className="py-1.5 pr-3">Parameter</th>
@@ -802,7 +802,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
       {subEngine === 'extremes' && (
         <div className="space-y-4">
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">EVT Framework</span>
               <select
                 value={evtMode}
@@ -814,7 +814,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               </select>
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">
                 Block length (values; blank = 1 year)
               </span>
@@ -832,7 +832,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
               />
             </label>
 
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">POT Threshold Quantile</span>
               <input
                 type="number"
@@ -856,7 +856,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
             </button>
 
             {evtMode === 'gpd_pot' && (
-              <label className="col-span-2 sm:col-span-4 flex items-start gap-2 text-[11px] text-silver-300 cursor-pointer">
+              <label className="col-span-2 sm:col-span-4 flex items-start gap-2 text-xs text-silver-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={decluster}
@@ -963,7 +963,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                       options={{
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                        plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                         scales: {
                           x: {
                             type: 'logarithmic',
@@ -982,7 +982,7 @@ export const ForecastMcmcPanel: React.FC<ForecastMcmcPanelProps> = ({
                   <div className="text-xs font-bold text-silver-100 mb-2">
                     Projected Extremes by Return Period
                   </div>
-                  <table className="w-full text-[11px] text-left">
+                  <table className="w-full text-xs text-left">
                     <thead>
                       <tr className="text-silver-500 border-b border-ink-700">
                         <th className="py-1.5 pr-3">Return Period (T)</th>

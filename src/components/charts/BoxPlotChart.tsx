@@ -91,7 +91,7 @@ export const BoxPlotChart: React.FC<BoxPlotChartProps> = ({
             <div key={i} className="space-y-1">
               <div className="flex justify-between text-xs text-silver-500">
                 <span className="font-medium text-silver-100">{box.label}</span>
-                <span className="tabular-nums text-[11px]">
+                <span className="tabular-nums text-xs">
                   Med: {box.median.toFixed(2)} | IQR: {(box.q3 - box.q1).toFixed(2)}
                 </span>
               </div>
@@ -145,7 +145,7 @@ export const BoxPlotChart: React.FC<BoxPlotChartProps> = ({
               </div>
 
               {/* Numeric labels beneath */}
-              <div className="flex justify-between px-1 text-[10px] tabular-nums text-silver-500">
+              <div className="flex justify-between px-1 text-xs tabular-nums text-silver-500">
                 <span>Min: {box.min.toFixed(1)}</span>
                 <span>Q1: {box.q1.toFixed(1)}</span>
                 <span>Q3: {box.q3.toFixed(1)}</span>

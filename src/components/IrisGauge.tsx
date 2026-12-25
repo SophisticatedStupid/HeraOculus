@@ -46,8 +46,8 @@ export const IrisGauge: React.FC<IrisGaugeProps> = ({ pValue, direction, size = 
   const innerR = outerR * (1 - open * 0.72);
   const irisR = outerR * 0.3;
 
-  const strokeColor = sig ? '#D4AF37' : '#5E5E5E';
-  const innerColor = sig ? '#F0D58A' : '#5E5E5E';
+  const strokeColor = sig ? '#D4AF37' : '#808080';
+  const innerColor = sig ? '#F0D58A' : '#808080';
 
   const pLabel = pValue < 0.001 ? '<0.001' : pValue.toFixed(3);
 

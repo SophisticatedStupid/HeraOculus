@@ -62,7 +62,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
   return (
     <div className="space-y-4">
       {/* Core trend metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {/* Rate of change */}
         <div className="bg-ink-900 rounded-2xl border border-ink-700 p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
@@ -82,13 +82,14 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
               </span>
               <span className="text-xs text-silver-500 font-medium">{stats.unit}/decade</span>
             </div>
-            <p className="text-[11px] text-silver-500 tabular-nums mt-0.5">
-              Annual: {stats.slopePerYear > 0 ? '+' : ''}
-              {stats.slopePerYear.toFixed(3)} {stats.unit}/yr
+            <p className="text-xs text-silver-500 tabular-nums mt-0.5">
+              {stats.slopeRangePerDecade
+                ? `95% range: ${stats.slopeRangePerDecade.map((v) => (v > 0 ? '+' : '') + v.toFixed(2)).join(' to ')}`
+                : `Annual: ${stats.slopePerYear.toFixed(3)} ${stats.unit}/yr`}
             </p>
           </div>
 
-          <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-[11px]">
+          <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-xs">
             <span className="text-silver-500">Theil–Sen slope</span>
             <span className="tabular-nums text-gold-400 font-semibold">
               {stats.sensSlopePerDecade > 0 ? '+' : ''}
@@ -114,8 +115,9 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
               </span>
               <span className="text-xs text-silver-500 font-medium">{stats.unit}</span>
             </div>
-            <p className="text-[11px] text-silver-500 mt-0.5 flex items-center space-x-1">
-              <span>Total departure:</span>
+            {/* A percentage of a Celsius value has no meaning: 0 °C is not "no temperature". */}
+            {stats.unit !== '°C' && <p className="text-xs text-silver-500 mt-0.5 flex items-center space-x-1">
+              <span>Share of the mean:</span>
               <strong
                 className={`tabular-nums ${
                   stats.percentChange >= 0 ? 'text-gold-400' : 'text-silver-500'
@@ -124,26 +126,26 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
                 {stats.percentChange >= 0 ? '+' : ''}
                 {stats.percentChange.toFixed(1)}%
               </strong>
-            </p>
+            </p>}
           </div>
 
-          <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-[11px]">
+          <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-xs">
             <span className="text-silver-500">Baseline window</span>
             <span className="tabular-nums text-silver-300 text-right">
               {stats.startDate} → {stats.endDate}
             </span>
           </div>
           {(stats.requestedRange || stats.actualRange) && (
-            <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-[11px]">
+            <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-xs">
               <span className="text-silver-500">Time range</span>
               <span className="tabular-nums text-silver-300 text-right">
-                {stats.requestedRange ? `Req: ${stats.requestedRange}` : ''}
+                {stats.requestedRange ? `Requested: ${stats.requestedRange}. ` : ''}
                 {stats.actualRange ? `Actual: ${stats.actualRange}` : ''}
               </span>
             </div>
           )}
           {stats.latestValidObservation && (
-            <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-[11px]">
+            <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-xs">
               <span className="text-silver-500">Latest valid observation</span>
               <span className="tabular-nums text-silver-300 text-right">
                 {stats.latestValidObservation}
@@ -169,7 +171,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
                   {stats.mkZ.toFixed(2)}
                 </span>
               </div>
-              <p className="text-[11px] text-silver-500 mt-0.5 tabular-nums">
+              <p className="text-xs text-silver-500 mt-0.5 tabular-nums">
                 Kendall τ = {stats.mkTau > 0 ? '+' : ''}
                 {stats.mkTau.toFixed(3)}
               </p>
@@ -187,7 +189,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
             />
           </div>
 
-          <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-[11px]">
+          <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-xs">
             <span className="text-silver-500">p-value</span>
             <span className="tabular-nums text-silver-100 font-semibold">
               {stats.mkPValue < 0.001 ? '< 0.001 (***)' : `= ${stats.mkPValue.toFixed(4)}`}
@@ -210,13 +212,13 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
                 R² = {stats.rSquared.toFixed(3)}
               </span>
             </div>
-            <p className="text-[11px] text-silver-500 mt-0.5 tabular-nums">
+            <p className="text-xs text-silver-500 mt-0.5 tabular-nums">
               t-stat = {stats.tStatistic.toFixed(2)} (p{' '}
               {stats.tPValue < 0.001 ? '< 0.001' : `= ${stats.tPValue.toFixed(3)}`})
             </p>
           </div>
 
-          <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-[11px]">
+          <div className="pt-2 border-t border-ink-700 flex items-center justify-between text-xs">
             <span className="text-silver-500">Slope std error</span>
             <span className="tabular-nums text-silver-300">
               ±{Number((stats.slopeStandardErrorPerDecade ?? 0).toPrecision(2))} {stats.unit}/dec
@@ -233,7 +235,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
             <SignificanceBadge stats={stats} />
             {stats.provenance && ProvenanceIcon && (
               <span
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-medium border border-ink-700 bg-ink-950 ${PROVENANCE_COLORS[stats.provenance]}`}
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-medium border border-ink-700 bg-ink-950 ${PROVENANCE_COLORS[stats.provenance]}`}
               >
                 <ProvenanceIcon className="w-3 h-3" />
                 {PROVENANCE_META[stats.provenance].label}
@@ -244,7 +246,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
             {stats.plainEnglishVerdict}
           </p>
           {stats.statusMessage && (
-            <p className="text-[11px] text-silver-500">
+            <p className="text-xs text-silver-500">
               Source{stats.provenanceSource ? ` (${stats.provenanceSource})` : ''}:{' '}
               {stats.statusMessage}
             </p>
@@ -252,7 +254,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
         </div>
 
         <div className="w-full md:w-auto p-3 rounded-xl bg-ink-950 border border-ink-700 text-xs shrink-0 space-y-1">
-          <span className="text-[10px] text-silver-500 font-medium block">Sampling integrity</span>
+          <span className="text-xs text-silver-500 font-medium block">Sampling integrity</span>
           <div className="flex items-center justify-between md:justify-start space-x-3 text-silver-300 tabular-nums">
             <span>
               N = <strong className="text-silver-100">{stats.sampleCount}</strong> valid

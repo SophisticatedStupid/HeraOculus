@@ -204,7 +204,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
       {subTab === 'vertical' && (
         <div className="space-y-4">
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Satellite / Reanalysis</span>
               <select
                 value={vpProduct}
@@ -215,7 +215,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 <option value="MERRA2_M2IMNPASM">MERRA-2 Pressure (M2IMNPASM)</option>
               </select>
             </label>
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Latitude (°)</span>
               <input
                 type="number"
@@ -224,7 +224,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
               />
             </label>
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Longitude (°)</span>
               <input
                 type="number"
@@ -276,7 +276,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                         plugins: { legend: { display: false } },
                         scales: {
                           x: { ticks: { color: CHART_AXIS_TICK }, grid: { color: CHART_GRID } },
-                          y: { ticks: { color: CHART_AXIS_LABEL, font: { size: 10 } }, grid: { display: false } },
+                          y: { ticks: { color: CHART_AXIS_LABEL, font: { size: 12 } }, grid: { display: false } },
                         },
                       }}
                     />
@@ -287,7 +287,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                   <div className="text-xs font-bold text-silver-100">
                     Pressure Level Summary &amp; Live NASA CMR Granules
                   </div>
-                  <table className="w-full text-[11px] text-left">
+                  <table className="w-full text-xs text-left">
                     <thead>
                       <tr className="text-silver-500 border-b border-ink-700">
                         <th className="py-1 pr-2">Level</th>
@@ -316,7 +316,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                   </table>
 
                   {vpRes.cmr_granules.length > 0 && (
-                    <div className="pt-2 border-t border-ink-700 text-[10px] space-y-1">
+                    <div className="pt-2 border-t border-ink-700 text-xs space-y-1">
                       <div className="font-bold text-silver-300">
                         Matching Live NASA CMR Granules ({vpRes.cmr_granules.length}):
                       </div>
@@ -350,7 +350,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
       {subTab === 'trace' && (
         <div className="space-y-4">
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Trace Gas Species</span>
               <select
                 value={gas}
@@ -363,7 +363,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 <option value="SO2">SO₂ Volcanic/Industrial</option>
               </select>
             </label>
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Latitude (°)</span>
               <input
                 type="number"
@@ -373,7 +373,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
               />
             </label>
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Longitude (°)</span>
               <input
                 type="number"
@@ -424,7 +424,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                         provenanceTier: gasRes.provenance.tier,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold-400/80 hover:bg-gold-400 text-[11px] font-bold text-silver-100 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold-400/80 hover:bg-gold-400 text-xs font-bold text-silver-100 cursor-pointer"
                   >
                     Send to SARIMA / Bayesian MCMC
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -448,7 +448,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                     options={{
                       responsive: true,
                       maintainAspectRatio: false,
-                      plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                      plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                       scales: {
                         x: { ticks: { color: CHART_AXIS_TICK, maxTicksLimit: 10 }, grid: { display: false } },
                         y: { ticks: { color: CHART_AXIS_TICK }, grid: { color: CHART_GRID } },
@@ -473,7 +473,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 <div className="text-xs font-bold text-silver-100">
                   Server-Side NASA NetCDF4 / HDF5 Xarray Inspector (.nc, .nc4, .h5)
                 </div>
-                <p className="text-[11px] text-silver-500">
+                <p className="text-xs text-silver-500">
                   Upload any gridded climate or satellite product; inspect variables &amp; extract 1D time-series or 3D cubes directly into SARIMA, MCMC &amp; Spatial FDR.
                 </p>
               </div>
@@ -490,7 +490,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
 
             {ncInspect && (
               <div className="pt-3 border-t border-ink-700 space-y-3">
-                <div className="flex flex-wrap gap-2 text-[11px] text-silver-300">
+                <div className="flex flex-wrap gap-2 text-xs text-silver-300">
                   <span className="px-2 py-0.5 rounded bg-ink-950 border border-ink-700">
                     File: {ncInspect.filename}
                   </span>
@@ -502,7 +502,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-                  <label className="text-[11px] text-silver-300 space-y-1 lg:col-span-2">
+                  <label className="text-xs text-silver-300 space-y-1 lg:col-span-2">
                     <span className="block text-silver-500 font-semibold">Variable to Extract</span>
                     <select
                       value={selectedVar}
@@ -517,7 +517,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                     </select>
                   </label>
 
-                  <label className="text-[11px] text-silver-300 space-y-1">
+                  <label className="text-xs text-silver-300 space-y-1">
                     <span className="block text-silver-500 font-semibold">Target Lat (opt)</span>
                     <input
                       type="text"
@@ -529,7 +529,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                     />
                   </label>
 
-                  <label className="text-[11px] text-silver-300 space-y-1">
+                  <label className="text-xs text-silver-300 space-y-1">
                     <span className="block text-silver-500 font-semibold">Spatial Reduction</span>
                     <select
                       value={spatialMean ? 'mean' : 'point'}
@@ -542,7 +542,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                   </label>
 
                   {!spatialMean && (
-                    <label className="text-[11px] text-silver-300 space-y-1">
+                    <label className="text-xs text-silver-300 space-y-1">
                       <span className="block text-silver-500 font-semibold">Target Lon (opt)</span>
                       <input
                         type="text"
@@ -587,7 +587,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                           provenanceTier: 'user_upload',
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold-400 hover:bg-gold-400 text-[11px] font-bold text-silver-100 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold-400 hover:bg-gold-400 text-xs font-bold text-silver-100 cursor-pointer"
                     >
                       Run SARIMA / MCMC <ArrowRight className="w-3.5 h-3.5" />
                     </button>
@@ -599,7 +599,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                             cube: ncExtract.spatial_cube!,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold-400 hover:bg-gold-400 text-[11px] font-bold text-silver-100 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold-400 hover:bg-gold-400 text-xs font-bold text-silver-100 cursor-pointer"
                       >
                         <Grid className="w-3.5 h-3.5" />
                         Run Spatial FDR on 3D Cube
@@ -624,7 +624,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                     options={{
                       responsive: true,
                       maintainAspectRatio: false,
-                      plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } } },
+                      plugins: { legend: { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } } },
                       scales: {
                         x: { ticks: { color: CHART_AXIS_TICK, maxTicksLimit: 10 }, grid: { display: false } },
                         y: { ticks: { color: CHART_AXIS_TICK }, grid: { color: CHART_GRID } },
@@ -650,7 +650,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
           </InfoBanner>
 
           <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Product ID</span>
               <input
                 type="text"
@@ -659,7 +659,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
               />
             </label>
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Science Layer</span>
               <input
                 type="text"
@@ -668,7 +668,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
               />
             </label>
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Lat</span>
               <input
                 type="number"
@@ -678,7 +678,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
               />
             </label>
-            <label className="text-[11px] text-silver-300 space-y-1">
+            <label className="text-xs text-silver-300 space-y-1">
               <span className="block text-silver-500 font-semibold">Lon</span>
               <input
                 type="number"
@@ -702,7 +702,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
             <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 space-y-2 text-xs">
               <div className="flex items-center gap-2">
                 <span
-                  className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                  className={`px-2 py-0.5 rounded font-bold text-xs ${
                     appRes.status === 'submitted'
                       ? 'bg-gold-400/20 text-silver-300 border border-gold-400/40'
                       : 'bg-gold-400/20 text-gold-300 border border-gold-400/40'
@@ -712,7 +712,7 @@ export const AtmosphereNetcdfPanel: React.FC<AtmosphereNetcdfPanelProps> = ({
                 </span>
                 <span className="text-silver-100">{appRes.message}</span>
               </div>
-              <pre className="p-3 rounded-xl bg-ink-950 border border-ink-700 text-[11px] text-gold-400 overflow-x-auto">
+              <pre className="p-3 rounded-xl bg-ink-950 border border-ink-700 text-xs text-gold-400 overflow-x-auto">
                 {JSON.stringify(appRes.appeears_response ?? appRes.task_payload, null, 2)}
               </pre>
             </div>

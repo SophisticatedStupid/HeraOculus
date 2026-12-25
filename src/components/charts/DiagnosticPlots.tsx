@@ -119,14 +119,14 @@ export const DiagnosticPlots: React.FC<DiagnosticPlotsProps> = ({
     plugins: { legend: { display: false } },
     scales: {
       x: {
-        title: { display: true, text: xLabel, color: '#8A8A8A', font: { size: 10 } },
+        title: { display: true, text: xLabel, color: '#9A9A9A', font: { size: 12 } },
         grid: { color: 'rgba(242, 242, 242,0.05)' },
-        ticks: { color: '#8A8A8A', font: { size: 9 } },
+        ticks: { color: '#9A9A9A', font: { size: 12 } },
       },
       y: {
-        title: { display: true, text: yLabel, color: '#8A8A8A', font: { size: 10 } },
+        title: { display: true, text: yLabel, color: '#9A9A9A', font: { size: 12 } },
         grid: { color: 'rgba(242, 242, 242,0.05)' },
-        ticks: { color: '#8A8A8A', font: { size: 9 } },
+        ticks: { color: '#9A9A9A', font: { size: 12 } },
       },
     },
   });
@@ -160,8 +160,8 @@ export const DiagnosticPlots: React.FC<DiagnosticPlotsProps> = ({
               maintainAspectRatio: false,
               plugins: { legend: { display: false } },
               scales: {
-                x: { ticks: { color: '#8A8A8A', font: { size: 9 } }, grid: { display: false } },
-                y: { min: -1, max: 1, ticks: { color: '#8A8A8A', font: { size: 9 } }, grid: { color: 'rgba(242, 242, 242,0.05)' } },
+                x: { ticks: { color: '#9A9A9A', font: { size: 12 } }, grid: { display: false } },
+                y: { min: -1, max: 1, ticks: { color: '#9A9A9A', font: { size: 12 } }, grid: { color: 'rgba(242, 242, 242,0.05)' } },
               },
             }}
           />

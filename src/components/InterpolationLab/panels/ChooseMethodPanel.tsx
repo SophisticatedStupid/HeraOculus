@@ -56,7 +56,7 @@ export function ChooseMethodPanel({
             </div>
             <div className="text-xs font-semibold text-center">{m.label}</div>
             {!m.compatible && (
-              <div className="mt-1 text-[10px] text-red-400">Incompatible</div>
+              <div className="mt-1 text-xs text-red-400">Incompatible</div>
             )}
           </button>
         ))}

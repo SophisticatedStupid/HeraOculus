@@ -203,7 +203,7 @@ export const VariableEncyclopedia: React.FC = () => {
       <div className="bg-ink-900 rounded-2xl border border-ink-700/40 p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gold-400 text-ink-950 flex items-center space-x-1">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-gold-400 text-ink-950 flex items-center space-x-1">
               <BookOpen className="w-3 h-3" />
               <span>Reference Field Guide</span>
             </span>
@@ -288,7 +288,7 @@ export const VariableEncyclopedia: React.FC = () => {
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-silver-100">{variable.name}</h4>
-                      <span className="text-[11px] text-gold-400">{variable.category} System</span>
+                      <span className="text-xs text-gold-400">{variable.category} System</span>
                     </div>
                   </div>
                   <span className=" text-xs px-2 py-1 rounded bg-ink-950 text-gold-400 border border-ink-700">
@@ -348,14 +348,14 @@ export const VariableEncyclopedia: React.FC = () => {
                       <h4 className="text-sm font-bold text-silver-100 flex items-center space-x-1.5">
                         <span>{mission.name}</span>
                       </h4>
-                      <div className="flex items-center space-x-2 text-[11px] mt-0.5">
+                      <div className="flex items-center space-x-2 text-xs mt-0.5">
                         <span className="font-bold text-gold-400">{mission.acronym}</span>
                         <span>•</span>
                         <span className="text-silver-500">{mission.agency}</span>
                       </div>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-ink-800 text-silver-500 border border-ink-700">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-ink-800 text-silver-500 border border-ink-700">
                     {mission.status}
                   </span>
                 </div>
@@ -371,12 +371,12 @@ export const VariableEncyclopedia: React.FC = () => {
               </div>
 
               <div className="pt-3 border-t border-ink-700 text-xs space-y-1.5">
-                <span className="text-silver-500 font-semibold block text-[11px]">
+                <span className="text-silver-500 font-semibold block text-xs">
                   Primary Analyzable Variables:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {mission.primaryVariables.map((v, i) => (
-                    <span key={i} className="px-2 py-0.5 rounded-md bg-ink-950 border border-ink-700 text-[11px] text-gold-400">
+                    <span key={i} className="px-2 py-0.5 rounded-md bg-ink-950 border border-ink-700 text-xs text-gold-400">
                       {v}
                     </span>
                   ))}
@@ -413,7 +413,7 @@ export const VariableEncyclopedia: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-silver-500 mr-1">Quick queries:</span>
               {['MODIS NDVI', 'SMAP soil moisture', 'GPM IMERG', 'AIRS temperature', 'MERRA-2'].map(preset => (
                 <button
@@ -444,7 +444,7 @@ export const VariableEncyclopedia: React.FC = () => {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <h4 className="text-sm font-bold text-silver-100">{col.title}</h4>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-silver-500 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-silver-500 mt-0.5">
                         <span className="text-silver-500">{col.id}</span>
                         {col.dataCenter && <span>• {col.dataCenter}</span>}
                         {col.platforms.length > 0 && <span>• Platforms: {col.platforms.join(', ')}</span>}
@@ -463,14 +463,14 @@ export const VariableEncyclopedia: React.FC = () => {
                   )}
 
                   {(col.timeStart || col.timeEnd) && (
-                    <div className="text-[11px] text-silver-500">
+                    <div className="text-xs text-silver-500">
                       Temporal Coverage: {col.timeStart?.slice(0, 10) || '?'} → {col.timeEnd?.slice(0, 10) || 'Present'}
                     </div>
                   )}
 
                   {isExpanded && (
                     <div className="pt-3 border-t border-ink-700 space-y-2">
-                      <div className="text-[11px] font-bold text-gold-400">
+                      <div className="text-xs font-bold text-gold-400">
                         Recent CMR Granules
                       </div>
                       {granulesLoading ? (
@@ -485,7 +485,7 @@ export const VariableEncyclopedia: React.FC = () => {
                           {granules.map(g => (
                             <div
                               key={g.id}
-                              className="bg-ink-950 border border-ink-700 rounded-xl p-2.5 text-[11px] space-y-1"
+                              className="bg-ink-950 border border-ink-700 rounded-xl p-2.5 text-xs space-y-1"
                             >
                               <div className="text-silver-100 font-semibold truncate" title={g.title}>
                                 {g.title}

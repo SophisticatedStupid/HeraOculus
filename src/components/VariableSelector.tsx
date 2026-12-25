@@ -127,7 +127,7 @@ export const VariableSelector: React.FC<VariableSelectorProps> = ({
             >
               <span>{cat.label}</span>
               <span
-                className={`text-[10px] px-1.5 rounded-full tabular-nums ${
+                className={`text-xs px-1.5 rounded-full tabular-nums ${
                   activeCategory === cat.label
                     ? 'bg-ink-950/20 text-ink-950'
                     : 'bg-ink-800 text-silver-500'
@@ -158,7 +158,7 @@ export const VariableSelector: React.FC<VariableSelectorProps> = ({
           <button
             type="button"
             onClick={() => setActiveCategory('All')}
-            className="text-[11px] text-gold-400 hover:underline"
+            className="text-xs text-gold-400 hover:underline"
           >
             Show all 24 variables
           </button>
@@ -189,14 +189,14 @@ export const VariableSelector: React.FC<VariableSelectorProps> = ({
               }`}
             >
               {isSelected && (
-                <div className="absolute -top-2.5 left-2 flex items-center space-x-1 px-2 py-0.5 rounded-full bg-gold-400 text-ink-950 text-[10px] font-semibold ring-2 ring-ink-950 z-10">
+                <div className="absolute -top-2.5 left-2 flex items-center space-x-1 px-2 py-0.5 rounded-full bg-gold-400 text-ink-950 text-xs font-semibold ring-2 ring-ink-950 z-10">
                   <Check className="w-2.5 h-2.5 stroke-[3]" />
                   <span>Active</span>
                 </div>
               )}
 
               {isRecommended && (
-                <div className="absolute -top-2 right-2 flex items-center space-x-1 px-2 py-0.5 rounded-full bg-gold-400 text-[10px] font-semibold text-ink-950 z-10">
+                <div className="absolute -top-2 right-2 flex items-center space-x-1 px-2 py-0.5 rounded-full bg-gold-400 text-xs font-semibold text-ink-950 z-10">
                   <Sparkles className="w-2.5 h-2.5" />
                   <span>Key indicator</span>
                 </div>
@@ -208,9 +208,9 @@ export const VariableSelector: React.FC<VariableSelectorProps> = ({
                     <div className="p-1.5 rounded-lg bg-ink-900 border border-ink-700">
                       {getVariableIcon(variable.id)}
                     </div>
-                    <span className="text-[11px] font-medium text-silver-500">{variable.category}</span>
+                    <span className="text-xs font-medium text-silver-500">{variable.category}</span>
                   </div>
-                  <span className="text-[11px] tabular-nums px-1.5 py-0.5 rounded bg-ink-800 text-gold-400 border border-ink-700">
+                  <span className="text-xs tabular-nums px-1.5 py-0.5 rounded bg-ink-800 text-gold-400 border border-ink-700">
                     {variable.unit}
                   </span>
                 </div>
@@ -225,7 +225,7 @@ export const VariableSelector: React.FC<VariableSelectorProps> = ({
               </div>
 
               <div className="mt-3 pt-2.5 border-t border-ink-700">
-                <div className="flex items-start space-x-1.5 text-[11px] text-silver-500">
+                <div className="flex items-start space-x-1.5 text-xs text-silver-500">
                   {variable.measurementType === 'Satellite Instrument' ? (
                     <Satellite className="w-3.5 h-3.5 text-gold-400 shrink-0 mt-0.5" />
                   ) : (

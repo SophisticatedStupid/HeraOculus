@@ -41,7 +41,7 @@ export const PlainEnglishSummary: React.FC<PlainEnglishSummaryProps> = ({
           </div>
         </div>
 
-        <span className="hidden sm:inline-flex px-2.5 py-1 rounded-lg text-[11px] font-medium bg-ink-950 text-gold-400 border border-ink-700">
+        <span className="hidden sm:inline-flex px-2.5 py-1 rounded-lg text-xs font-medium bg-ink-950 text-gold-400 border border-ink-700">
           Target: {region.name}
         </span>
       </div>
@@ -53,7 +53,7 @@ export const PlainEnglishSummary: React.FC<PlainEnglishSummaryProps> = ({
             <span>Underlying process</span>
           </div>
           <p className="text-xs text-silver-300 leading-relaxed">{stats.scientificImplication}</p>
-          <div className="pt-2 text-[11px] text-silver-500">
+          <div className="pt-2 text-xs text-silver-500">
             <strong className="text-silver-300">Key driver:</strong> {region.keyPhenomenon}
           </div>
         </div>
@@ -67,7 +67,7 @@ export const PlainEnglishSummary: React.FC<PlainEnglishSummaryProps> = ({
             Observed via <strong className="text-silver-100">{variable.missions.join(', ')}</strong>{' '}
             utilizing {variable.measurementType.toLowerCase()} techniques.
           </p>
-          <div className="pt-2 text-[11px] text-silver-500 bg-ink-900 p-2 rounded-lg border border-ink-700">
+          <div className="pt-2 text-xs text-silver-500 bg-ink-900 p-2 rounded-lg border border-ink-700">
             <strong className="text-silver-300">Sensor specs:</strong> {variable.description}
           </div>
         </div>
@@ -95,7 +95,7 @@ export const PlainEnglishSummary: React.FC<PlainEnglishSummaryProps> = ({
               </>
             )}
           </p>
-          <div className="pt-2 text-[11px] text-silver-500">
+          <div className="pt-2 text-xs text-silver-500">
             Confidence:{' '}
             <strong className="text-silver-300">
               {stats.significanceLevel} ({stats.significanceStars})

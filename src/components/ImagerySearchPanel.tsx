@@ -303,7 +303,7 @@ export const ImagerySearchPanel: React.FC<ImagerySearchPanelProps> = ({
             {results.length} scene{results.length !== 1 ? 's' : ''}
           </span>
           {provider && (
-            <span className="text-[10px] px-2 py-0.5 rounded bg-ink-800 border border-ink-700 text-silver-400">
+            <span className="text-xs px-2 py-0.5 rounded bg-ink-800 border border-ink-700 text-silver-400">
               provider: {provider}
             </span>
           )}
@@ -334,7 +334,7 @@ export const ImagerySearchPanel: React.FC<ImagerySearchPanelProps> = ({
                         <Image className="w-10 h-10 text-silver-600" />
                       </div>
                     )}
-                    <div className="mt-2 text-[10px] text-silver-500 truncate">
+                    <div className="mt-2 text-xs text-silver-500 truncate">
                       {item.thumbnail ? 'Thumbnail' : 'No thumbnail available'}
                     </div>
                   </div>
@@ -343,7 +343,7 @@ export const ImagerySearchPanel: React.FC<ImagerySearchPanelProps> = ({
                       <h4 className="font-semibold text-silver-100 truncate">
                         {item.id}
                       </h4>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-ink-800 border border-ink-700 text-silver-400">
+                      <span className="text-xs px-2 py-0.5 rounded bg-ink-800 border border-ink-700 text-silver-400">
                         {item.collection}
                       </span>
                     </div>

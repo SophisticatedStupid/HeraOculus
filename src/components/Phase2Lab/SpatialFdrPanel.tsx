@@ -86,7 +86,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
   return (
     <div className="space-y-4">
       <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-        <div className="lg:col-span-2 text-[11px] text-silver-300 space-y-1">
+        <div className="lg:col-span-2 text-xs text-silver-300 space-y-1">
           <span className="block text-silver-500 font-semibold">Spatial Grid Source</span>
           {externalCube ? (
             <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-ink-800/35 border border-gold-400/40 text-gold-300 text-xs">
@@ -94,7 +94,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
               {onClearExternalCube && (
                 <button
                   onClick={onClearExternalCube}
-                  className="text-[10px] underline shrink-0 cursor-pointer"
+                  className="text-xs underline shrink-0 cursor-pointer"
                 >
                   Clear
                 </button>
@@ -115,7 +115,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
           )}
         </div>
 
-        <label className="text-[11px] text-silver-300 space-y-1">
+        <label className="text-xs text-silver-300 space-y-1">
           <span className="block text-silver-500 font-semibold">Multiple-Testing Control</span>
           <select
             value={method}
@@ -130,7 +130,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
         </label>
 
         {externalCube && (
-          <label className="text-[11px] text-silver-300 space-y-1">
+          <label className="text-xs text-silver-300 space-y-1">
             <span className="block text-silver-500 font-semibold">Temporal Resolution</span>
             <select
               value={cubeTimeStep}
@@ -145,7 +145,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
           </label>
         )}
 
-        <label className="text-[11px] text-silver-300 space-y-1">
+        <label className="text-xs text-silver-300 space-y-1">
           <span className="block text-silver-500 font-semibold">Temporal Autocorr. Correction</span>
           <select
             value={tempAutocorrCorr}
@@ -158,7 +158,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
           </select>
         </label>
 
-        <label className="text-[11px] text-silver-300 space-y-1">
+        <label className="text-xs text-silver-300 space-y-1">
           <span className="block text-silver-500 font-semibold">Target Alpha (&alpha;)</span>
           <select
             value={alpha}
@@ -233,7 +233,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
             <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold text-silver-100">
                 <span>Raw Gridded Mann-Kendall Slope (Uncorrected p &le; {res.alpha})</span>
-                <span className="text-[10px] text-gold-300">
+                <span className="text-xs text-gold-300">
                   {res.summary.raw_significant_cells} cells flagged
                 </span>
               </div>
@@ -247,7 +247,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
             <div className="bg-ink-900/90 border border-ink-700 rounded-2xl p-4 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold text-silver-100">
                 <span>Spatial FDR Field Mask ({res.method.toUpperCase()} Corrected q &le; {res.alpha})</span>
-                <span className="text-[10px] text-silver-300">
+                <span className="text-xs text-silver-300">
                   {res.summary.fdr_significant_cells} verified cells
                 </span>
               </div>
@@ -267,7 +267,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
                 Interactive Cell FDR Inspector (Click any cell to compare Raw MK vs Adjusted q)
               </div>
               {cellInfo && (
-                <div className="text-[11px] bg-ink-950 border border-ink-700 px-3 py-1 rounded-lg flex flex-wrap items-center gap-3">
+                <div className="text-xs bg-ink-950 border border-ink-700 px-3 py-1 rounded-lg flex flex-wrap items-center gap-3">
                   <span className="text-silver-300">
                     {cellInfo.place}
                   </span>
@@ -324,7 +324,7 @@ export const SpatialFdrPanel: React.FC<SpatialFdrPanelProps> = ({
                 })}
               </div>
             </div>
-            <div className="flex flex-wrap gap-4 text-[10px] text-silver-500">
+            <div className="flex flex-wrap gap-4 text-xs text-silver-500">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-gold-400" /> FDR Significant (+)
               </span>

@@ -165,7 +165,7 @@ export const SignificanceBadge: React.FC<SignificanceBadgeProps> = ({
                 </strong>
               </span>
             </p>
-            <span className="mt-2 inline-flex items-center gap-1 text-[11px] text-silver-500 group-hover:text-gold-400">
+            <span className="mt-2 inline-flex items-center gap-1 text-xs text-silver-500 group-hover:text-gold-400">
               <HelpCircle className="h-3 w-3" />
               Why this matters
             </span>

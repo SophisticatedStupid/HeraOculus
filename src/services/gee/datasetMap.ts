@@ -21,7 +21,7 @@ export type GeeGeometry =
   | { kind: 'bbox'; west: number; south: number; east: number; north: number }
   | { kind: 'polygon'; rings: number[][][] }
   /** A country: `name` and `areaKm2` describe it, `polygons` is its GeoJSON MultiPolygon. */
-  | { kind: 'country'; name: string; areaKm2: number; polygons: number[][][][] };
+  | { kind: 'country'; name: string; areaKm2: number; source: string; polygons: number[][][][] };
 
 export interface GeeDatasetConfig {
   variableId: VariableId;

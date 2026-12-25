@@ -123,17 +123,17 @@ export const Phase2Lab: React.FC<Phase2LabProps> = ({ initialHandoff, onClearHan
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-400/15 border border-gold-400/30 text-gold-400 text-[10px] font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-400/15 border border-gold-400/30 text-gold-400 text-xs font-bold">
                 <Cpu className="w-3.5 h-3.5" />
                 Python Compute Engine
               </span>
               {health ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-400/15 border border-gold-400/30 text-silver-300 text-[10px] font-bold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-400/15 border border-gold-400/30 text-silver-300 text-xs font-bold">
                   <CheckCircle2 className="w-3 h-3" />
                   Python FastAPI Online (v{health.version})
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-400/15 border border-gold-400/40 text-gold-300 text-[10px] font-bold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-400/15 border border-gold-400/40 text-gold-300 text-xs font-bold">
                   <AlertTriangle className="w-3 h-3" />
                   Backend Offline (Start uvicorn on :8000)
                 </span>
@@ -181,7 +181,7 @@ export const Phase2Lab: React.FC<Phase2LabProps> = ({ initialHandoff, onClearHan
                   <Server className="w-4 h-4 text-gold-400" />
                   FastAPI Backend URL (Optional Override)
                 </div>
-                <p className="text-[11px] text-silver-500">
+                <p className="text-xs text-silver-500">
                   Leave empty in local dev to route seamlessly through Vite&#39;s proxy (<code>/api &rarr; 127.0.0.1:8000</code>),
                   or specify a hosted backend URL (e.g. <code>https://your-fastapi-host.run.app</code>).
                 </p>
@@ -211,18 +211,18 @@ export const Phase2Lab: React.FC<Phase2LabProps> = ({ initialHandoff, onClearHan
                   <button
                     onClick={() => void refreshAuthStatus()}
                     disabled={healthChecking}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-ink-900 hover:bg-ink-800 border border-ink-700 text-[10px] font-semibold text-silver-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-ink-900 hover:bg-ink-800 border border-ink-700 text-xs font-semibold text-silver-300 cursor-pointer"
                   >
                     <RefreshCw className={`w-3 h-3 ${healthChecking ? 'animate-spin' : ''}`} />
                     Refresh
                   </button>
                 </div>
-                <p className="text-[11px] text-silver-500">
+                <p className="text-xs text-silver-500">
                   Credentials are configured server-side via environment variables (EARTHDATA_TOKEN,
                   EARTHDATA_USERNAME / EARTHDATA_PASSWORD, NASA_FIRMS_MAP_KEY). They cannot be set from the
                   browser. This panel reflects the deployed backend status only.
                 </p>
-                <div className="flex items-center gap-2 text-[10px] text-silver-500">
+                <div className="flex items-center gap-2 text-xs text-silver-500">
                   <span>
                     EDL: <span className="text-silver-300">{credentialSourceLabel(authStatus?.earthdata_source ?? 'none', authStatus?.earthdata_configured ?? false)}</span>
                   </span>
@@ -234,7 +234,7 @@ export const Phase2Lab: React.FC<Phase2LabProps> = ({ initialHandoff, onClearHan
                 {authStatus?.keyless_feeds_available?.length ? (
                   <div className="space-y-0.5 pt-1">
                     {authStatus.keyless_feeds_available.map((feed, i) => (
-                      <div key={i} className="text-[10px] text-silver-500">
+                      <div key={i} className="text-xs text-silver-500">
                         • {feed}
                       </div>
                     ))}

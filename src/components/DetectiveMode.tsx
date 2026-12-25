@@ -84,7 +84,7 @@ export const DetectiveMode: React.FC = () => {
       <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-ink-700 bg-ink-900 p-6 md:flex-row md:items-center">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/30 bg-ink-800 px-2.5 py-0.5 text-[11px] font-semibold text-gold-400">
+            <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/30 bg-ink-800 px-2.5 py-0.5 text-xs font-semibold text-gold-400">
               <Search className="h-3 w-3" />
               <span>Interactive student mission</span>
             </span>
@@ -130,7 +130,7 @@ export const DetectiveMode: React.FC = () => {
                 Case #{DETECTIVE_CASES.indexOf(selectedCase) + 1}
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                   caseCompleted
                     ? 'bg-silver-500/15 text-silver-500 border border-silver-500/30'
                     : 'bg-gold-400/15 text-gold-400 border border-gold-400/30'
@@ -172,7 +172,7 @@ export const DetectiveMode: React.FC = () => {
                 : 'border-ink-700 bg-ink-950/60 text-silver-500'
             }`}
           >
-            <span className="block text-[10px] text-silver-500">Step 1</span>
+            <span className="block text-xs text-silver-500">Step 1</span>
             <span className="block text-xs font-semibold">Briefing & suspects</span>
           </button>
 
@@ -185,7 +185,7 @@ export const DetectiveMode: React.FC = () => {
                 : 'border-ink-700 bg-ink-950/60 text-silver-500'
             }`}
           >
-            <span className="block text-[10px] text-silver-500">Step 2</span>
+            <span className="block text-xs text-silver-500">Step 2</span>
             <span className="block text-xs font-semibold">Demonstration series</span>
           </button>
 
@@ -198,7 +198,7 @@ export const DetectiveMode: React.FC = () => {
                 : 'border-ink-700 bg-ink-950/60 text-silver-500'
             }`}
           >
-            <span className="block text-[10px] text-silver-500">Step 3</span>
+            <span className="block text-xs text-silver-500">Step 3</span>
             <span className="block text-xs font-semibold">Detective verdict</span>
           </button>
         </div>
@@ -216,7 +216,7 @@ export const DetectiveMode: React.FC = () => {
 
           <ol className="space-y-4 border-l-2 border-ink-700 pl-5">
             <li className="relative">
-              <span className="absolute -left-[27px] top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink-950 border border-ink-700 text-[10px] font-semibold text-gold-400">
+              <span className="absolute -left-[27px] top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink-950 border border-ink-700 text-xs font-semibold text-gold-400">
                 1
               </span>
               <h5 className="text-xs font-semibold text-gold-400">Briefing</h5>
@@ -225,7 +225,7 @@ export const DetectiveMode: React.FC = () => {
               </p>
             </li>
             <li className="relative">
-              <span className="absolute -left-[27px] top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink-950 border border-ink-700 text-[10px] font-semibold text-gold-300">
+              <span className="absolute -left-[27px] top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink-950 border border-ink-700 text-xs font-semibold text-gold-300">
                 2
               </span>
               <h5 className="text-xs font-semibold text-gold-300">Orbital sensor clue</h5>
@@ -234,7 +234,7 @@ export const DetectiveMode: React.FC = () => {
               </p>
             </li>
             <li className="relative">
-              <span className="absolute -left-[27px] top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink-950 border border-ink-700 text-[10px] font-semibold text-silver-300">
+              <span className="absolute -left-[27px] top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink-950 border border-ink-700 text-xs font-semibold text-silver-300">
                 3
               </span>
               <h5 className="text-xs font-semibold text-silver-300">Primary suspect drivers</h5>
@@ -397,7 +397,7 @@ export const DetectiveMode: React.FC = () => {
                   <Award className="h-8 w-8" />
                 </div>
                 <div>
-                  <span className="block text-[10px] font-semibold text-silver-500">
+                  <span className="block text-xs font-semibold text-silver-500">
                     Practice case completed
                   </span>
                   <h4 className="font-display text-lg font-semibold text-silver-100">

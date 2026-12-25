@@ -153,7 +153,7 @@ export function SelectDatasetPanel({
                 <div className="text-xs text-silver-300 font-mono truncate">
                   {obs.timestamp} &rarr; t = {obs.time.toFixed(4)}
                 </div>
-                <div className="text-[10px] text-silver-500">
+                <div className="text-xs text-silver-500">
                   {obs.width}×{obs.height}{obs.crs ? ` · CRS: ${obs.crs}` : ''}
                 </div>
               </div>

@@ -43,6 +43,13 @@ AR(1) phi is the correlation between neighbouring values (persistence).
 | Slope ± 1.96 standard errors (Explorer) | 20 years monthly, trend 0.05/year, phi 0 | coverage | 97.2% ± 2.0% | 250 | 90.0% to 99.0% | OK |
 | Slope ± 1.96 standard errors (Explorer) | 20 years monthly, trend 0.05/year, phi 0.6 | coverage | 92.8% ± 3.2% | 250 | 85.0% to 98.0% | OK |
 | Trend acceleration flag | 20 years monthly, no curvature, phi 0.3 | false positives | 5.0% ± 2.1% | 400 | 1.0% to 10.0% | OK |
+| Yearly trend (climate lab) | 45 years, no trend, phi 0 | false positives | 2.5% ± 0.8% | 1500 | 1.0% to 8.0% | Conservative |
+| Yearly trend 95% range | 45 years, trend 0.03 SD a year, phi 0 | coverage | 96.9% ± 0.9% | 1500 | 92.0% to 99.0% | OK |
+| Climate cycle correlation | 45 years, no link, phi 0 | false positives | 5.6% ± 1.0% | 2000 | 2.5% to 7.5% | OK |
+| Yearly trend (climate lab) | 45 years, no trend, phi 0.5 | false positives | 4.9% ± 1.1% | 1500 | 1.0% to 8.0% | OK |
+| Yearly trend 95% range | 45 years, trend 0.03 SD a year, phi 0.5 | coverage | 94.7% ± 1.1% | 1500 | 92.0% to 99.0% | OK |
+| Climate cycle correlation | 45 years, no link, phi 0.5 | false positives | 5.8% ± 1.0% | 2000 | 2.5% to 7.5% | OK |
+| Event attribution, change in intensity | 45 yearly maxima, true change 1.2 °C per °C | coverage | 94.5% ± 3.2% | 200 | 88.0% to 99.0% | OK |
 | Pettitt | 20 years monthly with a seasonal cycle, no change, phi 0.3 | false positives | 5.3% ± 2.2% | 400 | 1.0% to 9.0% | OK |
 | Pettitt | 50 independent values, no change | false positives | 2.3% ± 0.8% | 1500 | 1.0% to 7.5% | Conservative |
 | Pettitt | 50 values, 1 SD step | power | 74.8% ± 3.8% | 500 | 60.0% to 100.0% | - |

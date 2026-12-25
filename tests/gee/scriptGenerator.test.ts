@@ -243,10 +243,10 @@ describe('validation', () => {
 
   it('writes a country as a MultiPolygon, reduced at a scale Earth Engine can handle', () => {
     const ring = [[88, 21], [92, 21], [92, 26], [88, 26], [88, 21]];
-    const geometry = { kind: 'country' as const, name: 'Testland', areaKm2: 4_000_000, polygons: [[ring], [ring]] };
+    const geometry = { kind: 'country' as const, name: 'Testland', areaKm2: 4_000_000, source: 'Natural Earth 1:50m boundary', polygons: [[ring], [ring]] };
     const js = genJs({ geometry });
     expect(js).toContain(`var geometry = ee.Geometry.MultiPolygon(${JSON.stringify([[ring], [ring]])});`);
-    expect(js).toContain('// Region: Testland, whole country');
+    expect(js).toContain('// Region: Testland, whole area');
     expect(js).toContain('scale: 2000,'); // square root of the area: about a million pixels
     expect(genJs({ geometry, exportTarget: 'geotiff-drive' })).not.toContain('scale: 2000,');
     expect(() => genJs({ geometry: { ...geometry, polygons: [] } })).toThrow(GeeScriptError);

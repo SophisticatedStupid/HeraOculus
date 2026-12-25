@@ -56,7 +56,7 @@ export const ScatterMatrix: React.FC<ScatterMatrixProps> = ({
                     <span className="text-xs font-bold text-gold-400 truncate max-w-full">
                       {rowCol.name}
                     </span>
-                    <span className="text-[10px] text-silver-300 mt-1">
+                    <span className="text-xs text-silver-300 mt-1">
                       N = {rowCol.values.filter(v => Number.isFinite(v)).length}
                     </span>
                   </div>
@@ -72,7 +72,7 @@ export const ScatterMatrix: React.FC<ScatterMatrixProps> = ({
                     key={`${rIdx}-${cIdx}`}
                     className="h-32 flex flex-col items-center justify-center bg-ink-900/40 rounded-lg border border-ink-700/80 p-2 text-center"
                   >
-                    <span className="text-[10px] text-silver-500">r</span>
+                    <span className="text-xs text-silver-500">r</span>
                     <span className={`text-sm font-bold ${color}`}>
                       {r.toFixed(3)}
                     </span>

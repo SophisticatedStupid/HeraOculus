@@ -32,7 +32,7 @@ const TREND_METHOD_LABELS = {
 /** Assumption and data caveats that belong next to a result. */
 const Notes: React.FC<{ items?: string[] }> = ({ items }) =>
   items && items.length > 0 ? (
-    <ul className="list-disc pl-4 space-y-1 text-[11px] text-gold-300">
+    <ul className="list-disc pl-4 space-y-1 text-xs text-gold-300">
       {items.map(note => <li key={note}>{note}</li>)}
     </ul>
   ) : null;
@@ -82,12 +82,12 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-ink-900 border border-ink-700 rounded-xl p-4">
         <div>
           <div className="flex items-center space-x-2">
-            <span className="text-[10px] font-bold text-gold-400 bg-ink-950/60 px-2 py-0.5 rounded border border-gold-400/40/20">
+            <span className="text-xs font-bold text-gold-400 bg-ink-950/60 px-2 py-0.5 rounded border border-gold-400/40/20">
               {config.type.toUpperCase()} ANALYSIS
             </span>
             {executionMeta?.viaWorker && (
               <span
-                className="inline-flex items-center space-x-1 text-[10px] text-silver-300 bg-ink-800/60 px-2 py-0.5 rounded border border-gold-400/40/30"
+                className="inline-flex items-center space-x-1 text-xs text-silver-300 bg-ink-800/60 px-2 py-0.5 rounded border border-gold-400/40/30"
                 title={`Off-thread tasks: ${executionMeta.tasks.join(', ')}`}
               >
                 <Cpu className="w-3 h-3" />
@@ -100,7 +100,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           </h3>
         </div>
         <div className="flex items-center space-x-2">
-          {phase2Note && <span className="max-w-xs text-[11px] text-silver-500">{phase2Note}</span>}
+          {phase2Note && <span className="max-w-xs text-xs text-silver-500">{phase2Note}</span>}
           {onSendToPhase2 && (
             <button
               onClick={onSendToPhase2}
@@ -134,7 +134,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               { label: 'Kurtosis', val: descriptive.kurtosis.toFixed(3) },
             ].map((m, idx) => (
               <div key={idx} className="bg-ink-900 border border-ink-700 rounded-xl p-3">
-                <span className="text-[10px] text-silver-300 font-semibold">{m.label}</span>
+                <span className="text-xs text-silver-300 font-semibold">{m.label}</span>
                 <div className="text-base font-bold text-silver-100 mt-0.5">{m.val}</div>
               </div>
             ))}
@@ -162,21 +162,21 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     <h4 className="text-xs font-bold text-silver-100">
                       Bootstrap Percentile CI ({bootstrap.statLabel.toUpperCase()}, B = {bootstrap.iterations})
                     </h4>
-                    <span className="text-[10px] text-gold-400">
+                    <span className="text-xs text-gold-400">
                       {Math.round((1 - config.alpha) * 100)}% CI
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-xs pt-1">
                     <div className="p-2.5 bg-ink-900 rounded-lg">
-                      <span className="text-[10px] text-silver-300 block">Estimate</span>
+                      <span className="text-xs text-silver-300 block">Estimate</span>
                       <span className="font-bold text-silver-100">{bootstrap.estimate.toFixed(4)}</span>
                     </div>
                     <div className="p-2.5 bg-ink-900 rounded-lg">
-                      <span className="text-[10px] text-silver-300 block">Bootstrap SE</span>
+                      <span className="text-xs text-silver-300 block">Bootstrap SE</span>
                       <span className="font-bold text-gold-300">{bootstrap.standardError.toFixed(4)}</span>
                     </div>
                     <div className="p-2.5 bg-ink-900 rounded-lg">
-                      <span className="text-[10px] text-silver-300 block">CI Bounds</span>
+                      <span className="text-xs text-silver-300 block">CI Bounds</span>
                       <span className="font-bold text-silver-500">
                         [{bootstrap.ciLower.toFixed(3)}, {bootstrap.ciUpper.toFixed(3)}]
                       </span>
@@ -192,11 +192,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   </h4>
                   <div className="grid grid-cols-2 gap-2 text-xs pt-1">
                     <div className="p-2.5 bg-ink-900 rounded-lg">
-                      <span className="text-[10px] text-silver-300 block">Shannon Entropy</span>
+                      <span className="text-xs text-silver-300 block">Shannon Entropy</span>
                       <span className="font-bold text-gold-400">{entropy.shannon.toFixed(3)} bits</span>
                     </div>
                     <div className="p-2.5 bg-ink-900 rounded-lg">
-                      <span className="text-[10px] text-silver-300 block">Sample Entropy (SampEn)</span>
+                      <span className="text-xs text-silver-300 block">Sample Entropy (SampEn)</span>
                       <span className="font-bold text-gold-400">{entropy.sample.toFixed(3)}</span>
                     </div>
                   </div>
@@ -213,31 +213,31 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           {correlation && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-ink-900 border border-ink-700 rounded-xl p-4 text-center">
-                <span className="text-[10px] text-silver-500">Pearson r</span>
+                <span className="text-xs text-silver-500">Pearson r</span>
                 <div className="text-2xl font-bold text-gold-400 mt-1">
                   {correlation.pearsonR.toFixed(3)}
                 </div>
-                <div className="text-[11px] text-silver-500 mt-1">
+                <div className="text-xs text-silver-500 mt-1">
                   p = {correlation.pearsonP.toFixed(4)}
                 </div>
               </div>
 
               <div className="bg-ink-900 border border-ink-700 rounded-xl p-4 text-center">
-                <span className="text-[10px] text-silver-500">Spearman Rho (ρ)</span>
+                <span className="text-xs text-silver-500">Spearman Rho (ρ)</span>
                 <div className="text-2xl font-bold text-silver-500 mt-1">
                   {correlation.spearmanRho.toFixed(3)}
                 </div>
-                <div className="text-[11px] text-silver-500 mt-1">
+                <div className="text-xs text-silver-500 mt-1">
                   p = {correlation.spearmanP.toFixed(4)}
                 </div>
               </div>
 
               <div className="bg-ink-900 border border-ink-700 rounded-xl p-4 text-center">
-                <span className="text-[10px] text-silver-500">Kendall Tau (τ)</span>
+                <span className="text-xs text-silver-500">Kendall Tau (τ)</span>
                 <div className="text-2xl font-bold text-gold-400 mt-1">
                   {correlation.kendallTau.toFixed(3)}
                 </div>
-                <div className="text-[11px] text-silver-500 mt-1">
+                <div className="text-xs text-silver-500 mt-1">
                   p = {correlation.kendallP.toFixed(4)}
                 </div>
               </div>
@@ -273,7 +273,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     if (Math.abs(v) > Math.abs(crossCorrelation.values[bestIdx])) bestIdx = i;
                   });
                   return (
-                    <span className="text-[11px] text-gold-400">
+                    <span className="text-xs text-gold-400">
                       Peak r = {crossCorrelation.values[bestIdx].toFixed(3)} at Lag {crossCorrelation.lags[bestIdx]}
                     </span>
                   );
@@ -295,7 +295,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   );
                 })}
               </div>
-              <div className="flex justify-between text-[10px] text-silver-300">
+              <div className="flex justify-between text-xs text-silver-300">
                 <span>Lag {crossCorrelation.lags[0]}</span>
                 <span>Lag 0 (Synchronous)</span>
                 <span>Lag +{crossCorrelation.lags[crossCorrelation.lags.length - 1]}</span>
@@ -310,14 +310,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 <h4 className="text-xs font-bold text-silver-100">
                   Pairwise Multiple-Testing Correction (α = {config.alpha})
                 </h4>
-                <span className="text-[11px] text-silver-500">
+                <span className="text-xs text-silver-500">
                   {correlationFDR.bh.significantCount}/{correlationFDR.pairs.length} significant after BH FDR
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-ink-700 text-[10px] text-silver-500">
+                    <tr className="border-b border-ink-700 text-xs text-silver-500">
                       <th className="py-2">Pair</th>
                       <th className="py-2">Raw p</th>
                       <th className="py-2">BH FDR (q)</th>
@@ -362,19 +362,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">t-Statistic</span>
+                <span className="text-xs text-silver-300 block">t-Statistic</span>
                 <span className="text-base font-bold text-gold-400">{ttest.t.toFixed(3)}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">Degrees of Freedom</span>
+                <span className="text-xs text-silver-300 block">Degrees of Freedom</span>
                 <span className="text-base font-bold text-silver-100">{ttest.df.toFixed(1)}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">p-Value (two-tailed)</span>
+                <span className="text-xs text-silver-300 block">p-Value (two-tailed)</span>
                 <span className="text-base font-bold text-silver-500">{ttest.pValue.toFixed(4)}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">Mean Difference</span>
+                <span className="text-xs text-silver-300 block">Mean Difference</span>
                 <span className="text-base font-bold text-gold-300">{ttest.meanDiff.toFixed(3)}</span>
               </div>
             </div>
@@ -414,19 +414,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">F-Statistic</span>
+                <span className="text-xs text-silver-300 block">F-Statistic</span>
                 <span className="text-base font-bold text-gold-400">{anova.f.toFixed(3)}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">p-Value</span>
+                <span className="text-xs text-silver-300 block">p-Value</span>
                 <span className="text-base font-bold text-silver-500">{anova.pValue.toFixed(4)}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">df (Between, Within)</span>
+                <span className="text-xs text-silver-300 block">df (Between, Within)</span>
                 <span className="text-base font-bold text-silver-100">{anova.dfBetween}, {anova.dfWithin}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">Grand Mean</span>
+                <span className="text-xs text-silver-300 block">Grand Mean</span>
                 <span className="text-base font-bold text-gold-400">{anova.grandMean.toFixed(2)}</span>
               </div>
             </div>
@@ -449,7 +449,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-xs font-bold text-silver-100">Multiple OLS Regression Model</h4>
-                <div className="text-[11px] text-silver-500 mt-0.5">
+                <div className="text-xs text-silver-500 mt-0.5">
                   Dependent (Y): {data.primaryColName} | Predictors: {data.secondaryColsData.map(c => c.name).join(', ')}
                 </div>
               </div>
@@ -464,7 +464,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-ink-700 text-silver-500 text-[10px]">
+                  <tr className="border-b border-ink-700 text-silver-500 text-xs">
                     <th className="py-2">Term</th>
                     <th className="py-2">Estimate (β)</th>
                     <th className="py-2">Std Error</th>
@@ -517,7 +517,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-ink-700 text-[10px] text-silver-500">
+                <tr className="border-b border-ink-700 text-xs text-silver-500">
                   <th className="py-2">Source of Variance</th>
                   <th className="py-2">df</th>
                   <th className="py-2">Sum of Squares</th>
@@ -558,10 +558,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
             {twoWayAnova.cellMeans.map((cell, idx) => (
-              <div key={idx} className="bg-ink-900 border border-ink-700 rounded-xl p-2.5 text-[11px]">
+              <div key={idx} className="bg-ink-900 border border-ink-700 rounded-xl p-2.5 text-xs">
                 <div className="text-silver-500 truncate">{cell.levelA} × {cell.levelB}</div>
                 <div className="text-sm font-bold text-silver-100 mt-0.5">{cell.mean.toFixed(3)}</div>
-                <div className="text-[10px] text-silver-300">n = {cell.n}</div>
+                <div className="text-xs text-silver-300">n = {cell.n}</div>
               </div>
             ))}
           </div>
@@ -588,7 +588,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {nonlinear.params.map((p, idx) => (
                 <div key={idx} className="bg-ink-900 rounded-xl p-3 text-xs">
-                  <span className="text-[10px] text-silver-500 block">{nonlinear.paramLabels[idx]}</span>
+                  <span className="text-xs text-silver-500 block">{nonlinear.paramLabels[idx]}</span>
                   <span className="text-sm font-bold text-silver-100">{p.toFixed(4)}</span>
                 </div>
               ))}
@@ -612,7 +612,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 <div key={idx} className="bg-ink-900 border border-ink-700 rounded-xl p-3 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-gold-400 font-bold">{label}</span>
-                    <span className="text-[10px] text-silver-500">λ = {pca.eigenvalues[idx]?.toFixed(2)}</span>
+                    <span className="text-xs text-silver-500">λ = {pca.eigenvalues[idx]?.toFixed(2)}</span>
                   </div>
                   <div className="text-lg font-bold text-silver-100 mt-1">
                     {pca.explainedVariance[idx]?.toFixed(1)}%
@@ -623,7 +623,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       style={{ width: `${Math.min(100, pca.explainedVariance[idx] ?? 0)}%` }}
                     />
                   </div>
-                  <div className="text-[10px] text-silver-500 mt-1">
+                  <div className="text-xs text-silver-500 mt-1">
                     Cumulative: {pca.cumulativeVariance[idx]?.toFixed(1)}%
                   </div>
                 </div>
@@ -636,7 +636,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-ink-700 text-[10px] text-silver-500">
+                    <tr className="border-b border-ink-700 text-xs text-silver-500">
                       <th className="py-2">Variable</th>
                       {pca.componentLabels.map(lbl => (
                         <th key={lbl} className="py-2">{lbl}</th>
@@ -693,7 +693,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               <h4 className="text-xs font-bold text-silver-100">
                 Generalized Extreme Value (GEV) Block-Maxima Analysis ({gev.blockMaxima.length} Blocks)
               </h4>
-              <p className="text-[11px] text-silver-500 mt-0.5">Tail Family: <strong className="text-gold-300">{gev.family}</strong></p>
+              <p className="text-xs text-silver-500 mt-0.5">Tail Family: <strong className="text-gold-300">{gev.family}</strong></p>
             </div>
             <div className="flex items-center space-x-3 text-xs">
               <span>ξ = <strong className="text-gold-400">{gev.shapeXi.toFixed(3)}</strong></span>
@@ -704,7 +704,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
             {gev.returnLevels.map(rl => (
               <div key={rl.period} className="bg-ink-900 border border-ink-700 rounded-xl p-3 text-xs">
-                <span className="text-[10px] text-silver-500 block">{rl.period}-Period Level</span>
+                <span className="text-xs text-silver-500 block">{rl.period}-Period Level</span>
                 <span className="text-sm font-bold text-gold-300">{rl.level.toFixed(3)}</span>
               </div>
             ))}
@@ -735,21 +735,21 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">Kendall S</span>
+                <span className="text-xs text-silver-300 block">Kendall S</span>
                 <span className="text-base font-bold text-silver-100">{trend.s}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">Z-Score</span>
+                <span className="text-xs text-silver-300 block">Z-Score</span>
                 <span className="text-base font-bold text-gold-400">{trend.z.toFixed(3)}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">p-Value</span>
+                <span className="text-xs text-silver-300 block">p-Value</span>
                 <span className="text-base font-bold text-silver-500">{trend.pValue.toFixed(4)}</span>
               </div>
               <div className="p-3 bg-ink-900 rounded-xl">
-                <span className="text-[10px] text-silver-300 block">Theil-Sen Slope</span>
+                <span className="text-xs text-silver-300 block">Theil-Sen Slope</span>
                 <span className="text-base font-bold text-gold-300">{Number(trend.slope.toPrecision(4))}</span>
-                <span className="text-[10px] text-silver-500 block">{trend.slopeUnit}</span>
+                <span className="text-xs text-silver-500 block">{trend.slopeUnit}</span>
               </div>
             </div>
 
@@ -757,15 +757,15 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-ink-700">
                 {trend.acceleration !== undefined && (
                   <div className="p-3 bg-ink-900/80 rounded-xl">
-                    <span className="text-[10px] text-silver-300 block">Trend Acceleration (Δ slope)</span>
+                    <span className="text-xs text-silver-300 block">Trend Acceleration (Δ slope)</span>
                     <span className="text-sm font-bold text-gold-400">
                       {trend.acceleration > 0 ? '+' : ''}{Number(trend.acceleration.toPrecision(3))} {trend.slopeUnit}
                     </span>
-                    <span className="text-[10px] text-silver-500 block mt-0.5">
+                    <span className="text-xs text-silver-500 block mt-0.5">
                       {trend.isAccelerating ? 'Significant' : 'Not distinguishable from noise'} (p = {trend.accelerationP?.toFixed(3)})
                     </span>
                     {trend.reversalPoint !== undefined && (
-                      <span className="text-[10px] text-gold-300 block mt-0.5">
+                      <span className="text-xs text-gold-300 block mt-0.5">
                         Slope changes sign near {trend.reversalPoint}
                       </span>
                     )}
@@ -774,11 +774,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 {entropy && (
                   <>
                     <div className="p-3 bg-ink-900/80 rounded-xl">
-                      <span className="text-[10px] text-silver-300 block">Shannon Entropy</span>
+                      <span className="text-xs text-silver-300 block">Shannon Entropy</span>
                       <span className="text-sm font-bold text-gold-400">{entropy.shannon.toFixed(3)} bits</span>
                     </div>
                     <div className="p-3 bg-ink-900/80 rounded-xl">
-                      <span className="text-[10px] text-silver-300 block">Sample Entropy</span>
+                      <span className="text-xs text-silver-300 block">Sample Entropy</span>
                       <span className="text-sm font-bold text-silver-300">{entropy.sample.toFixed(3)}</span>
                     </div>
                   </>
@@ -808,19 +808,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div className="p-3 bg-ink-900 rounded-xl">
-                    <span className="text-[10px] text-silver-300 block">Change at</span>
+                    <span className="text-xs text-silver-300 block">Change at</span>
                     <span className="text-base font-bold text-gold-400">{cp.changePointDate.replace('index_', 'row ')}</span>
                   </div>
                   <div className="p-3 bg-ink-900 rounded-xl">
-                    <span className="text-[10px] text-silver-300 block">Mean Before</span>
+                    <span className="text-xs text-silver-300 block">Mean Before</span>
                     <span className="text-base font-bold text-silver-100">{cp.meanBefore.toFixed(2)}</span>
                   </div>
                   <div className="p-3 bg-ink-900 rounded-xl">
-                    <span className="text-[10px] text-silver-300 block">Mean After</span>
+                    <span className="text-xs text-silver-300 block">Mean After</span>
                     <span className="text-base font-bold text-silver-100">{cp.meanAfter.toFixed(2)}</span>
                   </div>
                   <div className="p-3 bg-ink-900 rounded-xl">
-                    <span className="text-[10px] text-silver-300 block">Abrupt Shift (Δ)</span>
+                    <span className="text-xs text-silver-300 block">Abrupt Shift (Δ)</span>
                     <span className="text-base font-bold text-gold-300">
                       {cp.shift > 0 ? '+' : ''}{cp.shift.toFixed(2)}
                     </span>
@@ -845,11 +845,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               <h4 className="text-xs font-bold text-silver-100">
                 Multiple-Testing Trend Corrections ({fdr.items.length} Series, α = {config.alpha})
               </h4>
-              <p className="text-[11px] text-silver-500 mt-0.5">
+              <p className="text-xs text-silver-500 mt-0.5">
                 Adjusts Seasonal Mann-Kendall p-values across variables to control False Discovery Rate (BH) and Family-Wise Error Rate.
               </p>
             </div>
-            <div className="flex items-center space-x-2 text-[11px]">
+            <div className="flex items-center space-x-2 text-xs">
               <span className="px-2 py-1 rounded bg-ink-800/60 text-silver-300 border border-gold-400/40/30">
                 BH FDR: {fdr.bh.significantCount}/{fdr.items.length} sig
               </span>
@@ -865,7 +865,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-ink-700 text-[10px] text-silver-500">
+                <tr className="border-b border-ink-700 text-xs text-silver-500">
                   <th className="py-2">Column</th>
                   <th className="py-2">Kendall τ</th>
                   <th className="py-2">Raw p</th>
@@ -886,7 +886,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     <td className="py-2 text-gold-300">{fdr.bonferroni.adjusted[idx].toFixed(4)}</td>
                     <td className="py-2">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded text-xs font-bold ${
                           fdr.bh.significant[idx]
                             ? 'bg-gold-400/20 text-silver-300 border border-gold-400/40'
                             : 'bg-ink-800 text-silver-500'

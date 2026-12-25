@@ -13,6 +13,12 @@ import type {
 import { globalCoverage } from './types';
 import { fromPowerUnits } from './powerUnits';
 import { processTimeSeries } from '../statistics';
+import { downloadJson, powerVersion } from '../downloads';
+
+interface PowerMonthly {
+  header?: { api?: { version?: string }; sources?: string[] };
+  properties?: { parameter?: Record<string, Record<string, number>> };
+}
 
 // ── Expanded NASA POWER parameter map ─────────────────────────────────
 
@@ -114,17 +120,7 @@ export const powerConnector: EarthDataConnector = {
       `&format=JSON`;
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 7000);
-
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error(`NASA POWER API returned status ${response.status}`);
-      }
-
-      const json = await response.json();
+      const { data: json, downloadedAt } = await downloadJson<PowerMonthly>(url, { signal: options.signal, timeoutMs: 25_000, retryDelaysMs: [1500] });
       const parameterData = json?.properties?.parameter?.[nasaParam];
 
       if (!parameterData || typeof parameterData !== 'object') {
@@ -195,6 +191,8 @@ export const powerConnector: EarthDataConnector = {
         requestedRange,
         actualRange,
         latestValidObservation: latestValidObservation || undefined,
+        dataVersion: powerVersion(json),
+        downloadedAt,
       };
 
       // Cache the result
@@ -205,6 +203,7 @@ export const powerConnector: EarthDataConnector = {
 
       return result;
     } catch (err) {
+      options.signal?.throwIfAborted();
       console.warn(`NASA POWER connector error for ${variableId}:`, err);
       return {
         points: [],

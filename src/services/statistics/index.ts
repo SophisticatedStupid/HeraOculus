@@ -344,6 +344,7 @@ export function analyzeTrend(
   }
 
   const slopePerYear = olsSlope;
+  const slopeMargin = tCritical * slopeSE * 10;
   const slopePerDecade = olsSlope * 10;
   const totalDurationYears = times[n - 1] - times[0];
   const totalChange = slopePerYear * totalDurationYears;
@@ -390,7 +391,7 @@ export function analyzeTrend(
 
   let plainEnglishVerdict = '';
   if (significanceLevel === 'Extremely Significant' || significanceLevel === 'Highly Significant' || significanceLevel === 'Significant') {
-    plainEnglishVerdict = `A statistically detectable monotonic ${dirText} trend was detected in ${variableName} for ${regionName}. Over the analysis period (${Math.round(totalDurationYears)} years), the estimated change is ${totalChange > 0 ? '+' : ''}${totalChange.toFixed(2)} ${unit} (rate of ${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p ${pFmt}, ${mk.label}). The standard error of that rate is ${(slopeSE * 10).toFixed(3)} ${unit}/decade, allowing for month-to-month persistence; treat the magnitude as an estimate with uncertainty, not an exact value. Statistical significance indicates the observed pattern is unlikely under a null hypothesis of no trend; it does not establish causality or identify a specific physical mechanism. Natural variability cannot be ruled out as a partial contributor.${testNote}`;
+    plainEnglishVerdict = `A statistically detectable monotonic ${dirText} trend was detected in ${variableName} for ${regionName}. Over the analysis period (${Math.round(totalDurationYears)} years), the estimated change is ${totalChange > 0 ? '+' : ''}${totalChange.toFixed(2)} ${unit} (rate of ${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p ${pFmt}, ${mk.label}). The 95% range of that rate is ${(slopePerDecade - slopeMargin).toFixed(2)} to ${(slopePerDecade + slopeMargin).toFixed(2)} ${unit}/decade, allowing for month-to-month persistence. Statistical significance indicates the observed pattern is unlikely under a null hypothesis of no trend; it does not establish causality or identify a specific physical mechanism. Natural variability cannot be ruled out as a partial contributor.${testNote}`;
   } else if (significanceLevel === 'Marginally Significant') {
     plainEnglishVerdict = `A weak or emerging ${dirText} trend is visible (${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p = ${p.toFixed(3)}), but it falls slightly short of conventional 95% certainty (p < 0.05). The evidence is suggestive but not conclusive; additional observational years would help distinguish a directional signal from natural decadal variability.${testNote}`;
   } else {
@@ -420,6 +421,7 @@ export function analyzeTrend(
     olsIntercept: +olsIntercept.toFixed(3),
     standardError: +standardError.toFixed(3),
     slopeStandardErrorPerDecade: +(slopeSE * 10).toPrecision(4),
+    slopeRangePerDecade: [+(slopePerDecade - slopeMargin).toFixed(3), +(slopePerDecade + slopeMargin).toFixed(3)],
     lag1Autocorrelation: +lag1.toFixed(3),
     effectiveSampleSize: +nEff.toFixed(1),
     trendTestMethod: mk.label,

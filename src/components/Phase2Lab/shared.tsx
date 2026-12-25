@@ -58,7 +58,7 @@ export const CHART_SERIES = {
   silver600: tokens.silver600,
 } as const;
 
-export const CHART_LEGEND = { labels: { color: CHART_AXIS_LABEL, font: { size: 11 } } };
+export const CHART_LEGEND = { labels: { color: CHART_AXIS_LABEL, font: { size: 12 } } };
 
 const PROVENANCE_ICONS: Record<ProvenanceTier, LucideIcon> = {
   satellite_observation: Satellite,
@@ -107,25 +107,25 @@ export const ProvenanceBanner: React.FC<{ provenance: BackendProvenance }> = ({ 
         <Icon className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${accent.label}`} />
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`font-semibold text-[10px] ${accent.label}`}>
+            <span className={`font-semibold text-xs ${accent.label}`}>
               {meta.shortLabel}
             </span>
             <span className="font-semibold text-silver-100">{provenance.source_name}</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-ink-950/70 border border-ink-800 text-silver-500 tabular-nums">
+            <span className="text-xs px-1.5 py-0.5 rounded bg-ink-950/70 border border-ink-800 text-silver-500 tabular-nums">
               {provenance.dataset_id}
             </span>
             {provenance.is_live && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-silver-500/15 border border-silver-500/40 text-silver-500 text-[10px] font-semibold">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-silver-500/15 border border-silver-500/40 text-silver-500 text-xs font-semibold">
                 <span className="w-1.5 h-1.5 rounded-full bg-silver-500 animate-pulse" />
                 Live API
               </span>
             )}
           </div>
-          <p className="text-[11px] text-silver-300 mt-0.5">{provenance.status_message}</p>
+          <p className="text-xs text-silver-300 mt-0.5">{provenance.status_message}</p>
         </div>
       </div>
       {provenance.citation && (
-        <span className="text-[10px] text-silver-500">{provenance.citation}</span>
+        <span className="text-xs text-silver-500">{provenance.citation}</span>
       )}
     </div>
   );
@@ -171,7 +171,7 @@ export const Phase2ErrorAlert: React.FC<{
         )}
       </div>
       {isOffline && (
-        <div className="rounded-lg bg-ink-950/90 border border-ink-800 p-2.5 text-[11px] text-gold-400">
+        <div className="rounded-lg bg-ink-950/90 border border-ink-800 p-2.5 text-xs text-gold-400">
           cd backend &amp;&amp; pip install -r requirements.txt &amp;&amp; uvicorn app.main:app --reload --port 8000
         </div>
       )}
@@ -190,16 +190,16 @@ export const MetricTile: React.FC<{
     title={title}
     className="bg-ink-950/75 border border-ink-800 rounded-xl p-3 flex flex-col justify-between"
   >
-    <span className="text-[10px] font-semibold text-silver-500">
+    <span className="text-xs font-semibold text-silver-500">
       {label}
     </span>
     <div className={`text-lg font-black tabular-nums mt-1 ${accent}`}>{value}</div>
-    {sub && <span className="text-[10px] text-silver-600 mt-0.5 tabular-nums">{sub}</span>}
+    {sub && <span className="text-xs text-silver-600 mt-0.5 tabular-nums">{sub}</span>}
   </div>
 );
 
 export const InfoBanner: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="rounded-xl bg-ink-900/70 border border-ink-800 px-3.5 py-2.5 text-[11px] text-silver-300 flex items-start gap-2">
+  <div className="rounded-xl bg-ink-900/70 border border-ink-800 px-3.5 py-2.5 text-xs text-silver-300 flex items-start gap-2">
     <Info className="w-4 h-4 text-gold-400 shrink-0 mt-0.5" />
     <div>{children}</div>
   </div>

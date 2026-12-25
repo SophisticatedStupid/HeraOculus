@@ -194,7 +194,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
                   {opt.label}
                 </span>
               </div>
-              <p className="text-[10px] text-silver-300 mt-2 line-clamp-2">
+              <p className="text-xs text-silver-300 mt-2 line-clamp-2">
                 {opt.desc}
               </p>
             </button>
@@ -272,7 +272,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-ink-700 text-xs">
         {/* Alpha Level */}
         <div>
-          <label className="text-[10px] text-silver-500 block mb-1">
+          <label className="text-xs text-silver-500 block mb-1">
             Significance Level (α)
           </label>
           <select
@@ -290,7 +290,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
         {selectedType === 'descriptive' && (
           <>
             <div>
-              <label className="text-[10px] text-silver-500 block mb-1">
+              <label className="text-xs text-silver-500 block mb-1">
                 Bootstrap Statistic
               </label>
               <select
@@ -303,7 +303,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
               </select>
             </div>
             <div>
-              <label className="text-[10px] text-silver-500 block mb-1">
+              <label className="text-xs text-silver-500 block mb-1">
                 Bootstrap Iterations (B)
               </label>
               <select
@@ -323,7 +323,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
         {(selectedType === 'trend' || selectedType === 'fdr') && (
           <>
             <div>
-              <label className="text-[10px] text-silver-500 block mb-1">
+              <label className="text-xs text-silver-500 block mb-1">
                 Autocorrelation Method
               </label>
               <select
@@ -338,7 +338,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
               </select>
             </div>
             <div>
-              <label className="text-[10px] text-silver-500 block mb-1">
+              <label className="text-xs text-silver-500 block mb-1">
                 Season Length
               </label>
               <input
@@ -358,7 +358,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
         {/* Regression options */}
         {selectedType === 'regression' && (
           <div>
-            <label className="text-[10px] text-silver-500 block mb-1">
+            <label className="text-xs text-silver-500 block mb-1">
               Estimator
             </label>
             <select
@@ -375,7 +375,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
         {/* Nonlinear options */}
         {selectedType === 'nonlinear' && (
           <div>
-            <label className="text-[10px] text-silver-500 block mb-1">
+            <label className="text-xs text-silver-500 block mb-1">
               Nonlinear Curve Family
             </label>
             <select
@@ -396,7 +396,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
         {selectedType === 'ttest' && (
           <>
             <div>
-              <label className="text-[10px] text-silver-500 block mb-1">
+              <label className="text-xs text-silver-500 block mb-1">
                 2-Sample Mode
               </label>
               <select
@@ -409,7 +409,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
               </select>
             </div>
             <div>
-              <label className="text-[10px] text-silver-500 block mb-1">
+              <label className="text-xs text-silver-500 block mb-1">
                 1-Sample Hypothesized μ₀
               </label>
               <input
@@ -426,7 +426,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
         {/* Extreme Value GEV options */}
         {selectedType === 'extremes' && (
           <div>
-            <label className="text-[10px] text-silver-500 block mb-1">
+            <label className="text-xs text-silver-500 block mb-1">
               Block length ({time?.step === 'month' ? 'months' : time?.step === 'year' ? 'years' : 'rows'} per block)
             </label>
             <input

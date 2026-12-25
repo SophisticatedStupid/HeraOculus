@@ -51,7 +51,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
         {/* 1. Normality */}
         <div className="bg-ink-900/80 border border-ink-700 rounded-xl p-3.5 space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-silver-500">
+            <span className="text-xs font-semibold text-silver-500">
               Normality
             </span>
             {normalityTest.verdict === 'evidence_against' ? (
@@ -69,7 +69,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
               ? 'Insufficient data'
               : 'No evidence against normality'}
           </div>
-          <div className="text-[10px] text-silver-500">
+          <div className="text-xs text-silver-500">
             p = {normalityTest.pValue.toFixed(4)} ({normalityTest.method})
           </div>
         </div>
@@ -77,7 +77,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
         {/* 2. Outliers */}
         <div className="bg-ink-900/80 border border-ink-700 rounded-xl p-3.5 space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-silver-500">
+            <span className="text-xs font-semibold text-silver-500">
               Outliers
             </span>
             {outliers.length === 0 ? (
@@ -89,7 +89,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
           <div className="text-sm font-bold text-silver-100">
             {outliers.length} Outliers Detected
           </div>
-          <div className="text-[10px] text-silver-500">
+          <div className="text-xs text-silver-500">
             Method: {outliers[0]?.method || '1.5x IQR Rule'}
           </div>
         </div>
@@ -97,7 +97,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
         {/* 3. Autocorrelation */}
         <div className="bg-ink-900/80 border border-ink-700 rounded-xl p-3.5 space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-silver-500">
+            <span className="text-xs font-semibold text-silver-500">
               Autocorrelation (DW &amp; LB)
             </span>
             <BarChart className="w-4 h-4 text-gold-400" />
@@ -105,7 +105,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
           <div className="text-sm font-bold text-silver-100">
             {autocorrelation.durbinWatson !== null ? `DW: ${autocorrelation.durbinWatson.toFixed(2)} ` : 'DW: unavailable'} | {autocorrelation.lag1 !== null ? `r₁: ${autocorrelation.lag1.toFixed(2)}` : 'r₁: unavailable'}
           </div>
-          <div className="text-[10px] text-silver-500">
+          <div className="text-xs text-silver-500">
             {autocorrelation.ljungBoxQ !== null ? `Ljung-Box Q = ${autocorrelation.ljungBoxQ.toFixed(2)} (p = ${autocorrelation.ljungBoxP?.toFixed(4) || '—'})` : 'Ljung-Box unavailable (observation ordering not preserved)'}
           </div>
         </div>
@@ -113,7 +113,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
         {/* 4. Missing Data */}
         <div className="bg-ink-900/80 border border-ink-700 rounded-xl p-3.5 space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-silver-500">
+            <span className="text-xs font-semibold text-silver-500">
               Data Completeness
             </span>
             {missingnessProfile.missing === 0 ? (
@@ -125,7 +125,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
           <div className="text-sm font-bold text-silver-100">
             {missingnessProfile.missing === 0 ? '100% Complete' : `${missingnessProfile.percent.toFixed(1)}% Missing`}
           </div>
-          <div className="text-[10px] text-silver-500">
+          <div className="text-xs text-silver-500">
             {missingnessProfile.missing} missing of {missingnessProfile.total}
           </div>
         </div>
@@ -141,7 +141,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
             {outliers.slice(0, 12).map((o, idx) => (
               <span
                 key={idx}
-                className="px-2.5 py-1 rounded-lg bg-ink-950 border border-gold-400/40/30 text-[11px] text-silver-100"
+                className="px-2.5 py-1 rounded-lg bg-ink-950 border border-gold-400/40/30 text-xs text-silver-100"
               >
                 row #{o.index}: <strong className="text-gold-300">{o.value.toFixed(3)}</strong>
                 {o.zScore !== undefined ? ` (${o.zScore.toFixed(2)})` : ''}
@@ -158,7 +158,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
             <Info className="w-3.5 h-3.5 text-gold-400" />
             <span>Multicollinearity Analysis (Variance Inflation Factor - VIF)</span>
           </h4>
-          <p className="text-[11px] text-silver-500">
+          <p className="text-xs text-silver-500">
             VIF &gt; 5 indicates moderate collinearity; VIF &gt; 10 signals severe multicollinearity requiring predictor removal.
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
@@ -186,7 +186,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
             <div className="font-semibold text-silver-100">
               Breusch-Pagan Heteroskedasticity Test
             </div>
-            <p className="text-silver-500 text-[11px] mt-0.5">
+            <p className="text-silver-500 text-xs mt-0.5">
               Tests whether residual variance depends systematically on predictor magnitudes.
             </p>
           </div>
@@ -198,7 +198,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
             }`}>
               {heteroskedasticity.isHomoskedastic ? 'Homoskedastic (Equal Variance)' : 'Heteroskedastic'}
             </span>
-            <div className="text-[10px] text-silver-300 mt-1">
+            <div className="text-xs text-silver-300 mt-1">
               p = {heteroskedasticity.bpPValue.toFixed(4)}
             </div>
           </div>
