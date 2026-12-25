@@ -54,6 +54,76 @@ export interface SarimaRequest {
   variable_name?: string;
 }
 
+export interface AutoMlRequest {
+  columns: Record<string, (number | string | null)[]>;
+  target: string;
+  features: string[];
+  dates?: string[];
+  latitude?: string;
+  longitude?: string;
+  group?: string;
+  task: 'auto' | 'classification' | 'regression';
+  split: 'auto' | 'time' | 'spatial' | 'group' | 'random';
+}
+
+type Range = [number, number] | null;
+
+export interface MlPrediction {
+  row: number;
+  date: string | null;
+  predicted: number | string;
+}
+
+interface AutoMlCommon {
+  target: string;
+  features: string[];
+  split: 'time' | 'spatial' | 'group' | 'random';
+  split_description: string;
+  n_train: number;
+  n_test: number;
+  error_name: string;
+  models: { name: string; kind: 'model' | 'simple guess'; cv_error: number; cv_spread: number }[];
+  best_model: string;
+  baseline: string;
+  verdict: 'better' | 'worse' | 'no_clear_difference' | 'unclear';
+  importance: { feature: string; error_increase: number; spread: number }[];
+  test_predictions: (MlPrediction & { actual: number | string })[];
+  new_predictions: (MlPrediction & { probability?: number })[];
+  cautions: string[];
+  notes: string[];
+  seed: number;
+}
+
+export type AutoMlResponse = AutoMlCommon &
+  (
+    | {
+        task: 'regression';
+        metrics: {
+          rmse: number;
+          rmse_ci: Range;
+          mae: number;
+          r2: number;
+          r2_ci: Range;
+          baseline_rmse: number;
+          improvement_pct: number;
+          improvement_ci: Range;
+        };
+      }
+    | {
+        task: 'classification';
+        metrics: {
+          accuracy_pct: number;
+          accuracy_ci: Range;
+          balanced_accuracy_pct: number;
+          balanced_accuracy_ci: Range;
+          baseline_accuracy_pct: number;
+          improvement_pct: number;
+          improvement_ci: Range;
+        };
+        confusion: { labels: string[]; counts: number[][] };
+      }
+  );
+
 export interface SarimaForecastStep {
   date: string;
   mean: number;
@@ -172,6 +242,8 @@ export interface ExtremeValueRequest {
   block_size?: number;
   observation_frequency?: 'daily' | 'monthly' | 'annual' | 'irregular';
   threshold_quantile?: number;
+  /** Count each run of extremes as one event when they cluster (default true). */
+  decluster?: boolean;
   return_periods?: number[];
 }
 
@@ -179,6 +251,8 @@ export interface ExtremeValueResponse {
   mode: 'gev_block_maxima' | 'gpd_pot';
   family_classification: string;
   n_samples: number;
+  n_exceedances?: number;
+  declustered?: boolean;
   threshold?: number;
   threshold_quantile?: number;
   exceedance_rate_per_period?: number;
@@ -718,6 +792,7 @@ export const phase2Api = {
     postJson<BayesianMcmcResponse, BayesianMcmcRequest>('/api/v1/stats/bayesian-mcmc', payload, 45000),
   runExtremeValue: (payload: ExtremeValueRequest) =>
     postJson<ExtremeValueResponse, ExtremeValueRequest>('/api/v1/stats/extreme-value', payload, 35000),
+  runAutoMl: (payload: AutoMlRequest) => postJson<AutoMlResponse, AutoMlRequest>('/api/v1/ml/auto', payload, 130000),
   runSpatialFdr: (payload: SpatialFdrRequest) =>
     postJson<SpatialFdrResponse, SpatialFdrRequest>('/api/v1/stats/spatial-fdr', payload, 30000),
 

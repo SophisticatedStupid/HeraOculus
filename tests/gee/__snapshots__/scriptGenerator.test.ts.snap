@@ -17,7 +17,7 @@ exports[`generateJsScript > CHIRPS precip snapshot 1`] = `
 // For monthly totals, sum daily values; for annual, sum then divide by years as needed..
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY')
@@ -69,7 +69,7 @@ exports[`generateJsScript > ERA5-Land temp_air snapshot 1`] = `
 // Coverage: Global land (90°S–90°N).
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('ECMWF/ERA5_LAND/DAILY_AGGR')
@@ -120,7 +120,7 @@ exports[`generateJsScript > IMERG precip snapshot 1`] = `
 // Coverage: Global (90°S–90°N).
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('NASA/GPM_L3/IMERG_V07')
@@ -170,7 +170,7 @@ exports[`generateJsScript > MODIS EVI snapshot 1`] = `
 // V0.61 (061); V0.06 decommissioned 2023-07-31..
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('MODIS/061/MOD13Q1')
@@ -223,7 +223,7 @@ exports[`generateJsScript > MODIS LST night snapshot 1`] = `
 // V0.61 (061); V0.06 decommissioned 2023-07-31..
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('MODIS/061/MOD11A1')
@@ -275,7 +275,7 @@ exports[`generateJsScript > MODIS NDVI chart snapshot 1`] = `
 // V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061)..
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('MODIS/061/MOD13Q1')
@@ -326,7 +326,7 @@ exports[`generateJsScript > Sentinel-2 NDVI (computed expression) snapshot 1`] =
 // L2 coverage 2017-2018 is not yet global..
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
@@ -383,7 +383,7 @@ exports[`generateJsScript > annual aggregation + GeoTIFF to Drive snapshot 1`] =
 // V0.61 (061); V0.06 decommissioned 2023-07-31..
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('MODIS/061/MOD11A1')
@@ -443,7 +443,7 @@ exports[`generateJsScript > area-mean bbox snapshot 1`] = `
 // V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061)..
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Rectangle([91.8, 24.8, 91.9, 25]);
+var geometry = ee.Geometry.Rectangle([91.8, 24.8, 91.9, 25]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('MODIS/061/MOD13Q1')
@@ -492,7 +492,7 @@ exports[`generateJsScript > monthly aggregation + CSV to Drive snapshot 1`] = `
 // For monthly totals, sum daily values; for annual, sum then divide by years as needed..
 
 // 1. Define the geometry from the HeraOculus selection.
-var geometry = ee.Point([91.8687, 24.8948]);
+var geometry = ee.Geometry.Point([91.8687, 24.8948]);
 
 // 2. Load the collection, filter by date, select band(s), apply scale & masks.
 var collection = ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY')
@@ -567,7 +567,7 @@ exports[`generatePythonScript > CSV to Drive snapshot 1`] = `
 #   ee.Authenticate()
 #   ee.Initialize(project='YOUR_GEE_PROJECT_ID')
 # 2. Define the geometry from the HeraOculus selection.
-geometry = ee.Point([91.8687, 24.8948])
+geometry = ee.Geometry.Point([91.8687, 24.8948])
 
 # 3. Load the collection, filter by date, select band(s), apply scale & masks.
 
@@ -602,11 +602,12 @@ def reduce_image(img):
     })
 features = aggColl.map(reduce_image)
 fc = ee.FeatureCollection(features)
-Export.table.toDrive(
+task = ee.batch.Export.table.toDrive(
     collection=fc,
     description='HeraOculus_precip_2024-01-01_2024-12-31',
     fileFormat='CSV'
 )
+task.start()
 
 # End of HeraOculus GEE script."
 `;
@@ -634,7 +635,7 @@ exports[`generatePythonScript > ERA5-Land temp_air snapshot 1`] = `
 #   ee.Authenticate()
 #   ee.Initialize(project='YOUR_GEE_PROJECT_ID')
 # 2. Define the geometry from the HeraOculus selection.
-geometry = ee.Point([91.8687, 24.8948])
+geometry = ee.Geometry.Point([91.8687, 24.8948])
 
 # 3. Load the collection, filter by date, select band(s), apply scale & masks.
 
@@ -669,11 +670,12 @@ def reduce_image(img):
     })
 features = aggColl.map(reduce_image)
 fc = ee.FeatureCollection(features)
-Export.table.toDrive(
+task = ee.batch.Export.table.toDrive(
     collection=fc,
     description='HeraOculus_temp_air_2024-01-01_2024-12-31',
     fileFormat='CSV'
 )
+task.start()
 # Note: open the exported CSV to chart; units are K (scale 1 applied).
 
 # End of HeraOculus GEE script."
@@ -701,7 +703,7 @@ exports[`generatePythonScript > IMERG precip snapshot 1`] = `
 #   ee.Authenticate()
 #   ee.Initialize(project='YOUR_GEE_PROJECT_ID')
 # 2. Define the geometry from the HeraOculus selection.
-geometry = ee.Point([91.8687, 24.8948])
+geometry = ee.Geometry.Point([91.8687, 24.8948])
 
 # 3. Load the collection, filter by date, select band(s), apply scale & masks.
 
@@ -736,11 +738,12 @@ def reduce_image(img):
     })
 features = aggColl.map(reduce_image)
 fc = ee.FeatureCollection(features)
-Export.table.toDrive(
+task = ee.batch.Export.table.toDrive(
     collection=fc,
     description='HeraOculus_precip_2024-01-01_2024-12-31',
     fileFormat='CSV'
 )
+task.start()
 # Note: open the exported CSV to chart; units are mm/hr (scale 1 applied).
 
 # End of HeraOculus GEE script."
@@ -768,7 +771,7 @@ exports[`generatePythonScript > MODIS NDVI chart snapshot 1`] = `
 #   ee.Authenticate()
 #   ee.Initialize(project='YOUR_GEE_PROJECT_ID')
 # 2. Define the geometry from the HeraOculus selection.
-geometry = ee.Point([91.8687, 24.8948])
+geometry = ee.Geometry.Point([91.8687, 24.8948])
 
 # 3. Load the collection, filter by date, select band(s), apply scale & masks.
 
@@ -803,11 +806,12 @@ def reduce_image(img):
     })
 features = aggColl.map(reduce_image)
 fc = ee.FeatureCollection(features)
-Export.table.toDrive(
+task = ee.batch.Export.table.toDrive(
     collection=fc,
     description='HeraOculus_ndvi_2024-01-01_2024-12-31',
     fileFormat='CSV'
 )
+task.start()
 # Note: open the exported CSV to chart; units are index (0–1) (scale 0.0001 applied).
 
 # End of HeraOculus GEE script."

@@ -11,7 +11,7 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 
 from .config import settings
-from .routers import earthdata, firms, gridded, health, rasters, stats_advanced, stac
+from .routers import auto_ml, earthdata, firms, gridded, health, rasters, stats_advanced, stac
 from .security import RateLimitMiddleware, limiter
 
 app = FastAPI(
@@ -63,6 +63,7 @@ app.add_middleware(RateLimitMiddleware)
 
 app.include_router(health.router)
 app.include_router(stats_advanced.router)
+app.include_router(auto_ml.router)
 app.include_router(firms.router)
 app.include_router(earthdata.router)
 app.include_router(rasters.router)

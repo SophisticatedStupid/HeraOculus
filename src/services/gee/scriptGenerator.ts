@@ -64,6 +64,25 @@ function normalizeDate(input: string): string {
   return input.trim();
 }
 
+function checkRing(ring: number[][]): number[][] {
+  if (!Array.isArray(ring) || ring.length < 4) {
+    throw new GeeScriptError('Polygon ring needs at least 4 points.');
+  }
+  return ring.map((pt) => {
+    if (!Array.isArray(pt) || pt.length !== 2) {
+      throw new GeeScriptError('Polygon point must be [lon, lat].');
+    }
+    const [lon, lat] = pt as [number, number];
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+      throw new GeeScriptError(`Polygon latitude ${lat} out of range [-90, 90].`);
+    }
+    if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
+      throw new GeeScriptError(`Polygon longitude ${lon} out of range [-180, 180].`);
+    }
+    return [formatCoord(lon), formatCoord(lat)];
+  });
+}
+
 /** Resolve + validate the full option set. Returns the dataset config. */
 export function resolveOptions(options: GeeScriptOptions): {
   config: GeeDatasetConfig;
@@ -110,29 +129,17 @@ export function resolveOptions(options: GeeScriptOptions): {
       west: formatCoord(west), south: formatCoord(south),
       east: formatCoord(east), north: formatCoord(north),
     };
+  } else if (options.geometry.kind === 'country') {
+    if (options.geometry.polygons.length === 0) {
+      throw new GeeScriptError('Country must have at least one polygon.');
+    }
+    geometry = { ...options.geometry, polygons: options.geometry.polygons.map((rings) => rings.map(checkRing)) };
   } else {
     // polygon
     if (!Array.isArray(options.geometry.rings) || options.geometry.rings.length === 0) {
       throw new GeeScriptError('Polygon must have at least one ring.');
     }
-    const rings = options.geometry.rings.map((ring) => {
-      if (!Array.isArray(ring) || ring.length < 4) {
-        throw new GeeScriptError('Polygon ring needs at least 4 points.');
-      }
-      return ring.map((pt) => {
-        if (!Array.isArray(pt) || pt.length !== 2) {
-          throw new GeeScriptError('Polygon point must be [lon, lat].');
-        }
-        const [lon, lat] = pt as [number, number];
-        if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
-          throw new GeeScriptError(`Polygon latitude ${lat} out of range [-90, 90].`);
-        }
-        if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
-          throw new GeeScriptError(`Polygon longitude ${lon} out of range [-180, 180].`);
-        }
-        return [formatCoord(lon), formatCoord(lat)] as [number, number];
-      });
-    });
+    const rings = options.geometry.rings.map(checkRing);
     geometry = { kind: 'polygon', rings };
   }
 
@@ -163,17 +170,30 @@ export function resolveOptions(options: GeeScriptOptions): {
 
 function jsGeometry(geom: GeeGeometry): string {
   if (geom.kind === 'point') {
-    return `ee.Point([${geom.lon}, ${geom.lat}])`;
+    return `ee.Geometry.Point([${geom.lon}, ${geom.lat}])`;
   }
   if (geom.kind === 'bbox') {
-    return `ee.Rectangle([${geom.west}, ${geom.south}, ${geom.east}, ${geom.north}])`;
+    return `ee.Geometry.Rectangle([${geom.west}, ${geom.south}, ${geom.east}, ${geom.north}])`;
   }
-  const rings = geom.rings
-    .map((ring) =>
-      `[${ring.map(([lon, lat]) => `${lon}, ${lat}`).join(', ')}]`
-    )
-    .join(', ');
-  return `ee.Polygon([${rings}])`;
+  if (geom.kind === 'country') {
+    return `ee.Geometry.MultiPolygon(${JSON.stringify(geom.polygons)})`;
+  }
+  return `ee.Geometry.Polygon(${JSON.stringify(geom.rings)})`;
+}
+
+/** Text for the script header: a country's outline is far too long to repeat there. */
+function describeGeometry(geom: GeeGeometry): string {
+  return geom.kind === 'country'
+    ? `${geom.name}, whole country (Natural Earth 1:50m boundary, simplified)`
+    : JSON.stringify(geom);
+}
+
+/**
+ * Pixel size for a mean over the region. Over a country, the native pixel size
+ * can exceed Earth Engine's limits, so use at most about a million pixels.
+ */
+function reducerScale(geom: GeeGeometry, nativeScale: number): number {
+  return geom.kind === 'country' ? Math.max(nativeScale, Math.ceil(Math.sqrt(geom.areaKm2))) : nativeScale;
 }
 
 function pyGeometry(geom: GeeGeometry): string {
@@ -365,8 +385,8 @@ function header(
     ? `// Native resolution: ${config.nativeScaleMeters} m | reducer: ${config.reducer}`
     : `# Native resolution: ${config.nativeScaleMeters} m | reducer: ${opts.spatialReducer}`);
   lines.push(lang === 'js'
-    ? `// Region: ${JSON.stringify(opts.geometry)}`
-    : `# Region: ${JSON.stringify(opts.geometry)}`);
+    ? `// Region: ${describeGeometry(opts.geometry)}`
+    : `# Region: ${describeGeometry(opts.geometry)}`);
   lines.push(lang === 'js'
     ? `// Date range: ${opts.startDate} to ${opts.endDate}`
     : `# Date range: ${opts.startDate} to ${opts.endDate}`);
@@ -446,7 +466,9 @@ export function generateJsScript(options: GeeScriptOptions): string {
     : reducerName === 'sum' ? 'ee.Reducer.sum()'
     : 'ee.Reducer.mean()';
 
-  const scale = config.nativeScaleMeters;
+  const scale = opts.exportTarget === 'geotiff-drive'
+    ? config.nativeScaleMeters
+    : reducerScale(opts.geometry, config.nativeScaleMeters);
 
   lines.push('// 4. Export / chart.');
   if (opts.exportTarget === 'chart') {
@@ -554,7 +576,9 @@ export function generatePythonScript(options: GeeScriptOptions): string {
     : reducerName === 'max' ? 'ee.Reducer.max()'
     : reducerName === 'sum' ? 'ee.Reducer.sum()'
     : 'ee.Reducer.mean()';
-  const scale = config.nativeScaleMeters;
+  const scale = opts.exportTarget === 'geotiff-drive'
+    ? config.nativeScaleMeters
+    : reducerScale(opts.geometry, config.nativeScaleMeters);
 
   lines.push('# 5. Export / chart (earthengine-api has no ui.Chart; export CSV/TIFF).');
   if (opts.exportTarget === 'chart') {
@@ -574,11 +598,12 @@ export function generatePythonScript(options: GeeScriptOptions): string {
     lines.push(`    })`);
     lines.push(`features = aggColl.map(reduce_image)`);
     lines.push(`fc = ee.FeatureCollection(features)`);
-    lines.push(`Export.table.toDrive(`);
+    lines.push(`task = ee.batch.Export.table.toDrive(`);
     lines.push(`    collection=fc,`);
     lines.push(`    description='${desc}',`);
     lines.push(`    fileFormat='CSV'`);
     lines.push(`)`);
+    lines.push(`task.start()`);
     lines.push(
       `# Note: open the exported CSV to chart; units are ${config.units} (scale ${config.scale} applied).`
     );
@@ -598,21 +623,23 @@ export function generatePythonScript(options: GeeScriptOptions): string {
     lines.push(`    })`);
     lines.push(`features = aggColl.map(reduce_image)`);
     lines.push(`fc = ee.FeatureCollection(features)`);
-    lines.push(`Export.table.toDrive(`);
+    lines.push(`task = ee.batch.Export.table.toDrive(`);
     lines.push(`    collection=fc,`);
     lines.push(`    description='${desc}',`);
     lines.push(`    fileFormat='CSV'`);
     lines.push(`)`);
+    lines.push(`task.start()`);
   } else {
     const desc = sanitizeExportName(`HeraOculus_${config.variableId}_${opts.startDate}_${opts.endDate}`);
     lines.push(`image = aggColl.mean().clip(geometry)`);
-    lines.push(`Export.image.toDrive(`);
+    lines.push(`task = ee.batch.Export.image.toDrive(`);
     lines.push(`    image=image,`);
     lines.push(`    description='${desc}',`);
     lines.push(`    scale=${scale},`);
     lines.push(`    region=geometry,`);
     lines.push(`    maxPixels=1e9`);
     lines.push(`)`);
+    lines.push(`task.start()`);
   }
   lines.push('');
   lines.push('# End of HeraOculus GEE script.');

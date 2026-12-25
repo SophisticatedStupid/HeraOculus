@@ -56,8 +56,10 @@ Data with a known answer is simulated repeatedly. False positives should be near
 | Peaks-over-threshold 95% interval | 10 years daily, exponential tail (shape 0.0), 20- and 100-year levels | coverage | 94.9% ± 2.1% | 400 | 92.0% to 98.0% | OK |
 | Peaks-over-threshold 95% interval | 10 years daily, heavy tail (shape 0.2), 20- and 100-year levels | coverage | 94.6% ± 2.2% | 400 | 92.0% to 98.0% | OK |
 | Peaks-over-threshold 95% interval | 10 years daily, bounded tail (shape -0.2), 20- and 100-year levels | coverage | 94.6% ± 2.2% | 400 | 92.0% to 98.0% | OK |
-| Peaks-over-threshold 95% interval | 10 years daily, extremes cluster (phi 0.7), 20- and 100-year levels | coverage | 91.5% ± 2.6% | 400 | 60.0% to 97.0% | LIMITATION: too narrow |
-| Peaks-over-threshold 95% interval | 10 years daily, extremes cluster (phi 0.9), 20- and 100-year levels | coverage | 72.4% ± 4.2% | 400 | 60.0% to 97.0% | LIMITATION: too narrow |
+| Peaks-over-threshold 95% interval | 10 years daily, extremes cluster (phi 0.5), 20- and 100-year levels | coverage | 96.0% ± 2.2% | 300 | 91.5% to 98.5% | OK |
+| Peaks-over-threshold 95% interval | 10 years daily, extremes cluster (phi 0.7), 20- and 100-year levels | coverage | 94.2% ± 2.6% | 300 | 91.5% to 98.5% | OK |
+| Peaks-over-threshold 95% interval | 10 years daily, extremes cluster (phi 0.9), 20- and 100-year levels | coverage | 96.2% ± 2.1% | 300 | 91.5% to 98.5% | OK |
+| Peaks-over-threshold, declustering turned off | as above, phi 0.9 | coverage | 68.5% ± 8.5% | 100 | 50.0% to 85.0% | LIMITATION: too narrow |
 | Bayesian AR(1) slope, 95% interval | 60 years, phi 0.0 | coverage | 97.5% ± 4.9% | 40 | 85.0% to 100.0% | OK |
 | Bayesian AR(1) slope, 95% interval | 60 years, phi 0.6 | coverage | 100.0% ± 7.5% | 40 | 85.0% to 100.0% | Conservative |
 | SARIMA 95% forecast interval, automatic order | 15 years monthly, 12 months ahead | coverage | 93.3% ± 3.5% | 30 | 88.0% to 99.0% | OK |

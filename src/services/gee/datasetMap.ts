@@ -19,7 +19,9 @@ export type GeeExportTarget = 'chart' | 'csv-drive' | 'geotiff-drive';
 export type GeeGeometry =
   | { kind: 'point'; lat: number; lon: number }
   | { kind: 'bbox'; west: number; south: number; east: number; north: number }
-  | { kind: 'polygon'; rings: number[][][] };
+  | { kind: 'polygon'; rings: number[][][] }
+  /** A country: `name` and `areaKm2` describe it, `polygons` is its GeoJSON MultiPolygon. */
+  | { kind: 'country'; name: string; areaKm2: number; polygons: number[][][][] };
 
 export interface GeeDatasetConfig {
   variableId: VariableId;

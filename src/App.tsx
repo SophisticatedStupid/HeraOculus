@@ -29,6 +29,9 @@ import { TimeSeriesChart } from './components/TimeSeriesChart';
 import { StatsSummaryCard } from './components/StatsSummaryCard';
 import { PlainEnglishSummary } from './components/PlainEnglishSummary';
 import { DataExportModal } from './components/DataExportModal';
+import { AreaMode, AreaSelector } from './components/AreaSelector';
+import { Country, findCountryAt, loadCountries } from './services/countries';
+import { fetchCountryMean } from './services/connectors/powerCountry';
 import { GeeScriptModal } from './components/GeeScriptModal';
 
 const DetectiveMode = React.lazy(() =>
@@ -77,6 +80,13 @@ export const App: React.FC = () => {
   // Selected Region & Variable
   const [selectedRegion, setSelectedRegion] = useState<HotspotRegion>(HOTSPOT_REGIONS[0]); // Svalbard Arctic by default
   const [selectedVariable, setSelectedVariable] = useState<EarthVariable>(EARTH_VARIABLES[0]); // Surface Air Temp by default
+
+  // One pixel, or the mean over a whole country
+  const [areaMode, setAreaMode] = useState<AreaMode>('pixel');
+  const [countries, setCountries] = useState<Country[] | null>(null);
+  const [countriesError, setCountriesError] = useState<string | null>(null);
+  const areaModeRef = useRef<AreaMode>('pixel');
+  const lastPixelRegionRef = useRef<HotspotRegion>(HOTSPOT_REGIONS[0]);
 
   // Custom data overrides (from live API or CSV upload)
   const [customPoints, setCustomPoints] = useState<TimeSeriesPoint[] | null>(null);
@@ -152,6 +162,8 @@ export const App: React.FC = () => {
   const activePoints = useMemo(() => {
     // Missing months stay in the series so gaps are drawn, counted and exported.
     if (customPoints) return customPoints;
+    // Never stand in synthetic values for a country mean.
+    if (selectedRegion.country) return [];
     return generateCuratedTimeSeries(selectedRegion, selectedVariable);
   }, [selectedRegion, selectedVariable, customPoints]);
 
@@ -296,6 +308,103 @@ export const App: React.FC = () => {
     }
   };
 
+  /** Whole-country mean. A failure is reported as missing data, never replaced by synthetic values. */
+  const loadCountryData = async (country: Country, variableId: VariableId) => {
+    const queryId = ++liveQueryIdRef.current;
+    const variable = EARTH_VARIABLES.find((v) => v.id === variableId);
+    startLoadingFeed(`Averaging ${variable?.shortName ?? variableId} over ${country.name}...`);
+    const res = await fetchCountryMean(country, variableId, {
+      isCancelled: () => queryId !== liveQueryIdRef.current,
+      onProgress: (done, total) => {
+        if (queryId === liveQueryIdRef.current) {
+          setLoadingMessage(`Averaging ${variable?.shortName ?? variableId} over ${country.name}: ${done} of ${total} requests...`);
+        }
+      },
+    });
+    if (queryId !== liveQueryIdRef.current) return;
+    setCustomPoints(res.points);
+    setIsLiveNasa(res.points.length > 0);
+    setProvenanceTier(res.provenance);
+    setProvenanceSource(res.sourceLabel);
+    setStatusMessage(res.statusMessage);
+    setRequestedRange(res.requestedRange);
+    setActualRange(res.actualRange);
+    setLatestValidObservation(res.latestValidObservation);
+    stopLoadingFeed();
+  };
+
+  /** Shows a region and loads its data, dropping everything that belonged to the previous one. */
+  const showRegion = (region: HotspotRegion, variableId: VariableId) => {
+    liveQueryIdRef.current++;
+    stopLoadingFeed();
+    setSelectedRegion(region);
+    setCustomPoints(null);
+    setUploadedCsvText(null);
+    setIsLiveNasa(false);
+    setProvenanceTier(region.country ? 'reanalysis_model' : 'synthetic_demo');
+    setProvenanceSource(region.country ? 'NASA POWER' : 'Synthetic demonstration series');
+    setStatusMessage(undefined);
+    setRequestedRange(undefined);
+    setActualRange(undefined);
+    setLatestValidObservation(undefined);
+
+    if (region.country) {
+      void loadCountryData(region.country, variableId);
+      return;
+    }
+    const [lat, lon] = region.coordinates;
+    const { connector } = connectorRegistry.getBestConnector(variableId, lat, lon);
+    if (connector?.capabilities.timeSeries || NASA_POWER_PARAM_MAP[variableId]) {
+      void loadCoordinateData(lat, lon, variableId);
+    }
+  };
+
+  const changeAreaMode = (mode: AreaMode) => {
+    areaModeRef.current = mode;
+    setAreaMode(mode);
+  };
+
+  const handleSelectCountry = (country: Country) => {
+    showRegion(
+      {
+        id: `country_${country.id}`,
+        name: country.name,
+        countryOrOcean: country.name,
+        coordinates: country.label,
+        category: 'Country',
+        description: `Area-weighted mean over ${country.name}`,
+        keyPhenomenon: 'Mean over the whole country; regional differences average out',
+        primaryVariable: selectedVariable.id,
+        country,
+      },
+      selectedVariable.id
+    );
+  };
+
+  const handleAreaModeChange = async (mode: AreaMode) => {
+    changeAreaMode(mode);
+    if (mode === 'pixel') {
+      if (selectedRegion.country) showRegion(lastPixelRegionRef.current, selectedVariable.id);
+      return;
+    }
+    setCountriesError(null);
+    try {
+      const list = await loadCountries();
+      setCountries(list);
+      // Start with the country the current pixel lies in, unless the user has moved on.
+      const [lat, lon] = selectedRegion.coordinates;
+      const here = selectedRegion.hasCoordinates === false ? undefined : findCountryAt(list, lat, lon);
+      if (here && areaModeRef.current === 'country') handleSelectCountry(here);
+    } catch (err) {
+      setCountriesError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  // Uploaded series are not kept, so only pixels that can be loaded again are remembered.
+  useEffect(() => {
+    if (!selectedRegion.country && !selectedRegion.id.startsWith('csv_')) lastPixelRegionRef.current = selectedRegion;
+  }, [selectedRegion]);
+
   // Fetch live connector data on initial load for the default hotspot if supported
   useEffect(() => {
     const selection = connectorRegistry.getBestConnector(
@@ -315,30 +424,11 @@ export const App: React.FC = () => {
 
   // Handle region selection from map or list
   const handleSelectRegion = (region: HotspotRegion) => {
-    liveQueryIdRef.current++;
-    setSelectedRegion(region);
-    setCustomPoints(null);
-    setUploadedCsvText(null);
-    setIsLiveNasa(false);
-    setProvenanceTier('synthetic_demo');
-    setProvenanceSource('Synthetic demonstration series');
-    setStatusMessage(undefined);
-    setRequestedRange(undefined);
-    setActualRange(undefined);
-    setLatestValidObservation(undefined);
-
+    changeAreaMode('pixel');
     // Auto-select the region's primary variable if available
     const primary = EARTH_VARIABLES.find(v => v.id === region.primaryVariable);
-    const targetVar = primary || selectedVariable;
-    if (primary) {
-      setSelectedVariable(primary);
-    }
-
-    const selection = connectorRegistry.getBestConnector(targetVar.id, region.coordinates[0], region.coordinates[1]);
-    const connector = selection.connector;
-    if (connector?.capabilities.timeSeries || NASA_POWER_PARAM_MAP[targetVar.id]) {
-      loadCoordinateData(region.coordinates[0], region.coordinates[1], targetVar.id);
-    }
+    if (primary) setSelectedVariable(primary);
+    showRegion(region, (primary ?? selectedVariable).id);
   };
 
   // Handle map click anywhere on Earth
@@ -373,6 +463,7 @@ export const App: React.FC = () => {
   ) => {
     liveQueryIdRef.current++;
     stopLoadingFeed();
+    changeAreaMode('pixel');
     scrollTargetRef.current = region.hasCoordinates === false ? 'section2' : 'section1';
     setSelectedRegion(region);
     setSelectedVariable(variable);
@@ -400,7 +491,7 @@ export const App: React.FC = () => {
     ? 'csv'
     : provenanceTier === 'satellite_observation'
       ? 'satellite'
-      : isLiveNasa
+      : isLiveNasa || selectedRegion.country // a country is never shown with synthetic data
         ? 'reanalysis'
         : 'calibrated';
 
@@ -501,7 +592,8 @@ export const App: React.FC = () => {
                           {effectiveDataState === 'loading' && (
                             'Retrieving satellite observations from NASA POWER, MERRA-2, and other feeds. This may take several seconds.'
                           )}
-                          {effectiveDataState === 'empty' && (
+                          {effectiveDataState === 'empty' && selectedRegion.country && statusMessage}
+                          {effectiveDataState === 'empty' && !(selectedRegion.country && statusMessage) && (
                             <>
                               No observations were returned for <strong className="text-silver-200">{selectedVariable.name}</strong> at <strong className="text-silver-200">{selectedRegion.name}</strong>.
                               Try selecting a different region or variable from the sections below.
@@ -561,16 +653,7 @@ export const App: React.FC = () => {
                       // Keep existing points if re-parsing fails
                     }
                   } else if (!selectedRegion.id.startsWith('csv_')) {
-                    liveQueryIdRef.current++;
-                    setCustomPoints(null);
-                    setIsLiveNasa(false);
-                    setProvenanceTier('synthetic_demo');
-                    const selection = connectorRegistry.getBestConnector(v.id, selectedRegion.coordinates[0], selectedRegion.coordinates[1]);
-                    const connector = selection.connector;
-                    if (connector?.capabilities.timeSeries || NASA_POWER_PARAM_MAP[v.id]) {
-                      const [lat, lon] = selectedRegion.coordinates;
-                      loadCoordinateData(lat, lon, v.id);
-                    }
+                    showRegion(selectedRegion, v.id);
                   }
                   requestAnimationFrame(() => {
                     section3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -591,18 +674,35 @@ export const App: React.FC = () => {
                       <span>1. Select region of interest</span>
                     </h2>
                     <p className="text-xs text-silver-500">
-                      Click any marker on the globe or click ANY geographic coordinates to query NASA observations
+                      {areaMode === 'country'
+                        ? 'Click a country on the map, or choose it from the list, to average the data over its whole area'
+                        : 'Click any marker on the globe or click ANY geographic coordinates to query NASA observations'}
                     </p>
                   </div>
                 </div>
+
+                <AreaSelector
+                  mode={areaMode}
+                  onModeChange={(mode) => void handleAreaModeChange(mode)}
+                  countries={countries}
+                  countriesError={countriesError}
+                  selectedCountryId={selectedRegion.country?.id}
+                  onSelectCountry={handleSelectCountry}
+                />
 
                 <div className="max-h-[420px] lg:max-h-none overflow-hidden rounded-2xl">
                   <EarthMap
                     selectedRegion={selectedRegion}
                     onSelectRegion={handleSelectRegion}
                     onSelectCustomCoordinates={handleSelectCustomCoordinates}
+                    countries={countries}
+                    countryMode={areaMode === 'country'}
+                    onSelectCountry={handleSelectCountry}
                   />
                 </div>
+                {selectedRegion.country && !isLoadingFeed && statusMessage && (
+                  <p role="status" className="text-xs leading-relaxed text-silver-300">{statusMessage}</p>
+                )}
               </section>
             </div>
 

@@ -358,6 +358,31 @@ def _block_maxima(
     return maxima, labels, duration if duration is not None else 1.0, dropped
 
 
+def _event_maxima(arr: np.ndarray, dates: Optional[list[str]], threshold: float) -> np.ndarray:
+    """Largest value of each event: a run of exceedances with nothing at or below the threshold between them.
+
+    This is runs declustering (Coles 2001, section 5.3.2) with a run length of 1.
+    Exceedances more than three time steps apart, with only missing data between
+    them, also count as separate events.
+    """
+    days = None
+    if dates and len(dates) == len(arr):
+        try:
+            stamps = _parse_date_strings(dates)[0]
+            order = np.argsort(stamps, kind="stable")
+            arr, days = arr[order], stamps[order].astype("float64")
+        except ValueError:
+            pass  # unreadable dates: already reported by the temporal checks
+    position = np.arange(arr.size, dtype=float)
+    if days is not None and arr.size > 1 and (step := float(np.median(np.diff(days)))) > 0:
+        position = (days - days[0]) / step
+    keep = np.isfinite(arr)
+    values, position = arr[keep], position[keep]
+    above = np.flatnonzero(values > threshold)
+    starts = np.r_[True, (np.diff(above) > 1) | (np.diff(position[above]) > 3)]
+    return np.maximum.reduceat(values[above], np.flatnonzero(starts))
+
+
 def _warn_if_irregular_shape(xi: float, warnings_list: list[str]) -> bool:
     """Maximum likelihood is irregular for xi <= -0.5 and has no maximum below -1 (Smith 1985).
 
@@ -384,6 +409,7 @@ def run_extreme_value_analysis(
     observation_frequency: Optional[str] = None,
     threshold_quantile: float = 0.85,
     return_periods: Optional[list[float]] = None,
+    decluster: bool = True,
 ) -> dict:
     """Fit GEV (block maxima) or GPD (Peaks-Over-Threshold) and return return levels.
 
@@ -392,6 +418,8 @@ def run_extreme_value_analysis(
 
       * ``block_size`` counts observations per block. When omitted, blocks are one
         year long (annual maxima), or 12 values if the sampling rate is unknown.
+      * ``decluster`` (peaks over threshold): when extremes cluster, each run of them
+        counts as one event, so a return period is the average time between events.
       * Without dates or a stated frequency, return periods count blocks, not years.
 
     A fit needs at least 5 usable blocks. With fewer, a ValueError is raised: the
@@ -522,6 +550,29 @@ def run_extreme_value_analysis(
     if len(exceedances) < 4:
         raise ValueError("Insufficient exceedances above threshold for GPD fit.")
 
+    # Independent values give runs of about 1 / quantile. Clearly longer runs mean
+    # that extremes cluster, so each run is counted as one event.
+    n_exceedances = len(exceedances)
+    events = _event_maxima(arr, dates, threshold)
+    run_length = n_exceedances / len(events)
+    clustered = run_length > 1.1 / threshold_quantile
+    declustered = clustered and decluster
+    if declustered:
+        if len(events) < 4:
+            raise ValueError(
+                f"Only {len(events)} separate event(s) above the threshold. Lower the threshold quantile or use a longer record."
+            )
+        exceedances = events - threshold
+        temporal["warnings"].append(
+            f"Extremes come in runs of {run_length:.1f} consecutive values on average, so each run was counted as one event "
+            f"({n_exceedances} values, {len(events)} events)."
+        )
+    elif clustered:
+        temporal["warnings"].append(
+            f"Extremes come in runs of {run_length:.1f} consecutive values on average, but every value was treated as "
+            "independent. The 95% intervals are too narrow; turn on declustering."
+        )
+
     c, loc, scale = stats.genpareto.fit(exceedances, floc=0.0)
     ks_stat, ks_p = stats.kstest(exceedances, "genpareto", args=(c, loc, scale))
 
@@ -538,21 +589,6 @@ def run_extreme_value_analysis(
     levels = []
     for T in periods:
         levels.append(threshold + float(stats.genpareto.isf(1.0 / max(T * rate_per_year, 1.01), c, loc=loc, scale=scale)))
-
-    # Independent values give runs of about 1 / quantile, i.e. 1.05 at the default threshold.
-    in_order = arr
-    if dates and len(dates) == len(arr) and not temporal["is_monotonic"]:
-        try:
-            in_order = arr[np.argsort(_parse_date_strings(dates)[0], kind="stable")]
-        except ValueError:
-            pass  # unreadable dates: already reported by the temporal checks
-    above = in_order[np.isfinite(in_order)] > threshold
-    runs = int(above[0]) + int(np.sum(above[1:] & ~above[:-1]))
-    if len(exceedances) / runs > 1.25 / threshold_quantile:
-        temporal["warnings"].append(
-            f"Extremes come in runs of {len(exceedances) / runs:.1f} consecutive values on average. The 95% intervals treat "
-            "them as independent, so they are too narrow here. Annual (block) maxima are safer for such data."
-        )
 
     intervals = [(None, None)] * len(periods)
     usable = _warn_if_irregular_shape(c, temporal["warnings"])
@@ -579,6 +615,8 @@ def run_extreme_value_analysis(
         "mode": "gpd_pot",
         "family_classification": "Generalized Pareto Tail",
         "n_samples": len(exceedances),
+        "n_exceedances": n_exceedances,
+        "declustered": declustered,
         "threshold": round(threshold, 4),
         "threshold_quantile": threshold_quantile,
         "exceedance_rate_per_period": round(float(rate_per_year), 3),

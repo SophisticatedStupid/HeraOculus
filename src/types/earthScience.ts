@@ -1,3 +1,5 @@
+import type { Country } from '../services/countries';
+
 export type VariableId = 
   | 'temp_air'
   | 'precip'
@@ -105,12 +107,14 @@ export interface HotspotRegion {
   countryOrOcean: string;
   coordinates: [number, number]; // [lat, lon]
   hasCoordinates?: boolean; // False when uploaded CSV lacks lat/lon columns
-  category: 'Polar' | 'Tropical Rainforest' | 'Arid / Desert' | 'Agricultural' | 'Urban' | 'Marine' | 'High Altitude' | 'Coastal' | 'Riverine';
+  category: 'Polar' | 'Tropical Rainforest' | 'Arid / Desert' | 'Agricultural' | 'Urban' | 'Marine' | 'High Altitude' | 'Coastal' | 'Riverine' | 'Country';
   description: string;
   keyPhenomenon: string;
   primaryVariable: VariableId;
   oppositePairId?: string; // Links to another region with contrasting trend
   oppositeExplanation?: string;
+  /** Set when the region is a whole country rather than one pixel. */
+  country?: Country;
 }
 
 export interface TimeSeriesPoint {

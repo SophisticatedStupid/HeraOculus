@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Cpu,
+  BrainCircuit,
   ShieldCheck,
   RefreshCw,
   Server,
@@ -22,12 +23,13 @@ import {
   setBackendBaseUrl,
 } from '../../services/phase2Api';
 import { ForecastMcmcPanel } from './ForecastMcmcPanel';
+import { AutoMlPanel } from './AutoMlPanel';
 import { SpatialFdrPanel } from './SpatialFdrPanel';
 import { RasterChangePanel } from './RasterChangePanel';
 import { FirmsWildfirePanel } from './FirmsWildfirePanel';
 import { AtmosphereNetcdfPanel } from './AtmosphereNetcdfPanel';
 
-export type Phase2ModuleId = 'forecast_mcmc' | 'spatial_fdr' | 'rasters' | 'firms' | 'atmosphere';
+export type Phase2ModuleId = 'forecast_mcmc' | 'auto_ml' | 'spatial_fdr' | 'rasters' | 'firms' | 'atmosphere';
 
 interface Phase2LabProps {
   initialHandoff?: Phase2SeriesHandoff | null;
@@ -107,6 +109,7 @@ export const Phase2Lab: React.FC<Phase2LabProps> = ({ initialHandoff, onClearHan
 
   const modules: Array<{ id: Phase2ModuleId; label: string; icon: React.FC<{ className?: string }> }> = [
     { id: 'forecast_mcmc', label: 'SARIMA, Bayesian MCMC & Extremes', icon: TrendingUp },
+    { id: 'auto_ml', label: 'Machine Learning', icon: BrainCircuit },
     { id: 'spatial_fdr', label: 'Gridded Spatial FDR (Wilks)', icon: Grid },
     { id: 'rasters', label: 'DEM, SAR & LULC Rasters', icon: Mountain },
     { id: 'firms', label: 'FIRMS & EONET Wildfires', icon: Flame },
@@ -242,7 +245,7 @@ export const Phase2Lab: React.FC<Phase2LabProps> = ({ initialHandoff, onClearHan
           </div>
         )}
 
-        {/* 5 Module Tabs */}
+        {/* Module tabs */}
         <div className="flex flex-wrap gap-2 pt-1 border-t border-ink-700/80">
           {modules.map((mod) => {
             const Icon = mod.icon;
@@ -275,6 +278,8 @@ export const Phase2Lab: React.FC<Phase2LabProps> = ({ initialHandoff, onClearHan
           }}
         />
       )}
+
+      {activeTab === 'auto_ml' && <AutoMlPanel />}
 
       {activeTab === 'spatial_fdr' && (
         <SpatialFdrPanel

@@ -30,11 +30,13 @@ import {
 import {
   listGeeDatasets,
   resolveGeeDataset,
+  GeeGeometry,
   GeeScriptOptions,
   GeeExportTarget,
   GeeTemporalAgg,
   GeeReducer,
 } from '../services/gee/datasetMap';
+import { simplifiedBoundary } from '../services/countries';
 
 type Lang = 'js' | 'py';
 
@@ -80,11 +82,18 @@ export const GeeScriptModal: React.FC<GeeScriptModalProps> = ({
   ]);
   const hasSupport = datasets.length > 0;
 
-  const geometry = {
-    kind: 'point' as const,
-    lat: region.coordinates[0],
-    lon: region.coordinates[1],
-  };
+  const geometry = React.useMemo<GeeGeometry>(
+    () =>
+      region.country
+        ? {
+            kind: 'country',
+            name: region.country.name,
+            areaKm2: region.country.areaKm2,
+            polygons: simplifiedBoundary(region.country),
+          }
+        : { kind: 'point', lat: region.coordinates[0], lon: region.coordinates[1] },
+    [region]
+  );
 
   const languageButtons = (['js', 'py'] as const).map((l) => (
     <button
@@ -209,7 +218,10 @@ export const GeeScriptModal: React.FC<GeeScriptModalProps> = ({
           <div className="flex justify-between border-b border-ink-700 pb-1">
             <span className="text-silver-500">Region</span>
             <span className="font-semibold text-silver-100 truncate">
-              {region.name} ({region.coordinates[0].toFixed(3)}°, {region.coordinates[1].toFixed(3)}°)
+              {region.name}{' '}
+              {region.country
+                ? '(whole country)'
+                : `(${region.coordinates[0].toFixed(3)}°, ${region.coordinates[1].toFixed(3)}°)`}
             </span>
           </div>
           <div className="flex justify-between border-b border-ink-700 pb-1">
@@ -302,7 +314,7 @@ export const GeeScriptModal: React.FC<GeeScriptModalProps> = ({
               <label className="text-xs text-silver-500">Spatial reducer</label>
               {reducerButtons}
               <span className="ml-2 text-[10px] text-silver-500">
-                (point geometry = point sample)
+                {region.country ? '(over the whole country)' : '(point geometry = point sample)'}
               </span>
             </div>
 

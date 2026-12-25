@@ -23,7 +23,9 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 - Seasonal Mann-Kendall with Hamed-Rao and TFPW temporal autocorrelation correction
 - One-way and Two-way ANOVA
 - Nonlinear regression (linear, exponential, logistic, quadratic)
-- GEV block maxima and GPD peak-over-threshold extreme value analysis
+- GEV block maxima and GPD peak-over-threshold extreme value analysis, with automatic grouping of clustered extremes
+- Whole-country averages: switch the map from a single pixel to any of 242 countries and territories
+- Machine learning on your own table: choose a target, and ready-made models are compared, tested on unseen data and scored against a simple guess
 - Shapiro-Wilk normality test, bootstrap confidence intervals
 - Durbin-Watson lag-1 autocorrelation diagnostics
 - Bayesian changepoint MCMC and Bayesian robust AR(1) with convergence diagnostics (R-hat, ESS)
@@ -92,6 +94,7 @@ Base path: `/api/v1`
 | `/earthdata/trace-gases` | POST | Trace gas column data |
 | `/earthdata/netcdf/inspect` | POST | NetCDF4/HDF5 metadata inspect |
 | `/earthdata/netcdf/extract` | POST | NetCDF4/HDF5 variable extract |
+| `/ml/auto` | POST | Automatic machine learning on a table (up to 10,000 rows and 60 columns) |
 | `/rasters/dem-diff` | POST | DEM differencing (array input) |
 | `/rasters/dem-diff/upload` | POST | DEM differencing (file upload) |
 | `/rasters/sar-change` | POST | SAR change detection (array input) |
@@ -302,6 +305,11 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **MODIS LST Night (MOD11A1 V061)** requires NASA Earthdata Login credentials on the backend; without them it returns an explicit unavailable result. Stored as scaled integers (K = raw × 0.02, fill 0, valid range 7500–65535); clear-sky only, ~5-day latency. Covers global 90°S–90°N.
 - **CMR** is metadata/catalog search only; it produces no time series.
 - **GIBS** is map-tile visualization only; it produces no time series.
+- **Whole-country averages** weight every NASA POWER grid cell by its area inside the border. Months covering less than 90% of the country stay missing, and a failed download shows no data rather than a partial or synthetic average. Only NASA POWER variables are available; the Earth Engine scripts cover others.
+  - Boundaries are Natural Earth 1:50m (version 5.1.1, public domain), as controlled on the ground. `scripts/build_countries.py` converts the shapefile in `public/data`. Some countries include distant overseas parts, such as French Guiana in France.
+- **Machine learning** tests on the latest dates, on whole map areas or on whole groups, because random rows make scores look better than they are for this kind of data. Random rows are used only when the table has no dates or coordinates.
+  - The verdict compares the model with a simple guess, allowing for neighbouring dates not being independent. In simulations with unrelated data it wrongly said "better" in about 3% of runs overall, and up to 10% in the worst case (persistent series, short test period).
+  - Column importance shows what helps prediction, not what causes the target.
 - **Extreme value analysis** requires explicit dates and observation frequency; without dates, frequency is flagged as unknown and return-period assumptions are not silently inferred.
 - **Bayesian MCMC** convergence diagnostics (R-hat, ESS) are reported per parameter; unconverged chains are flagged, not hidden.
 - **Raster analysis** uses joint validity masking; nodata/NaN/Inf pixels are never zero-filled or included in volumes/areas.
@@ -310,7 +318,7 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
   - Annual and gridded trend tests model persistence as AR(1), which keeps false alarms near 5%. Noise with longer memory still gives about 10%, and a real trend is harder to detect: 40 years at persistence 0.3 with a trend of 0.05 SD/year is found about 55% of the time. The optional Hamed-Rao method gives 14-19% false alarms on such records.
   - Pettitt and CUSUM assume independent values; persistence of 0.6 gives about 40% false alarms.
   - Return-level 95% intervals use the profile likelihood and hold 94-96% of the time with 20-40 annual maxima or 10 years of independent daily values. With about 10 extremes or fewer, some return levels have no upper limit and no interval is shown.
-  - Peaks-over-threshold intervals treat extremes as independent. When extremes cluster in time, as in heatwaves, they hold about 92% of the time at day-to-day persistence 0.7 and 72% at 0.9. The app warns about this; annual maxima are safer there.
+  - When extremes cluster in time, as in heatwaves, the peaks-over-threshold method counts each run as one event. In simulations its intervals then hold 91-97% of the time. With a strong seasonal cycle, coverage is at the lower end of that range.
 
 ## Directory structure
 

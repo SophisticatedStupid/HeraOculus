@@ -241,6 +241,18 @@ describe('validation', () => {
     ).toThrow(GeeScriptError);
   });
 
+  it('writes a country as a MultiPolygon, reduced at a scale Earth Engine can handle', () => {
+    const ring = [[88, 21], [92, 21], [92, 26], [88, 26], [88, 21]];
+    const geometry = { kind: 'country' as const, name: 'Testland', areaKm2: 4_000_000, polygons: [[ring], [ring]] };
+    const js = genJs({ geometry });
+    expect(js).toContain(`var geometry = ee.Geometry.MultiPolygon(${JSON.stringify([[ring], [ring]])});`);
+    expect(js).toContain('// Region: Testland, whole country');
+    expect(js).toContain('scale: 2000,'); // square root of the area: about a million pixels
+    expect(genJs({ geometry, exportTarget: 'geotiff-drive' })).not.toContain('scale: 2000,');
+    expect(() => genJs({ geometry: { ...geometry, polygons: [] } })).toThrow(GeeScriptError);
+    expect(() => genJs({ geometry: { ...geometry, polygons: [[[[0, 95], [1, 95], [1, 96], [0, 95]]]] } })).toThrow(GeeScriptError);
+  });
+
   it('sanitizes hostile export names', () => {
     expect(sanitizeExportName('../../etc/passwd')).toBe('etc_passwd');
     expect(sanitizeExportName("foo'; DROP TABLE--")).toBe('foo_DROP_TABLE--');
@@ -255,7 +267,7 @@ describe('validation', () => {
     expect(js).toContain("MODIS/061/MOD13Q1");
     expect(js).toContain("'NDVI'");
     expect(js).toContain('0.0001');
-    expect(js).toContain('ee.Point([91.8687, 24.8948])');
+    expect(js).toContain('ee.Geometry.Point([91.8687, 24.8948])');
     expect(js).toContain('filterDate(\'2024-01-01\', \'2024-12-31\')');
   });
 
@@ -265,7 +277,7 @@ describe('validation', () => {
     expect(py).toContain('"LST_Night_1km"');
     expect(py).toContain('0.02');
     expect(py).toContain("ee.Initialize(project='YOUR_GEE_PROJECT_ID')");
-    expect(py).toContain('ee.Point([91.8687, 24.8948])');
+    expect(py).toContain('ee.Geometry.Point([91.8687, 24.8948])');
   });
 
   it('does not interpolate hostile region names into code', () => {
