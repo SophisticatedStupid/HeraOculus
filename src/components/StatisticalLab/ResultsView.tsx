@@ -826,6 +826,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     </span>
                   </div>
                 </div>
+                {cp.persistence !== undefined && cp.persistence > 0 && (
+                  <p className="text-xs text-silver-500">
+                    The p-value allows for neighbouring values being alike (correlation {cp.persistence.toFixed(2)}).
+                  </p>
+                )}
                 <Notes items={cp.warnings} />
               </div>
             ))}

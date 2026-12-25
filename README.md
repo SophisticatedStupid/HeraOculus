@@ -316,7 +316,7 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **Synthetic demo data** is used as fallback when no live source covers a query location; it is clearly labeled `isLiveNasa: false` / `provenanceType: synthetic_demo` and never presented as a successful live measurement.
 - **Known statistical limits** (measured in [docs/validation-frontend.md](docs/validation-frontend.md) and [docs/validation-methods.md](docs/validation-methods.md)):
   - Annual and gridded trend tests model persistence as AR(1), which keeps false alarms near 5%. Noise with longer memory still gives about 10%, and a real trend is harder to detect: 40 years at persistence 0.3 with a trend of 0.05 SD/year is found about 55% of the time. The optional Hamed-Rao method gives 14-19% false alarms on such records.
-  - Pettitt and CUSUM assume independent values; persistence of 0.6 gives about 40% false alarms.
+  - Pettitt and CUSUM allow for persistence and seasonality. A steady trend can still look like a shift, so the app warns when a line fits better than a step.
   - Return-level 95% intervals use the profile likelihood and hold 94-96% of the time with 20-40 annual maxima or 10 years of independent daily values. With about 10 extremes or fewer, some return levels have no upper limit and no interval is shown.
   - When extremes cluster in time, as in heatwaves, the peaks-over-threshold method counts each run as one event. In simulations its intervals then hold 91-97% of the time. With a strong seasonal cycle, coverage is at the lower end of that range.
 

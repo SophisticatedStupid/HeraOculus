@@ -396,6 +396,8 @@ export interface ChangePointResult {
   meanBefore: number;
   meanAfter: number;
   shift: number;
+  /** Lag-1 correlation of neighbouring values that the p-value allows for. */
+  persistence?: number;
   /** Assumption problems that make the p-value unreliable. */
   warnings?: string[];
 }

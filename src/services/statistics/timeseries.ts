@@ -670,28 +670,67 @@ export function effectiveSampleSize(n: number, r1: number): number {
   return (n * (1 - r)) / (1 + r);
 }
 
-/** Change-point p-values assume independent data; say so when that is untrue. */
-function changePointWarnings(values: number[], firstAfter: number): string[] | undefined {
-  const before = values.slice(0, firstAfter).filter(v => isFinite(v));
-  const after = values.slice(firstAfter).filter(v => isFinite(v));
-  if (before.length === 0 || after.length === 0) return undefined;
-  const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
-  const mb = avg(before);
-  const ma = avg(after);
-  const r1 = gapAwareLag1(values.map((v, i) => v - (i < firstAfter ? mb : ma)));
-  const n = before.length + after.length;
-  if (r1 <= 1.96 / Math.sqrt(n)) return undefined;
-  return [
-    `Values are autocorrelated around the two means (lag-1 r = ${r1.toFixed(2)}; a seasonal cycle has the same effect). This test assumes independence, so its p-value is too small.`,
-  ];
+/** Seasonal cycle removed, overall mean kept, so before and after means stay in the data's own units. */
+function withoutSeason(values: number[], seasonLength: number): number[] {
+  if (seasonLength <= 1) return values;
+  const valid = values.filter(v => isFinite(v));
+  const mean = valid.reduce((s, v) => s + v, 0) / valid.length;
+  return deseasonalize(values, seasonLength).map(v => v + mean);
 }
 
-/** Pettitt's non-parametric change-point test */
+/** Values minus the mean of their side of the step; NaN stays NaN. */
+function removeStep(values: number[], firstAfter: number): number[] {
+  const mean = (side: number[]) => {
+    const valid = side.filter(v => isFinite(v));
+    return valid.reduce((s, v) => s + v, 0) / valid.length;
+  };
+  const before = mean(values.slice(0, firstAfter));
+  const after = mean(values.slice(firstAfter));
+  return values.map((v, i) => v - (i < firstAfter ? before : after));
+}
+
+/**
+ * Persistence around a detected step, and how much it widens the null distribution.
+ *
+ * Both change-point statistics are scaled partial sums. Under AR(1) persistence
+ * their null distribution is the same Brownian bridge with a variance larger by
+ * (1 + r) / (1 - r). Taking out the best-fitting step first keeps a real shift
+ * from being read as persistence, but it biases r low in short records; the
+ * correction (n r + 3) / (n - 5) was chosen by simulation (docs/validation-frontend.md).
+ */
+function stepPersistence(values: number[], firstAfter: number): { rho: number; varianceFactor: number } {
+  const n = values.filter(v => isFinite(v)).length;
+  if (n < 10) return { rho: 0, varianceFactor: 1 };
+  const rho = Math.max(0, Math.min(0.97, (n * gapAwareLag1(removeStep(values, firstAfter)) + 3) / (n - 5)));
+  return { rho, varianceFactor: (1 + rho) / (1 - rho) };
+}
+
+/** A steady trend also makes both tests significant; say so when a line fits better than a step. */
+function changePointWarnings(values: number[], firstAfter: number, pValue: number): string[] | undefined {
+  if (pValue >= 0.05) return undefined;
+  const index = values.map((_, i) => i).filter(i => isFinite(values[i]));
+  const n = index.length;
+  const mx = index.reduce((s, i) => s + i, 0) / n;
+  const my = index.reduce((s, i) => s + values[i], 0) / n;
+  const sxy = index.reduce((s, i) => s + (i - mx) * (values[i] - my), 0);
+  const sxx = index.reduce((s, i) => s + (i - mx) ** 2, 0);
+  const line = index.reduce((s, i) => s + (values[i] - my - (sxy / sxx) * (i - mx)) ** 2, 0);
+  const step = removeStep(values, firstAfter).reduce((s, v) => (isFinite(v) ? s + v * v : s), 0);
+  if (line >= step) return undefined;
+  return ['A steady trend fits these values better than a sudden shift. This test cannot tell the two apart, so do not report the date as an abrupt change.'];
+}
+
+/**
+ * Pettitt's non-parametric change-point test, corrected for persistence.
+ * `seasonLength` > 1 removes the seasonal cycle first.
+ */
 export function pettittChangePoint(
   series: number[],
   dates?: string[],
-  tieTolerance: number = MANN_KENDALL_TIE_TOLERANCE
+  tieTolerance: number = MANN_KENDALL_TIE_TOLERANCE,
+  seasonLength = 1
 ): ChangePointResult {
+  series = withoutSeason(series, seasonLength);
   const position = series.map((_, i) => i).filter(i => isFinite(series[i]));
   const values = position.map(i => series[i]);
   const n = values.length;
@@ -732,8 +771,11 @@ export function pettittChangePoint(
     }
   }
 
-  // Pettitt approximate p-value
-  const pValue = Math.min(1.0, 2 * Math.exp((-6 * maxK * maxK) / (n * n * n + n * n)));
+  // Pettitt approximate p-value, with the statistic rescaled for persistence in the ranks
+  const ranks = new Array<number>(series.length).fill(NaN);
+  rankArray(values).forEach((r, i) => { ranks[position[i]] = r; });
+  const { rho, varianceFactor } = stepPersistence(ranks, position[cpIndex]);
+  const pValue = Math.min(1.0, 2 * Math.exp((-6 * maxK * maxK) / (n * n * n + n * n) / varianceFactor));
 
   const before = values.slice(0, cpIndex);
   const after = values.slice(cpIndex);
@@ -757,7 +799,8 @@ export function pettittChangePoint(
     meanBefore,
     meanAfter,
     shift,
-    warnings: changePointWarnings(series, position[cpIndex]),
+    persistence: rho,
+    warnings: changePointWarnings(series, position[cpIndex], pValue),
   };
 }
 
@@ -776,8 +819,9 @@ export function kolmogorovSurvival(x: number): number {
   return Math.max(0, Math.min(1, 2 * sum));
 }
 
-/** CUSUM change point detection */
-export function cusumChangePoint(series: number[], dates?: string[]): ChangePointResult {
+/** CUSUM change-point test, corrected for persistence. `seasonLength` > 1 removes the seasonal cycle first. */
+export function cusumChangePoint(series: number[], dates?: string[], seasonLength = 1): ChangePointResult {
+  series = withoutSeason(series, seasonLength);
   const position = series.map((_, i) => i).filter(i => isFinite(series[i]));
   const values = position.map(i => series[i]);
   const n = values.length;
@@ -810,7 +854,8 @@ export function cusumChangePoint(series: number[], dates?: string[]): ChangePoin
 
   const s = Math.sqrt(values.reduce((ss, v) => ss + (v - mean) ** 2, 0) / (n - 1));
   const testStat = s > 0 ? maxAbsC / (s * Math.sqrt(n)) : 0;
-  const pValue = kolmogorovSurvival(testStat);
+  const { rho, varianceFactor } = stepPersistence(series, position[cpIndex] + 1);
+  const pValue = kolmogorovSurvival(testStat / Math.sqrt(varianceFactor));
 
   const before = values.slice(0, cpIndex + 1);
   const after = values.slice(cpIndex + 1);
@@ -827,7 +872,8 @@ export function cusumChangePoint(series: number[], dates?: string[]): ChangePoin
     meanBefore,
     meanAfter,
     shift: meanAfter - meanBefore,
-    warnings: changePointWarnings(series, position[cpIndex] + 1),
+    persistence: rho,
+    warnings: changePointWarnings(series, position[cpIndex] + 1, pValue),
   };
 }
 

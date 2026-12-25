@@ -96,8 +96,8 @@ self.onmessage = (event: MessageEvent<StatsWorkerRequest>) => {
       }
 
       case 'pettitt': {
-        const { values, dates } = payload as { values: number[]; dates?: string[] };
-        result = pettittChangePoint(values, dates);
+        const { values, dates, seasonLength } = payload as { values: number[]; dates?: string[]; seasonLength?: number };
+        result = pettittChangePoint(values, dates, undefined, seasonLength ?? 1);
         break;
       }
 

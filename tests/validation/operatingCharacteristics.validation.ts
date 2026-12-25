@@ -102,10 +102,14 @@ describe('change-points', () => {
     Pettitt: (x: number[]) => pettittChangePoint(x).pValue < 0.05,
     CUSUM: (x: number[]) => cusumChangePoint(x).pValue < 0.05,
   };
+  check('Pettitt', '20 years monthly with a seasonal cycle, no change, phi 0.3', 'false positives', [0.01, 0.09], 400, r =>
+    pettittChangePoint(monthly(r, 20, 0.3), undefined, undefined, 12).pValue < 0.05);
   for (const [name, found] of Object.entries(methods)) {
     check(name, '50 independent values, no change', 'false positives', [0.01, 0.075], 1500, r => found(draw(r, 50)));
     check(name, '50 values, 1 SD step', 'power', [0.6, 1], 500, r => found(step(draw(r, 50), 1)));
-    check(name, '50 values, no change, phi 0.6', 'false positives', [0.2, 0.6], 500, r => found(ar1(r, 50, 0.6)));
+    check(name, '50 values, no change, phi 0.6', 'false positives', [0.01, 0.09], 1500, r => found(ar1(r, 50, 0.6)));
+    check(name, '100 values, no change, phi 0.8', 'false positives', [0.01, 0.09], 1500, r => found(ar1(r, 100, 0.8)));
+    check(name, '100 values, 1.5 SD step, phi 0.3', 'power', [0.8, 1], 500, r => found(step(ar1(r, 100, 0.3), 1.5)));
   }
 });
 
