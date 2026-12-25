@@ -3,6 +3,7 @@ import type { Country } from '../services/countries';
 export type VariableId = 
   | 'temp_air'
   | 'precip'
+  | 'precip_sat'
   | 'ndvi'
   | 'soil_moist'
   | 'evapo'

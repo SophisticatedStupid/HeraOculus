@@ -29,7 +29,7 @@ export const placeOf = (region: HotspotRegion, dataset: DailyDataset): Place => 
 });
 
 const position = (p: Place) => `${Math.abs(p.lat).toFixed(2)}°${p.lat >= 0 ? 'N' : 'S'}, ${Math.abs(p.lon).toFixed(2)}°${p.lon >= 0 ? 'E' : 'W'}`;
-export const cellName = (p: Place) => (p.area ? `One grid cell in ${p.name} (${position(p)})` : `${p.name} (${position(p)})`);
+export const cellName = (p: Place) => (p.area ? `One grid cell in ${p.name} (${position(p)})` : /°[NS]/.test(p.name) ? p.name : `${p.name} (${position(p)})`);
 
 export const DAILY_LIMIT =
   'Reanalysis is a weather model steered by observations, on cells of 25 to 60 km. It smooths local extremes, and its rain is less certain than its temperature. Compare with a station in "Data check" before drawing conclusions.';

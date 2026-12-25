@@ -6,7 +6,7 @@
  */
 import type { ConnectorFetchResult, VariableId } from './types';
 import { POWER_PARAM_MAP } from './powerConnector';
-import { fromPowerUnits } from './powerUnits';
+import { fromPowerUnits, isImerg, powerFirstYear, powerTimeStandard } from './powerUnits';
 import { processTimeSeries } from '../statistics';
 import { downloadJson, powerVersion } from '../downloads';
 import { AreaMean, Country, countryGrid } from '../countries';
@@ -29,6 +29,9 @@ const REGIONAL_URL = 'https://power.larc.nasa.gov/api/temporal/monthly/regional'
 const TILE_DEGREES = 8;
 /** Reaches the centre of every 1° cell that touches a tile, within the 10° limit. */
 const TILE_MARGIN = 1;
+/** IMERG has 0.1° cells; NASA POWER refuses a whole record for more than 2° x 2° of them. */
+const IMERG_TILE_DEGREES = 2;
+const IMERG_TILE_LIMIT = 80;
 const PARALLEL_REQUESTS = 4;
 const RETRY_DELAYS_MS = [1500, 5000];
 
@@ -80,6 +83,20 @@ export function countryTiles(country: Country): Tile[] {
   });
 }
 
+function imergTiles(area: Country): Tile[] {
+  const tiles = new Map<string, Tile>();
+  for (const { lat, lon } of imergCells(area)) {
+    const south = Math.floor(lat / IMERG_TILE_DEGREES) * IMERG_TILE_DEGREES;
+    const west = Math.floor((lon >= 180 ? lon - 360 : lon) / IMERG_TILE_DEGREES) * IMERG_TILE_DEGREES;
+    tiles.set(`${south}_${west}`, { south, north: south + IMERG_TILE_DEGREES, west, east: west + IMERG_TILE_DEGREES });
+  }
+  if (tiles.size > IMERG_TILE_LIMIT) {
+    throw new Error(`${area.name} is too large for the 10 km satellite rain (${tiles.size} downloads). Choose a smaller area, such as a state or a basin, or use "Total Monthly Precipitation"`);
+  }
+  return [...tiles.values()];
+}
+const imergCells = (area: Country) => countryGrid(area, 0.1, 0.1, -89.95, -179.95);
+
 interface RegionalResponse {
   header?: { api?: { version?: string }; sources?: string[] };
   features: {
@@ -91,7 +108,8 @@ interface RegionalResponse {
 const cellKey = (lat: number, lon: number) => `${Math.round(lat * 1000)}_${Math.round((lon >= 180 ? lon - 360 : lon) * 1000)}`;
 
 /** The meteorology is on a 0.5° x 0.625° grid; the solar and radiation data are on 1° cells. */
-function gridOf(response: RegionalResponse, country: Country) {
+function gridOf(response: RegionalResponse, country: Country, parameter: string) {
+  if (isImerg(parameter)) return { cells: imergCells(country), gridLabel: '0.1° x 0.1°', latStep: 0.1, lonStep: 0.1 };
   const isOneDegree = response.features.every(({ geometry: { coordinates: [lon, lat] } }) =>
     Math.abs(Math.abs(lon % 1) - 0.5) < 1e-6 && Math.abs(Math.abs(lat % 1) - 0.5) < 1e-6
   );
@@ -108,13 +126,13 @@ export async function fetchCountryCells(
 ): Promise<CountryCells> {
   const parameter = POWER_PARAM_MAP[variableId];
   if (!parameter) throw new Error('NASA POWER has no gridded data for this variable. Choose another one.');
-  const startYear = options.startYear ?? 1995;
+  const startYear = powerFirstYear(parameter, options.startYear ?? 1995);
   const endYear = options.endYear ?? new Date().getFullYear();
   const cacheKey = `${country.id}_${variableId}_${startYear}_${endYear}`;
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 
-  const tiles = countryTiles(country);
+  const tiles = isImerg(parameter) ? imergTiles(country) : countryTiles(country);
   const found = new Map<string, Map<string, number | null>>();
   let grid: ReturnType<typeof gridOf> | null = null;
   let inside = new Set<string>();
@@ -123,7 +141,7 @@ export async function fetchCountryCells(
 
   const addTile = (response: RegionalResponse) => {
     if (!grid) {
-      grid = gridOf(response, country);
+      grid = gridOf(response, country, parameter);
       inside = new Set(grid.cells.map((c) => cellKey(c.lat, c.lon)));
       dataVersion = powerVersion(response);
     }
@@ -153,7 +171,7 @@ export async function fetchCountryCells(
       const url =
         `${REGIONAL_URL}?parameters=${parameter}&community=RE` +
         `&longitude-min=${t.west}&longitude-max=${t.east}&latitude-min=${t.south}&latitude-max=${t.north}` +
-        `&start=${startYear}&end=${endYear}&format=JSON`;
+        `&start=${startYear}&end=${endYear}&format=JSON${powerTimeStandard(parameter)}`;
       const tile = await downloadJson<RegionalResponse>(url, {
         signal,
         retryDelaysMs: RETRY_DELAYS_MS,
@@ -225,7 +243,7 @@ export async function fetchCountryMean(
         'Choose another variable or a single pixel. If "Generate GEE script" is shown below, that script covers the whole country.'
     );
   }
-  const startYear = options.startYear ?? 1995;
+  const startYear = powerFirstYear(parameter, options.startYear ?? 1995);
   const endYear = options.endYear ?? new Date().getFullYear();
   let grid: CountryCells;
   try {
@@ -249,8 +267,8 @@ export async function fetchCountryMean(
   }
   return {
     points: processTimeSeries(months),
-    provenance: 'reanalysis_model',
-    sourceLabel: `NASA POWER (${parameter}), mean over ${country.name}`,
+    provenance: isImerg(parameter) ? 'satellite_observation' : 'reanalysis_model',
+    sourceLabel: `${isImerg(parameter) ? 'GPM IMERG satellite rain, through NASA POWER' : `NASA POWER (${parameter})`}, mean over ${country.name}`,
     statusMessage:
       `Area-weighted mean of the ${grid.cells.length} NASA POWER grid cell(s) (${grid.gridLabel}) overlapping ${country.name}, ` +
       `with ${valid.length} valid months. Months covering less than 90% of the area are left missing.`,

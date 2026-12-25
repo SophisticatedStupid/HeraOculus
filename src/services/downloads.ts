@@ -1,5 +1,5 @@
 /**
- * JSON downloads kept in the browser (IndexedDB), so opening the same place
+ * Downloads kept in the browser (IndexedDB), so opening the same place
  * again is instant and works offline. Every result carries the date the data
  * were really downloaded, also when they come from the saved copy.
  */
@@ -20,6 +20,8 @@ export interface DownloadOptions {
   maxAgeDays?: number;
   /** Return an error message to refuse an answer; refused answers are never saved. */
   check?: (data: never) => string | null;
+  /** Turns a text answer into the value to keep; without it the answer is read as JSON. */
+  parse?: (text: string) => unknown;
 }
 
 const DB_NAME = 'heraoculus-downloads';
@@ -122,7 +124,7 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 
 /** The saved copy when it is fresh enough, otherwise a new download. */
 export async function downloadJson<T>(url: string, options: DownloadOptions = {}): Promise<Download<T>> {
-  const { timeoutMs = 60_000, retryDelaysMs = [1500, 5000], signal, maxAgeDays = 7, check } = options;
+  const { timeoutMs = 60_000, retryDelaysMs = [1500, 5000], signal, maxAgeDays = 7, check, parse } = options;
   const saved = await readSaved(url);
   if (saved && Date.now() - Date.parse(saved.downloadedAt) < maxAgeDays * DAY_MS) {
     return { data: saved.data as T, downloadedAt: saved.downloadedAt, fromCache: true };
@@ -140,7 +142,7 @@ export async function downloadJson<T>(url: string, options: DownloadOptions = {}
         retryable = response.status === 429 || response.status >= 500;
         throw new Error(`${new URL(url, 'http://localhost').hostname} returned status ${response.status}`);
       }
-      const data = (await response.json()) as T;
+      const data = (parse ? parse(await response.text()) : await response.json()) as T;
       const problem = check?.(data as never);
       if (problem) throw new Error(problem);
       const downloadedAt = new Date().toISOString();

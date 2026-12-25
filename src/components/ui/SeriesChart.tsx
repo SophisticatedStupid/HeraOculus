@@ -67,7 +67,9 @@ export const SeriesChart: React.FC<SeriesChartProps> = ({ title, labels, series,
     ];
   });
   const isEdge = (text: string | undefined) => Boolean(text?.endsWith('(lower edge)'));
-  const values = { title: { display: true, text: yLabel, color: tokens.silver300, font: { size: 12 } }, ticks: { color: tokens.silver500, font: { size: 12 } }, grid: { color: 'rgba(192,192,192,0.08)' } };
+  // Bars show their size by length and need a zero; lines and points do not.
+  const beginAtZero = series.some((s) => s.kind === 'bar');
+  const values = { beginAtZero, title: { display: true, text: yLabel, color: tokens.silver300, font: { size: 12 } }, ticks: { color: tokens.silver500, font: { size: 12 } }, grid: { color: 'rgba(192,192,192,0.08)' } };
   const names = {
     title: { display: Boolean(xLabel), text: xLabel, color: tokens.silver300, font: { size: 12 } },
     ticks: { color: tokens.silver500, font: { size: 12 }, maxRotation: 0, autoSkip: !horizontal, autoSkipPadding: 18 },

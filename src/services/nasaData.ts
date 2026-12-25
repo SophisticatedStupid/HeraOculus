@@ -35,6 +35,21 @@ const CORE_EARTH_VARIABLES: EarthVariable[] = [
     driverExamples: ['Atmospheric river tracks', 'Monsoon circulation shifts', 'El Niño / La Niña teleconnections', 'Hadley Cell expansion'],
   },
   {
+    id: 'precip_sat',
+    name: 'Satellite Rain (GPM IMERG)',
+    shortName: 'Satellite rain',
+    unit: 'mm/month',
+    category: 'Hydrosphere',
+    description: 'Monthly rain and snow from the GPM and TRMM satellites (IMERG Final Run), on a 0.1° grid since 1998, adjusted to monthly rain gauges.',
+    studentExplanation: 'Rain as seen from space by radar and microwave sensors, checked against rain gauges on the ground. It is independent of the weather model behind the other precipitation variable.',
+    missions: ['GPM (Global Precipitation Measurement)', 'TRMM'],
+    measurementType: 'Satellite Instrument',
+    typicalRange: [0, 450],
+    color: '#60A5FA',
+    iconName: 'CloudRain',
+    driverExamples: ['Monsoon circulation shifts', 'El Niño / La Niña teleconnections', 'Tropical cyclones'],
+  },
+  {
     id: 'ndvi',
     name: 'Normalized Difference Vegetation Index (NDVI)',
     shortName: 'Vegetation Greenness',
@@ -701,6 +716,7 @@ function getRegionVariableBaseline(region: HotspotRegion, varId: VariableId): Ba
 export const NASA_POWER_PARAM_MAP: Partial<Record<VariableId, string>> = {
   temp_air: 'T2M',          // Temperature at 2 Meters (°C)
   precip: 'PRECTOTCORR',    // Precipitation Corrected (mm/day -> mm/month)
+  precip_sat: 'IMERG_PRECTOT', // GPM IMERG satellite rain (mm/day -> mm/month)
   lst_day: 'TS',            // Earth Skin Temperature (°C)
   evapo: 'EVLAND',          // Evaporation Land (mm/day -> mm/month)
   aod: 'AOD_55',            // Aerosol Optical Depth 550nm (dimensionless)

@@ -19,6 +19,8 @@ const InterpolationLab = React.lazy(() => import('./components/InterpolationLab'
 const ImagerySearchPanel = React.lazy(() => import('./components/ImagerySearchPanel').then((m) => ({ default: m.ImagerySearchPanel })));
 
 const ClimateLab = React.lazy(() => import('./components/ClimateLab/ClimateLab'));
+const MapLab = React.lazy(() => import('./components/Maps/MapLab'));
+const DataCheck = React.lazy(() => import('./components/Evidence/DataCheck'));
 
 const linkedView = () => decodeView(window.location.hash, APP_MODES, EARTH_VARIABLES.map((v) => v.id));
 
@@ -94,6 +96,8 @@ export const App: React.FC = () => {
             />
           )}
           {mode === 'climate' && <ClimateLab explorer={explorer} tab={tab} onTab={setTab} />}
+          {mode === 'maps' && <MapLab explorer={explorer} tab={tab} onTab={setTab} />}
+          {mode === 'evidence' && <DataCheck explorer={explorer} tab={tab} onTab={setTab} />}
           {mode === 'detective' && <DetectiveMode />}
           {mode === 'contrast' && <RegionalContrastView />}
           {mode === 'encyclopedia' && <VariableEncyclopedia />}
