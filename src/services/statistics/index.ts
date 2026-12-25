@@ -362,7 +362,15 @@ export function analyzeTrend(
   let significanceStars: '***' | '**' | '*' | '†' | 'n.s.';
   let significanceColor: string;
 
-  if (p < 0.001) {
+  // The rank test and the range of the rate must agree. In simulations without a trend this keeps false
+  // alarms at 5% or less (7% with the test alone) and hardly lowers the chance to find a real trend.
+  const rangeHoldsZero = Math.abs(slopePerDecade) <= slopeMargin;
+
+  if (p < 0.05 && rangeHoldsZero) {
+    significanceLevel = 'Marginally Significant';
+    significanceStars = '†';
+    significanceColor = '#F59E0B';
+  } else if (p < 0.001) {
     significanceLevel = 'Extremely Significant';
     significanceStars = '***';
     significanceColor = '#10B981';
@@ -394,7 +402,7 @@ export function analyzeTrend(
   if (significanceLevel === 'Extremely Significant' || significanceLevel === 'Highly Significant' || significanceLevel === 'Significant') {
     plainEnglishVerdict = `A statistically detectable monotonic ${dirText} trend was detected in ${variableName} for ${regionName}. Over the analysis period (${Math.round(totalDurationYears)} years), the estimated change is ${totalChange > 0 ? '+' : ''}${totalChange.toFixed(digits)} ${unit} (rate of ${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p ${pFmt}, ${mk.label}). The 95% range of that rate is ${(slopePerDecade - slopeMargin).toFixed(digits)} to ${(slopePerDecade + slopeMargin).toFixed(digits)} ${unit}/decade, allowing for month-to-month persistence. Statistical significance indicates the observed pattern is unlikely under a null hypothesis of no trend; it does not establish causality or identify a specific physical mechanism. Natural variability cannot be ruled out as a partial contributor.${testNote}`;
   } else if (significanceLevel === 'Marginally Significant') {
-    plainEnglishVerdict = `A weak or emerging ${dirText} trend is visible (${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p = ${p.toFixed(3)}), but it falls slightly short of conventional 95% certainty (p < 0.05). The evidence is suggestive but not conclusive; additional observational years would help distinguish a directional signal from natural decadal variability.${testNote}`;
+    plainEnglishVerdict = `A weak or emerging ${dirText} trend is visible (${totalChange > 0 ? '+' : '-'}${rateFmt} ${unit}/decade, p ${pFmt}), but ${p < 0.05 ? `the 95% range of that rate, ${(slopePerDecade - slopeMargin).toFixed(digits)} to ${(slopePerDecade + slopeMargin).toFixed(digits)}, includes no change` : 'it falls slightly short of conventional 95% certainty (p < 0.05)'}. The evidence is suggestive but not conclusive; additional observational years would help distinguish a directional signal from natural decadal variability.${testNote}`;
   } else {
     plainEnglishVerdict = `No statistically significant monotonic trend was detected in ${variableName} for ${regionName} (p = ${p.toFixed(3)}). This does not prove the absence of change; it indicates the data do not provide sufficient evidence to conclude a directional trend is present beyond random variation. Observed variations may reflect natural seasonal cycles and inter-annual oscillations, which cannot be ruled out.${testNote}`;
   }

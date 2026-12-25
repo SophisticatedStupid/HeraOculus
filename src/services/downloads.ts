@@ -122,6 +122,18 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** The same for a value put together from many small downloads; `key` names it. */
+export async function savedOr<T>(key: string, maxAgeDays: number, load: () => Promise<T>): Promise<Download<T>> {
+  const saved = await readSaved(key);
+  if (saved && Date.now() - Date.parse(saved.downloadedAt) < maxAgeDays * DAY_MS) {
+    return { data: saved.data as T, downloadedAt: saved.downloadedAt, fromCache: true };
+  }
+  const data = await load();
+  const downloadedAt = new Date().toISOString();
+  await save({ url: key, data, downloadedAt });
+  return { data, downloadedAt, fromCache: false };
+}
+
 /** The saved copy when it is fresh enough, otherwise a new download. */
 export async function downloadJson<T>(url: string, options: DownloadOptions = {}): Promise<Download<T>> {
   const { timeoutMs = 60_000, retryDelaysMs = [1500, 5000], signal, maxAgeDays = 7, check, parse } = options;

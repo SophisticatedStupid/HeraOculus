@@ -18,7 +18,7 @@ export const AppFooter: React.FC<{ onExport: () => void }> = ({ onExport }) => (
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-        <span>Data: NASA POWER, MODIS, AIRS, GPM, MERRA-2, GLDAS</span>
+        <span>Data: NASA POWER, MODIS, VIIRS, AIRS, GPM, MERRA-2, GLDAS</span>
         <span aria-hidden>•</span>
         <button
           type="button"

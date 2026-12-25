@@ -99,6 +99,7 @@ export const VariableSelector: React.FC<VariableSelectorProps> = ({
         return <Layers className="w-4 h-4 text-gold-300" />;
       case 'sea_level':
         return <Waves className="w-4 h-4 text-silver-500" />;
+      case 'lst_night':
       case 'sst':
         return <Thermometer className="w-4 h-4 text-gold-400" />;
       case 'streamflow':

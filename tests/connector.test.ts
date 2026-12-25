@@ -40,8 +40,8 @@ const RESULTS: Array<{
   { label: 'Tropical — surface air temperature', lat: 5.0, lon: 75.0, variableId: 'temp_air', expected: 'nasa-power' },
   { label: 'Equatorial ocean — surface air temperature', lat: 0.0, lon: -120.0, variableId: 'temp_air', expected: 'nasa-power' },
   { label: 'Southern Hemisphere — surface air temperature', lat: -33.0, lon: -70.0, variableId: 'temp_air', expected: 'nasa-power' },
-  { label: 'South Asia — NDVI', lat: 22.0, lon: 78.0, variableId: 'ndvi', expected: 'ornl-modis' },
-  { label: 'Equatorial ocean — NDVI', lat: 0.0, lon: -120.0, variableId: 'ndvi', expected: 'ornl-modis' },
+  { label: 'South Asia — NDVI', lat: 22.0, lon: 78.0, variableId: 'ndvi', expected: 'gibs-viirs' },
+  { label: 'Equatorial ocean — NDVI', lat: 0.0, lon: -120.0, variableId: 'ndvi', expected: 'gibs-viirs' },
   { label: 'North America near US gauge — streamflow', lat: 38.9, lon: -77.1, variableId: 'streamflow', expected: 'usgs-water' },
   { label: 'North America coastal — sea level', lat: 40.7, lon: -74.0, variableId: 'sea_level', expected: 'noaa-tides' },
 ];
@@ -58,9 +58,9 @@ function findCandidate(
 }
 
 describe('connector registry', () => {
-  it('registers all twelve connectors', () => {
+  it('registers all thirteen connectors', () => {
     const ids = connectorRegistry.getAll().map(c => c.id).sort();
-    expect(ids).toHaveLength(12);
+    expect(ids).toHaveLength(13);
     expect(ids).toContain('nasa-power');
     expect(ids).toContain('ornl-modis');
     expect(ids).toContain('usgs-water');
@@ -350,7 +350,7 @@ describe('gridded connectors — coverage selection & provenance labelling', () 
 
     const sel = connectorRegistry.getBestConnector('lst_night', 82.0, -50.0);
     expect(sel.fallback).toBe(false);
-    expect(selectedId(sel)).toBe('modis-lst-night');
+    expect(selectedId(sel)).toBe('gibs-viirs');
   });
 
   it('modis-lst-night supports only lst_night', () => {

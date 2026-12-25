@@ -73,12 +73,12 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 - NASA CMR granule search, AppEEARS point extraction, vertical profiles, trace gases
 - NetCDF4/HDF5 inspect and extract
 - NASA POWER monthly time series (reanalysis: temperature, precipitation, radiation, humidity, wind, etc.)
-- ORNL DAAC MODIS time series (NDVI, EVI, global land)
+- NASA GIBS VIIRS time series on NOAA-20 (NDVI and EVI at 1 km, night surface temperature at 0.05°, monthly, global land, 2018–present); ORNL DAAC MODIS as fallback for NDVI and EVI
 - **CHIRPS v3** monthly rainfall (Climate Hazards Center, keyless, 0.05°, 60°S–60°N, 1981–present)
 - **GPM IMERG Final V07B** monthly rainfall (NASA GES DISC, Earthdata login, 0.1°, global, 1998–present)
 - **SMAP L4** monthly root-zone/surface soil moisture (NSIDC / Earthdata Cloud, Earthdata login, 9 km EASE-Grid 2.0, global land 85°S–85°N, 2015–present)
 - **ERA5-Land** monthly total precipitation (Copernicus CDS / ARCO Zarr mirror, CDS key, 0.1°, global land, 1950–present)
-- **MODIS LST Night (MOD11A1 V061)** monthly nighttime land surface temperature (LAADS, Earthdata login, 1 km, global, 2000–present)
+- **MODIS LST Night (MOD11A1 V061)** monthly nighttime land surface temperature (LAADS, Earthdata login, 1 km, global, 2000 to 1 December 2026), backend only; the app uses VIIRS
 - USGS NWIS streamflow gauges (United States only)
 - NOAA CO-OPS tide gauge sea level (United States coastal waters only)
 - NASA GIBS WMTS map tiles (true-color, NDVI, snow, LST, SST, global)
@@ -100,7 +100,7 @@ Every data source carries a `provenanceType` that distinguishes live measurement
 | Provenance type | Sources | Live data? | Notes |
 |---|---|---|---|
 | `reanalysis_model` | NASA POWER (MERRA-2 / GLDAS / CERES), ERA5-Land | Yes (reanalysis) | Global gridded reanalysis, not station measurements. ERA5-Land requires a CDS API key; CDS access is queue-throttled; prefer the ARCO Zarr mirror. |
-| `satellite_observation` | MODIS (NDVI/EVI), GIBS (map tiles), CMR (catalog), STAC (scene catalog + COG asset URLs), CHIRPS v3 (rainfall), GPM IMERG Final (rainfall), SMAP L4 (soil moisture), MODIS LST Night (temperature) | Yes (catalog/tiles; STAC assets are live COG URLs) | GIBS SST layer is `GHRSST_L4_MUR` map tiles; CMR and STAC are metadata/catalog — STAC exposes Cloud-Optimized GeoTIFF asset URLs for direct access. CHIRPS blends satellite estimates with in-situ gauge stations (not pure satellite); IMERG is satellite–gauge merged. SMAP root-zone soil moisture is a GEOS land-model estimate assimilating SMAP brightness temperatures (~7-day L4 latency), not a direct observation. MODIS LST Night is clear-sky only (~5-day latency). |
+| `satellite_observation` | VIIRS and MODIS (NDVI/EVI), GIBS (map tiles), CMR (catalog), STAC (scene catalog + COG asset URLs), CHIRPS v3 (rainfall), GPM IMERG Final (rainfall), SMAP L4 (soil moisture), MODIS LST Night (temperature) | Yes (catalog/tiles; STAC assets are live COG URLs) | GIBS SST layer is `GHRSST_L4_MUR` map tiles; CMR and STAC are metadata/catalog — STAC exposes Cloud-Optimized GeoTIFF asset URLs for direct access. CHIRPS blends satellite estimates with in-situ gauge stations (not pure satellite); IMERG is satellite–gauge merged. SMAP root-zone soil moisture is a GEOS land-model estimate assimilating SMAP brightness temperatures (~7-day L4 latency), not a direct observation. MODIS LST Night is clear-sky only (~5-day latency). |
 | `in_situ_gauge` | USGS NWIS streamflow, NOAA CO-OPS tide gauges | Yes (gauge/station) | United States only |
 | `user_upload` | DEM, SAR, LULC GeoTIFF/NetCDF uploads | N/A (user-provided) | 35 MB per file against the backend directly; ~4.5 MB total request through the hosted Vercel proxy |
 | `synthetic_demo` | Fallback when no live source covers a location | No | Calibrated demonstration data; never masquerades as live |
@@ -338,9 +338,9 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **SMAP L4 (SPL4SMGP V008)** root-zone/surface soil moisture requires NASA Earthdata Login credentials on the backend; without them it returns an explicit unavailable result. Root-zone SM is a GEOS land-model estimate assimilating SMAP brightness temperatures (~7-day L4 latency), not a direct observation. Covers global land 85°S–85°N.
 - **MODIS LST Night (MOD11A1 V061)** requires NASA Earthdata Login credentials on the backend; without them it returns an explicit unavailable result. Stored as scaled integers (K = raw × 0.02, fill 0, valid range 7500–65535); clear-sky only, ~5-day latency. Covers global 90°S–90°N.
 - **CMR** is metadata/catalog search only; it produces no time series.
-- **GIBS** is map-tile visualization only; it produces no time series.
-- **Area averages** weight every grid cell by its area inside the border. Months covering less than 90% of the area stay missing, and a failed download shows no data rather than a partial or synthetic average. NASA POWER variables and MODIS NDVI are available; the Earth Engine scripts cover others.
-  - NDVI for areas comes from a 0.5° monthly grid bundled with the app, read from the map colours of NASA GIBS in steps of 0.005. The record ends in November 2026: NASA stopped collecting Terra MODIS data on 1 December 2026 and points to VIIRS (VJ213A3) as the successor, which this app does not use yet.
+- **GIBS** serves map pictures. The app draws them, and reads numbers from them only for NDVI, EVI and night surface temperature, whose monthly maps give each colour one narrow range of values (0.005 for NDVI, 0.6 °C for temperature).
+- **Area averages** weight every grid cell by its area inside the border. Months covering less than 90% of the area stay missing, and a failed download shows no data rather than a partial or synthetic average. NASA POWER variables and NDVI are available; the Earth Engine scripts cover others.
+  - NDVI for areas comes from a 0.5° monthly grid bundled with the app, read from the map colours of NASA GIBS in steps of 0.005. It joins MODIS on Terra (to 2019) and VIIRS on NOAA-20 (from 2020), because Terra's orbit drifted from 2020 and the satellite stopped on 1 December 2026. [docs/validation-ndvi.md](docs/validation-ndvi.md) shows the drift, the test of the join and the error that can remain. Run `scripts/build_ndvi.py` to add new months.
   - Boundaries are Natural Earth 1:50m (version 5.1.1, public domain), as controlled on the ground. `scripts/build_countries.py` converts the shapefile in `public/data`. Some countries include distant overseas parts, such as French Guiana in France.
 - **Machine learning** tests on the latest dates, on whole map areas or on whole groups, because random rows make scores look better than they are for this kind of data. Random rows are used only when the table has no dates or coordinates.
   - The verdict compares the model with a simple guess, allowing for neighbouring dates not being independent. In simulations with unrelated data it wrongly said "better" in about 3% of runs overall, and up to 10% in the worst case (persistent series, short test period).

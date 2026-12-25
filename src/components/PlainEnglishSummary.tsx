@@ -87,7 +87,7 @@ export const PlainEnglishSummary: React.FC<PlainEnglishSummaryProps> = ({
               </>
             ) : (
               <>
-                Because <strong className="text-silver-100">p ≥ 0.05</strong>, the data do
+                Because <strong className="text-silver-100">{stats.mkPValue < 0.05 ? 'the 95% range of the rate includes no change' : 'p ≥ 0.05'}</strong>, the data do
                 not provide sufficient evidence to conclude a directional trend is present
                 beyond natural variability (such as ENSO or volcanic effects). This does not
                 prove the absence of change; it reflects insufficient statistical power given

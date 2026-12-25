@@ -207,7 +207,7 @@ def query_firms_fires(
     south: float,
     east: float,
     north: float,
-    source: Literal["VIIRS_SNPP_NRT", "VIIRS_NOAA20_NRT", "MODIS_NRT"] = "VIIRS_SNPP_NRT",
+    source: Literal["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT", "MODIS_NRT"] = "VIIRS_NOAA20_NRT",
     day_range: int = 5,
     region_label: str = "Selected Region",
     allow_eonet_fallback: bool = True,

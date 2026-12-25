@@ -49,7 +49,7 @@ const DATA_FEED_META: Record<
   },
   satellite: {
     shortLabel: 'Sat obs',
-    label: 'Satellite observation (MODIS/NOAA/USGS)',
+    label: 'Satellite observation (NASA/NOAA/USGS)',
     colorClass: 'text-silver-500',
     pulse: true,
     icon: Satellite,

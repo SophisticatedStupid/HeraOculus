@@ -54,7 +54,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               <span>HeraOculus</span>
             </span>
             <span className="text-xs text-silver-500">
-              MODIS • AIRS • OMI • GPM • MERRA-2 • GLDAS
+              MODIS • VIIRS • AIRS • OMI • GPM • MERRA-2 • GLDAS
             </span>
           </div>
 

@@ -385,7 +385,7 @@ export interface FirmsQueryRequest {
   south: number;
   east: number;
   north: number;
-  source?: 'VIIRS_SNPP_NRT' | 'VIIRS_NOAA20_NRT' | 'MODIS_NRT';
+  source?: 'VIIRS_NOAA20_NRT' | 'VIIRS_NOAA21_NRT' | 'MODIS_NRT';
   day_range?: number;
   region_label?: string;
   allow_eonet_fallback?: boolean;

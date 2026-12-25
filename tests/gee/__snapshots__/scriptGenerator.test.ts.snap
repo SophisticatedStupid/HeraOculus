@@ -167,7 +167,8 @@ exports[`generateJsScript > MODIS EVI snapshot 1`] = `
 // 16-day composite, 250 m.
 // Apply scale factor 0.0001.
 // Valid raw range -2000..10000; values outside that range are fill/no-data.
-// V0.61 (061); V0.06 decommissioned 2023-07-31..
+// V0.61 (061); V0.06 decommissioned 2023-07-31.
+// Terra stopped on 2026-12-01: choose VIIRS for later dates..
 
 // 1. Define the geometry from the HeraOculus selection.
 var geometry = ee.Geometry.Point([91.8687, 24.8948]);
@@ -220,7 +221,8 @@ exports[`generateJsScript > MODIS LST night snapshot 1`] = `
 // Mask raw < 7500 as no-data.
 // °C = K − 273.15.
 // Clear-sky only; above 30° latitude multiple observations may be averaged.
-// V0.61 (061); V0.06 decommissioned 2023-07-31..
+// V0.61 (061); V0.06 decommissioned 2023-07-31.
+// Terra stopped on 2026-12-01: choose Aqua for later dates..
 
 // 1. Define the geometry from the HeraOculus selection.
 var geometry = ee.Geometry.Point([91.8687, 24.8948]);
@@ -272,7 +274,8 @@ exports[`generateJsScript > MODIS NDVI chart snapshot 1`] = `
 // Apply scale factor 0.0001.
 // Valid raw range -2000..10000; values outside that range are fill/no-data.
 // Use SummaryQA/DetailedQA for quality filtering if needed.
-// V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061)..
+// V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061).
+// Terra stopped on 2026-12-01: choose VIIRS for later dates..
 
 // 1. Define the geometry from the HeraOculus selection.
 var geometry = ee.Geometry.Point([91.8687, 24.8948]);
@@ -380,7 +383,8 @@ exports[`generateJsScript > annual aggregation + GeoTIFF to Drive snapshot 1`] =
 // Mask raw < 7500 as no-data.
 // °C = K − 273.15.
 // Clear-sky only; above 30° latitude multiple observations may be averaged.
-// V0.61 (061); V0.06 decommissioned 2023-07-31..
+// V0.61 (061); V0.06 decommissioned 2023-07-31.
+// Terra stopped on 2026-12-01: choose Aqua for later dates..
 
 // 1. Define the geometry from the HeraOculus selection.
 var geometry = ee.Geometry.Point([91.8687, 24.8948]);
@@ -440,7 +444,8 @@ exports[`generateJsScript > area-mean bbox snapshot 1`] = `
 // Apply scale factor 0.0001.
 // Valid raw range -2000..10000; values outside that range are fill/no-data.
 // Use SummaryQA/DetailedQA for quality filtering if needed.
-// V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061)..
+// V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061).
+// Terra stopped on 2026-12-01: choose VIIRS for later dates..
 
 // 1. Define the geometry from the HeraOculus selection.
 var geometry = ee.Geometry.Rectangle([91.8, 24.8, 91.9, 25]);
@@ -765,7 +770,8 @@ exports[`generatePythonScript > MODIS NDVI chart snapshot 1`] = `
 # Apply scale factor 0.0001.
 # Valid raw range -2000..10000; values outside that range are fill/no-data.
 # Use SummaryQA/DetailedQA for quality filtering if needed.
-# V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061)..
+# V0.06 (006) was decommissioned 2023-07-31; this map uses V0.61 (061).
+# Terra stopped on 2026-12-01: choose VIIRS for later dates..
 
 # 1. Authenticate in your own environment before running:
 #   ee.Authenticate()
