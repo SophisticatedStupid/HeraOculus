@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import type { ChartSeries } from '../ui/SeriesChart';
 import type { Layer, Panel } from '../../services/figures/layout';
 import type { Palette } from '../../services/figures/palette';
+import { DIVERGING, NEUTRAL } from '../../theme/chart';
 import { FigureStudio } from './FigureStudio';
 
 export interface ChartContent {
@@ -23,8 +24,10 @@ export interface OwnPanels { title: string; context?: string; build: (palette: P
 /** The same chart on white paper, with colours from the palette in place of the ones for the dark screen. */
 export function panelOf({ title, labels, series, yLabel, xLabel, logarithmic, horizontal }: ChartContent, palette: Palette): Panel {
   // One colour on screen stays one colour on paper, so its meaning holds.
-  const used = [...new Set(series.flatMap((s) => (s.colors ? [...new Set(s.colors)] : [s.color])))];
-  const paper = (color: string) => palette.series[used.indexOf(color) % palette.series.length];
+  // Colours with a fixed meaning keep it.
+  const fixed = new Map<string, string>([[NEUTRAL, palette.soft], [DIVERGING[0], palette.low], [DIVERGING[2], palette.high]]);
+  const used = [...new Set(series.flatMap((s) => (s.colors ? [...new Set(s.colors)] : [s.color])))].filter((c) => !fixed.has(c));
+  const paper = (color: string) => fixed.get(color) ?? palette.series[used.indexOf(color) % palette.series.length];
   // Years and months become a time axis; other labels are names side by side.
   const all = (form: RegExp) => !horizontal && labels.every((l) => form.test(String(l)));
   const [years, months] = [all(/^\d{4}$/), all(/^\d{4}-\d{2}$/)];
@@ -40,9 +43,10 @@ export function panelOf({ title, labels, series, yLabel, xLabel, logarithmic, ho
       const shift = (bars.indexOf(s) - (bars.length - 1) / 2) * width;
       return [...band, { kind: 'bars', label, x: x.map((v) => v + shift), y: s.data, color, colors, width }];
     }
-    if (s.kind === 'points') return [...band, { kind: 'points', label, x, y: s.data, color, colors }];
+    if (s.kind === 'points') return [...band, { kind: 'points', label, x, y: s.data, color, colors, low: s.ranges?.low, high: s.ranges?.high }];
     return [...band, { kind: 'line', label, x, y: s.data, color, width: 1.2, dash: s.dash ? [5, 2.5] : undefined }];
   });
+  if (series.some((s) => s.ranges)) layers.push({ kind: 'rule', y: 0 });
   return { title, yLabel, xLabel, names: years || months ? undefined : labels.map(String), logarithmic, horizontal, layers };
 }
 

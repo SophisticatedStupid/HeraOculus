@@ -17,6 +17,8 @@ export interface ChartSeries {
   /** Colour of each bar or point, where it means something other than the series. */
   colors?: string[];
   dash?: boolean;
+  /** Range of each point, drawn as a thin line through it. */
+  ranges?: { low: (number | null)[]; high: (number | null)[] };
   /** Lower and upper edge of a shaded range around the line. */
   band?: { label: string; low: (number | null)[]; high: (number | null)[] };
 }
@@ -69,6 +71,11 @@ export const SeriesChart: React.FC<SeriesChartProps> = ({ title, labels, series,
       spanGaps: false,
       order: 1,
     };
+    if (s.ranges) {
+      const { low, high } = s.ranges;
+      const bars = low.map((l, i) => (finite(l) !== null && finite(high[i]) !== null ? [l, high[i]] : null));
+      return [main, { type: 'bar' as const, label: `${s.label} (range)`, data: bars as unknown as number[], backgroundColor: (s.colors ?? labels.map(() => s.color)).map((c) => alpha(c, 0.6)), barThickness: 2, grouped: false, order: 2 }];
+    }
     if (!s.band) return [main];
     const edge = { type: 'line' as const, borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, backgroundColor: alpha(s.color, 0.2), order: 2 };
     return [
@@ -77,10 +84,10 @@ export const SeriesChart: React.FC<SeriesChartProps> = ({ title, labels, series,
       { ...edge, label: `${s.band.label} (lower edge)`, data: s.band.low.map(finite), fill: false },
     ];
   });
-  const isEdge = (text: string | undefined) => Boolean(text?.endsWith('(lower edge)'));
+  const isEdge = (text: string | undefined) => Boolean(text?.endsWith('(lower edge)') || series.some((s) => s.ranges && text === `${s.label} (range)`));
   // Bars show their size by length and need a zero; lines and points do not.
   const beginAtZero = series.some((s) => s.kind === 'bar');
-  const values = { beginAtZero, title: { display: true, text: yLabel, color: tokens.silver300, font: { size: 12 } }, ticks: { color: tokens.silver500, font: { size: 12 } }, grid: { color: 'rgba(192,192,192,0.08)' } };
+  const values = { beginAtZero, title: { display: true, text: yLabel, color: tokens.silver300, font: { size: 12 } }, ticks: { color: tokens.silver500, font: { size: 12 } }, grid: { color: (c: { tick?: { value: number } }) => (series.some((s) => s.ranges) && c.tick?.value === 0 ? tokens.silver600 : 'rgba(192,192,192,0.08)') } };
   const names = {
     title: { display: Boolean(xLabel), text: xLabel, color: tokens.silver300, font: { size: 12 } },
     ticks: { color: tokens.silver500, font: { size: 12 }, maxRotation: 0, autoSkip: !horizontal, autoSkipPadding: 18 },
@@ -99,14 +106,14 @@ export const SeriesChart: React.FC<SeriesChartProps> = ({ title, labels, series,
         labels: { color: tokens.silver300, font: { size: 12 }, boxWidth: 12, boxHeight: 12, filter: (item) => !isEdge(item.text) },
       },
       tooltip: {
-        filter: (item) => !series.some((s) => s.band && item.dataset.label?.startsWith(s.band.label)),
+        filter: (item) => !isEdge(item.dataset.label) && !series.some((s) => s.band && item.dataset.label?.startsWith(s.band.label)),
         callbacks: {
           label: (item) => {
             const s = series.find((x) => x.label === item.dataset.label);
             const value = (item.parsed as { x: number; y: number })[horizontal ? 'x' : 'y'];
             const text = `${item.dataset.label}: ${value.toFixed(decimals)}`;
-            const low = s?.band?.low[item.dataIndex];
-            const high = s?.band?.high[item.dataIndex];
+            const low = (s?.band ?? s?.ranges)?.low[item.dataIndex];
+            const high = (s?.band ?? s?.ranges)?.high[item.dataIndex];
             return typeof low === 'number' && typeof high === 'number' ? `${text} (${low.toFixed(decimals)} to ${high.toFixed(decimals)})` : text;
           },
         },

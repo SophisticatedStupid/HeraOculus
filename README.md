@@ -44,6 +44,7 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 ### Maps
 - Trend of every grid cell in an area, with false discovery rate control
 - Comparison and ranking of areas, with the uncertainty of each rank
+- Batch study: up to 100 places and 6 variables in one run, tested together, with a map, a ranked chart and tables
 - Animated yearly maps, which can be saved as a video
 - Flood mapping from radar, and a matching Earth Engine script
 - Fine particles (PM2.5) since 1998, people exposed and health risk

@@ -19,6 +19,7 @@ import { SeriesChart } from '../ui/SeriesChart';
 import { Tabs } from '../ui/Tabs';
 import { signed, TREND_REFERENCE } from '../ClimateLab/shared';
 import { AirPanel } from './AirPanel';
+import { BatchPanel } from './BatchPanel';
 import { FloodPanel } from './FloodPanel';
 import { GridMap } from './GridMap';
 
@@ -321,6 +322,7 @@ const AnimatePanel: React.FC<{ explorer: Explorer }> = ({ explorer }) => {
 const TABS = [
   { id: 'trend-map', label: 'Trend in every pixel', Panel: TrendMapPanel, about: 'Maps the change of every grid cell inside an area, and marks the ones that are clear.' },
   { id: 'compare', label: 'Compare and rank', Panel: ComparePanel, about: 'Puts countries, states or basins side by side, and shows how certain their order is.' },
+  { id: 'batch', label: 'Batch study', Panel: BatchPanel, about: 'Paste a list of places, choose several variables, and get every trend in one run, tested together.' },
   { id: 'animate', label: 'Animation', Panel: AnimatePanel, about: 'Plays the years one after another. You can save it as a video.' },
   { id: 'flood', label: 'Flood from radar', Panel: FloodPanel, about: 'Compares a radar image from before a flood with one during it. Radar sees through clouds and at night.' },
   { id: 'air', label: 'Air quality and health', Panel: AirPanel, about: 'Fine particles (PM2.5) in every place since 1998, how many people breathe them, and the risk to their health.' },
@@ -331,7 +333,7 @@ export const MapLab: React.FC<{ explorer: Explorer; tab?: string; onTab: (tab: s
   return (
     <div className="space-y-5">
       <Intro title={active.label}>{active.about}</Intro>
-      {active.id !== 'flood' && <div className="rounded-2xl border border-ink-700 bg-ink-900 p-4"><AreaSelector explorer={explorer} /></div>}
+      {active.id !== 'flood' && active.id !== 'batch' && <div className="rounded-2xl border border-ink-700 bg-ink-900 p-4"><AreaSelector explorer={explorer} /></div>}
       <Tabs tabs={TABS} active={active.id} onChange={onTab} />
       <active.Panel key={active.id} explorer={explorer} />
     </div>
