@@ -1,9 +1,10 @@
 /**
- * VIIRS vegetation (NDVI, EVI) of one 1 km pixel from the NOAA-20 satellite, read from NASA GIBS.
+ * Vegetation (NDVI, EVI) and night land surface temperature of one place from VIIRS on the
+ * NOAA-20 satellite, read from NASA GIBS: 1 km pixels, for temperature cells of 0.05° (about 5 km).
  *
- * GIBS serves the monthly product (VJ113A3) as maps in which every colour stands for one narrow
+ * GIBS serves the monthly products as maps in which every colour stands for one narrow
  * range of values. Asking for a small picture for each month and looking its centre up in
- * NASA's own table gives the value to within half a step (0.0025 for NDVI).
+ * NASA's own table gives the value to within half a step (0.0025 for NDVI, 0.3 °C for temperature).
  */
 import type { ConnectorFetchOptions, ConnectorFetchResult, EarthDataConnector, VariableId } from './types';
 import { globalCoverage } from './types';
@@ -13,7 +14,31 @@ import { unpackZlib } from '../packed';
 import { modisConnector } from './modisConnector';
 
 const GIBS = 'https://gibs.earthdata.nasa.gov';
-const PRODUCTS: Partial<Record<VariableId, string>> = { ndvi: 'NDVI', evi: 'EVI' };
+interface Product {
+  layer: string;
+  colours: string;
+  name: string;
+  /** Turns the value of the colour table into the unit of the app. */
+  convert: (value: number) => number;
+  version: string;
+  size: string;
+  empty: string;
+  note: string;
+}
+const vegetation = (index: string, note: string): Product => ({
+  layer: `VIIRS_NOAA20_L3_${index}_Monthly`, colours: `MODIS_L3_${index}`, name: index, convert: (v) => +v.toFixed(4), version: 'VJ113A3 v002', size: '1 km',
+  empty: 'The satellite saw plants or soil here', note,
+});
+const PRODUCTS: Partial<Record<VariableId, Product>> = {
+  ndvi: vegetation('NDVI', 'Nine years are short for a trend: a whole area has a record since 2000.'),
+  evi: vegetation('EVI', 'Nine years are short for a trend.'),
+  lst_night: {
+    layer: 'VIIRS_NOAA20_L3_Land_Surface_Temp_Monthly_Night', colours: 'MODIS_Land_Surface_Temp', name: 'night surface temperature',
+    convert: (kelvin) => +(kelvin - 273.15).toFixed(2), version: 'VJ121C3 v002', size: '0.05° (about 5 km)',
+    empty: 'The satellite saw the ground at night here',
+    note: 'Nine years are short for a trend. This is the temperature of the ground at about 1:30 at night, not of the air, and only from nights without clouds. In cloudy places, such as the humid tropics, satellites differ by several degrees.',
+  },
+};
 const FIRST_YEAR = 2018;
 const PARALLEL_REQUESTS = 6;
 const RETRY_DELAYS_MS = [1000, 3000, 8000];
@@ -24,7 +49,8 @@ export function parseColourTable(xml: string): Record<string, number> {
   for (const [entry] of xml.matchAll(/<ColorMapEntry [^>]*>/g)) {
     const rgb = entry.match(/ rgb="([\d,]+)"/)?.[1];
     const range = entry.match(/ value="\[([-\d.]+),([-\d.]+)[)\]]"/);
-    if (rgb && range && !entry.includes('transparent="true"')) table[rgb] = (Number(range[1]) + Number(range[2])) / 2;
+    // The first and last colour of the temperature table stand for "anything colder" and "anything hotter".
+    if (rgb && range && !entry.includes('transparent="true"') && Number(range[2]) - Number(range[1]) < 2) table[rgb] = (Number(range[1]) + Number(range[2])) / 2;
   }
   return table;
 }
@@ -86,8 +112,8 @@ function monthsUntil(now: Date): string[] {
   return Array.from({ length: count }, (_, i) => `${FIRST_YEAR + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`);
 }
 
-async function readSeries(layer: string, lat: number, lon: number, signal?: AbortSignal): Promise<{ date: string; value: number | null }[]> {
-  const { data: table } = await downloadJson<Record<string, number>>(`${GIBS}/colormaps/v1.3/MODIS_L3_${layer.split('_')[3]}.xml`, {
+async function readSeries({ layer, colours, convert }: Product, lat: number, lon: number, signal?: AbortSignal): Promise<{ date: string; value: number | null }[]> {
+  const { data: table } = await downloadJson<Record<string, number>>(`${GIBS}/colormaps/v1.3/${colours}.xml`, {
     signal, maxAgeDays: 30, parse: parseColourTable,
     check: (t: Record<string, number>) => (Object.keys(t).length < 100 ? 'NASA GIBS sent an unexpected colour table' : null),
   });
@@ -98,7 +124,7 @@ async function readSeries(layer: string, lat: number, lon: number, signal?: Abor
     while (next < months.length) {
       const i = next++;
       const colour = await colourOf(layer, months[i], lat, lon, signal);
-      values[i] = colour !== null && colour in table ? +table[colour].toFixed(4) : null;
+      values[i] = colour !== null && colour in table ? convert(table[colour]) : null;
     }
   }));
   // The newest month may not be out yet.
@@ -109,9 +135,9 @@ async function readSeries(layer: string, lat: number, lon: number, signal?: Abor
 
 export const viirsConnector: EarthDataConnector = {
   id: 'gibs-viirs',
-  name: 'NASA GIBS VIIRS vegetation',
+  name: 'NASA GIBS VIIRS land',
   shortName: 'VIIRS',
-  description: 'Monthly NDVI and EVI at 1 km from VIIRS on NOAA-20 (VJ113A3), 2018 to now. Successor of MODIS on Terra, which stopped on 1 December 2026.',
+  description: 'Monthly NDVI, EVI and night surface temperature from VIIRS on NOAA-20, 2018 to now. Successor of MODIS on Terra, which stopped on 1 December 2026.',
   baseUrl: GIBS,
   capabilities: {
     timeSeries: true,
@@ -119,9 +145,9 @@ export const viirsConnector: EarthDataConnector = {
     catalogSearch: false,
     pointSubset: true,
     regionSubset: false,
-    coverage: globalCoverage('Global land, monthly, 1 km, 2018 to now. Water, snow and polar night have no value.'),
+    coverage: globalCoverage('Global land, monthly, 2018 to now, 1 km for NDVI and EVI, 0.05° for temperature. Water has no value; NDVI and EVI also have none for snow and polar night.'),
   },
-  supportedVariables: ['ndvi', 'evi'],
+  supportedVariables: ['ndvi', 'evi', 'lst_night'],
   provenanceType: 'satellite_observation',
   requiresAuth: false,
   requiresProxy: false,
@@ -132,27 +158,30 @@ export const viirsConnector: EarthDataConnector = {
     if (!product) {
       return { points: [], provenance: 'satellite_observation', sourceLabel: 'VIIRS', statusMessage: `Variable "${variableId}" is not supported by the VIIRS connector.` };
     }
-    const layer = `VIIRS_NOAA20_L3_${product}_Monthly`;
     try {
-      const series = await savedOr(`${GIBS}#${layer}/${lat.toFixed(3)},${lon.toFixed(3)}`, 7, () => readSeries(layer, lat, lon, signal));
+      const series = await savedOr(`${GIBS}#${product.layer}/${lat.toFixed(3)},${lon.toFixed(3)}`, 7, () => readSeries(product, lat, lon, signal));
       const valid = series.data.filter((p) => p.value !== null);
       if (valid.length < 24) {
         return {
           points: [], provenance: 'satellite_observation', sourceLabel: 'VIIRS (NOAA-20)', unavailable: true,
-          statusMessage: `The satellite saw plants or soil here in only ${valid.length} months since ${FIRST_YEAR}. This is usual over water, ice and permanent snow. Choose a point on land.`,
+          statusMessage: `${product.empty} in only ${valid.length} months since ${FIRST_YEAR}. This is usual over water${variableId === 'lst_night' ? '' : ', ice and permanent snow'}. Choose a point on land.`,
         };
       }
       return {
         points: processTimeSeries(series.data),
         provenance: 'satellite_observation',
-        sourceLabel: `VIIRS on NOAA-20 (VJ113A3), 1 km, through NASA GIBS`,
-        statusMessage: `${valid.length} months of VIIRS ${product} since ${FIRST_YEAR}. Nine years are short for a trend: a whole area has a record since 2000.`,
-        dataVersion: 'VJ113A3 v002 from NASA GIBS',
+        sourceLabel: `VIIRS on NOAA-20 (${product.version.split(' ')[0]}), ${product.size}, through NASA GIBS`,
+        statusMessage: `${valid.length} months of VIIRS ${product.name} since ${FIRST_YEAR}. ${product.note}`,
+        dataVersion: `${product.version}, from NASA GIBS`,
         downloadedAt: series.downloadedAt,
         latestValidObservation: valid[valid.length - 1].date,
       };
     } catch (err) {
       signal?.throwIfAborted();
+      if (variableId === 'lst_night') {
+        const reason = err instanceof Error ? err.message : String(err);
+        return { points: [], provenance: 'satellite_observation', sourceLabel: 'VIIRS (NOAA-20)', statusMessage: `The night surface temperature could not be downloaded: ${reason}. Try again in a few minutes.` };
+      }
       console.warn('VIIRS request failed, trying MODIS:', err);
       return modisConnector.fetchTimeSeries({ lat, lon, variableId, signal });
     }

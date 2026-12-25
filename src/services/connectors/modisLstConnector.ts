@@ -7,7 +7,8 @@
  * (EARTHDATA_USERNAME/EARTHDATA_PASSWORD or EARTHDATA_TOKEN); when they are not
  * configured the backend returns an explicit 'unavailable' result — the
  * connector never fabricates data.
- * Coverage: global (90°S–90°N), 1 km sinusoidal grid, 2000–present.
+ * Coverage: global (90°S–90°N), 1 km sinusoidal grid, 2000 to 1 December 2026, when Terra stopped.
+ * The app itself uses VIIRS (viirsConnector.ts), which goes on and needs no login.
  * Variable: night-time land surface temperature (Kelvin). Clear-sky only;
  * LST_Night_1km is stored as scaled integers (K = raw * 0.02).
  */
@@ -65,7 +66,7 @@ const modisLstCapabilities: ConnectorCapabilities = {
   pointSubset: true,
   regionSubset: false,
   coverage: globalCoverage(
-    'MODIS/Terra MOD11A1 V061 night-time land surface temperature, global (90°S–90°N), 1 km sinusoidal grid, 2000–present. Satellite-derived, clear-sky only.'
+    'MODIS/Terra MOD11A1 V061 night-time land surface temperature, global (90°S–90°N), 1 km sinusoidal grid, 2000 to 1 December 2026. Satellite-derived, clear-sky only.'
   ),
 };
 
@@ -74,7 +75,7 @@ export const modisLstConnector: EarthDataConnector = {
   name: 'MODIS LST Night',
   shortName: 'MODIS LST Night',
   description:
-    'NASA MODIS/Terra MOD11A1 V061 — 1 km gridded monthly night-time land surface temperature, global, 2000–present. Stored as scaled integers; backend converts to Kelvin.',
+    'NASA MODIS/Terra MOD11A1 V061 — 1 km gridded monthly night-time land surface temperature, global, 2000 to 1 December 2026. Stored as scaled integers; backend converts to Kelvin.',
   baseUrl: 'https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD11A1/',
   capabilities: modisLstCapabilities,
   supportedVariables: ['lst_night'],

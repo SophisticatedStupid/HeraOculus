@@ -350,7 +350,7 @@ describe('gridded connectors — coverage selection & provenance labelling', () 
 
     const sel = connectorRegistry.getBestConnector('lst_night', 82.0, -50.0);
     expect(sel.fallback).toBe(false);
-    expect(selectedId(sel)).toBe('modis-lst-night');
+    expect(selectedId(sel)).toBe('gibs-viirs');
   });
 
   it('modis-lst-night supports only lst_night', () => {

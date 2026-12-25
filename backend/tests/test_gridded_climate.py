@@ -995,6 +995,29 @@ def test_modis_tile_indices() -> None:
     assert gcs._modis_tile_indices(0.0, -180.0)[0] == "h00"
 
 
+def test_modis_files_are_listed_by_day_of_the_year(monkeypatch) -> None:
+    # 1 March 2024 is day 061 of a leap year. The folder and the file name both use that number.
+    asked = []
+
+    class Page:
+        status_code = 200
+
+        def __init__(self, day: str) -> None:
+            self.text = "".join(
+                f'<a href="MOD11A1.A2024{day}.{tile}.061.2024099000000.hdf">x</a>' for tile in ("h26v06", "h27v06")
+            )
+
+    def get(url, **_):
+        asked.append(url)
+        return Page(url.rstrip("/").split("/")[-1])
+
+    monkeypatch.setattr(gcs.requests, "get", get)
+    urls = gcs._modis_daily_granule_urls(2024, 3, "h26", "v06")
+    assert len(urls) == 31
+    assert urls[0] == ("2024-03-01", gcs.MODIS_BASE_URL + "2024/061/MOD11A1.A2024061.h26v06.061.2024099000000.hdf")
+    assert asked[-1].endswith("/2024/091/")
+
+
 def test_modis_cell_value() -> None:
     assert gcs._modis_cell_value(_MODIS_TEST_LST, 0, 0) == 300.0
     arr_nan = _MODIS_TEST_LST.copy()

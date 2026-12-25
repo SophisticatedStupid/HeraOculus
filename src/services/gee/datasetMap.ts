@@ -283,7 +283,24 @@ export const GEE_DATASET_MAP: Record<VariableId, GeeDatasetConfig[]> = {
       notes:
         'Daily, 1 km. Apply scale 0.02 → Kelvin. Raw fill value is 0; valid range 7500..65535. ' +
         'Mask raw < 7500 as no-data. °C = K − 273.15. Clear-sky only; above 30° latitude ' +
-        'multiple observations may be averaged. V0.61 (061); V0.06 decommissioned 2023-07-31.',
+        'multiple observations may be averaged. V0.61 (061); V0.06 decommissioned 2023-07-31. ' +
+        'Terra stopped on 2026-12-01: choose Aqua for later dates.',
+    },
+    {
+      variableId: 'lst_day',
+      label: 'MODIS Aqua LST & Emissivity (MYD11A1 V6.1) — Daytime LST',
+      eeCollectionId: 'MODIS/061/MYD11A1',
+      band: 'LST_Day_1km',
+      scale: 0.02,
+      offset: 0,
+      units: 'K',
+      nativeScaleMeters: 1000,
+      reducer: 'mean',
+      validMin: 7500,
+      notes:
+        'Daily, 1 km, since 2002-07. Apply scale 0.02 → Kelvin. Raw fill value is 0; valid range 7500..65535. ' +
+        '°C = K − 273.15. Clear-sky only. Aqua passes at about 1:30 and Terra at about 10:30, so their ' +
+        'temperatures differ by several degrees: do not join the two into one series.',
     },
   ],
   lst_night: [
@@ -301,7 +318,24 @@ export const GEE_DATASET_MAP: Record<VariableId, GeeDatasetConfig[]> = {
       notes:
         'Daily, 1 km. Apply scale 0.02 → Kelvin. Raw fill value is 0; valid range 7500..65535. ' +
         'Mask raw < 7500 as no-data. °C = K − 273.15. Clear-sky only; above 30° latitude ' +
-        'multiple observations may be averaged. V0.61 (061); V0.06 decommissioned 2023-07-31.',
+        'multiple observations may be averaged. V0.61 (061); V0.06 decommissioned 2023-07-31. ' +
+        'Terra stopped on 2026-12-01: choose Aqua for later dates.',
+    },
+    {
+      variableId: 'lst_night',
+      label: 'MODIS Aqua LST & Emissivity (MYD11A1 V6.1) — Nighttime LST',
+      eeCollectionId: 'MODIS/061/MYD11A1',
+      band: 'LST_Night_1km',
+      scale: 0.02,
+      offset: 0,
+      units: 'K',
+      nativeScaleMeters: 1000,
+      reducer: 'mean',
+      validMin: 7500,
+      notes:
+        'Daily, 1 km, since 2002-07. Apply scale 0.02 → Kelvin. Raw fill value is 0; valid range 7500..65535. ' +
+        '°C = K − 273.15. Clear-sky only. Aqua passes at about 1:30 and Terra at about 10:30, so their ' +
+        'temperatures differ by several degrees: do not join the two into one series.',
     },
   ],
   /* ---------------------------------------------------------------- */

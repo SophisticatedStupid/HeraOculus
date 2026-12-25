@@ -60,6 +60,23 @@ it('builds a monthly series, keeps gaps and drops months that are not out yet', 
   expect(r.points.find((p) => p.date === '2021-04')!.raw).toBeCloseTo(0.1025, 6);
 });
 
+it('gives the night temperature in °C and never falls back to another satellite', async () => {
+  const table = `<ColorMapEntry rgb="1,1,1" transparent="false" value="[0.02,200.00)" ref="a"/>${Array.from({ length: 120 }, (_, i) => `<ColorMapEntry rgb="${i},9,9" transparent="false" value="[${(270 + 0.6 * i).toFixed(2)},${(270.6 + 0.6 * i).toFixed(2)})" ref="${i}"/>`).join('')}`;
+  expect(parseColourTable(table)['1,1,1']).toBeUndefined();
+  const asked = vi.fn(async (url: string) => (url.includes('colormaps') ? new Response(table) : new Response(plain([20, 9, 9, 255]))));
+  vi.stubGlobal('fetch', asked);
+  const r = await viirsConnector.fetchTimeSeries({ lat: 23.75, lon: 90.25, variableId: 'lst_night' });
+  expect(r.points[0].raw).toBeCloseTo(270 + 12.3 - 273.15, 6);
+  expect(r.sourceLabel).toContain('VJ121C3');
+  expect(asked.mock.calls.some(([u]) => u.includes('VIIRS_NOAA20_L3_Land_Surface_Temp_Monthly_Night'))).toBe(true);
+
+  const failing = vi.fn(async () => new Response('', { status: 404 }));
+  vi.stubGlobal('fetch', failing);
+  const f = await viirsConnector.fetchTimeSeries({ lat: 10, lon: 10, variableId: 'lst_night' });
+  expect(f.points).toHaveLength(0);
+  expect(f.statusMessage).toContain('could not be downloaded');
+});
+
 it('says that water has no vegetation instead of showing other data', async () => {
   vi.stubGlobal('fetch', gibs(() => [0, 0, 0, 0]));
   const r = await viirsConnector.fetchTimeSeries({ lat: 0, lon: -120, variableId: 'evi' });

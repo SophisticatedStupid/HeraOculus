@@ -10,6 +10,7 @@ import xarray as xr
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.schemas import FirmsQueryRequest
 
 client = TestClient(app)
 
@@ -95,7 +96,7 @@ def test_firms_proxy_without_key_handles_gracefully():
             "south": 32.0,
             "east": -114.0,
             "north": 42.0,
-            "source": "VIIRS_SNPP_NRT",
+            "source": "VIIRS_NOAA20_NRT",
             "day_range": 5,
             "allow_eonet_fallback": True,
         },
@@ -105,3 +106,10 @@ def test_firms_proxy_without_key_handles_gracefully():
     assert "provenance" in body
     assert body["provenance"]["tier"] in {"satellite_observation", "synthetic_demo"}
     assert body["summary"]["total_detections"] >= 1
+
+
+def test_firms_offers_only_satellites_that_still_send_fires():
+    box = {"west": -125.0, "south": 32.0, "east": -114.0, "north": 42.0}
+    assert FirmsQueryRequest(**box).source == "VIIRS_NOAA20_NRT"
+    assert FirmsQueryRequest(**box, source="VIIRS_NOAA21_NRT").source == "VIIRS_NOAA21_NRT"
+    assert client.post("/api/v1/firms/fires", json={**box, "source": "VIIRS_SNPP_NRT"}).status_code == 422

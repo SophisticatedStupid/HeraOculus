@@ -120,9 +120,10 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
     return normals.length ? normals.reduce((a, b) => a + b, 0) / normals.length : 0;
   }, [points]);
   const onAxis = (value: number | undefined) => (value === undefined ? null : value + (showAnomaly ? 0 : trendOffset));
-  const trendStroke = stats.mkPValue < 0.05 ? tokens.gold400 : tokens.silver300;
-  const trendDash = stats.mkPValue < 0.05 ? [] : [6, 4];
-  const ciFill = stats.mkPValue < 0.05 ? 'rgba(212, 175, 55, 0.12)' : 'rgba(192, 192, 192, 0.12)';
+  const detected = !/^(Not|Marginally) /.test(stats.significanceLevel);
+  const trendStroke = detected ? tokens.gold400 : tokens.silver300;
+  const trendDash = detected ? [] : [6, 4];
+  const ciFill = detected ? 'rgba(212, 175, 55, 0.12)' : 'rgba(192, 192, 192, 0.12)';
 
   // Datasets preparation
   const datasets: any[] = [];

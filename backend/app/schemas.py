@@ -168,7 +168,8 @@ class FirmsQueryRequest(BaseModel):
     south: float = Field(default=32.0, ge=-90.0, le=90.0)
     east: float = Field(default=-114.0, ge=-180.0, le=180.0)
     north: float = Field(default=43.0, ge=-90.0, le=90.0)
-    source: Literal["VIIRS_SNPP_NRT", "VIIRS_NOAA20_NRT", "MODIS_NRT"] = "VIIRS_SNPP_NRT"
+    # Suomi NPP is left out: its fire data ended on 2 November 2026, and an empty answer would look like "no fires".
+    source: Literal["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT", "MODIS_NRT"] = "VIIRS_NOAA20_NRT"
     day_range: int = Field(default=5, ge=1, le=10)
     region_label: Optional[str] = "California & Western Sierra"
     allow_eonet_fallback: bool = True

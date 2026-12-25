@@ -23,8 +23,8 @@ const FIRE_BBOX_PRESETS: BboxPreset[] = [
 export const FirmsWildfirePanel: React.FC = () => {
   const [presetIdx, setPresetIdx] = useState(0);
   const [bbox, setBbox] = useState<BboxPreset>(FIRE_BBOX_PRESETS[0]);
-  const [source, setSource] = useState<'VIIRS_SNPP_NRT' | 'VIIRS_NOAA20_NRT' | 'MODIS_NRT'>(
-    'VIIRS_SNPP_NRT'
+  const [source, setSource] = useState<'VIIRS_NOAA20_NRT' | 'VIIRS_NOAA21_NRT' | 'MODIS_NRT'>(
+    'VIIRS_NOAA20_NRT'
   );
   const [dayRange, setDayRange] = useState(5);
   const [loading, setLoading] = useState(false);
@@ -90,9 +90,9 @@ export const FirmsWildfirePanel: React.FC = () => {
             onChange={(e) => setSource(e.target.value as typeof source)}
             className="w-full px-2.5 py-1.5 rounded-lg bg-ink-950 border border-ink-700 text-xs text-silver-100"
           >
-            <option value="VIIRS_SNPP_NRT">VIIRS S-NPP (375m)</option>
             <option value="VIIRS_NOAA20_NRT">VIIRS NOAA-20 (375m)</option>
-            <option value="MODIS_NRT">MODIS Terra/Aqua (1km)</option>
+            <option value="VIIRS_NOAA21_NRT">VIIRS NOAA-21 (375m)</option>
+            <option value="MODIS_NRT">MODIS Aqua (1km)</option>
           </select>
         </label>
 

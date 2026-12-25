@@ -930,6 +930,7 @@ const VARIABLE_CSV_KEYWORDS: Partial<Record<VariableId, string[]>> = {
   sea_level: ['raw_sea_level', 'sea_level', 'gmsl', 'sla', 'msl'],
   sst: ['raw_sst', 'sst', 'sea_surface_temp'],
   streamflow: ['raw_streamflow', 'streamflow', 'discharge', 'runoff', 'flow'],
+  lst_night: ['raw_lst_night', 'lst_night', 'night_lst'],
   evi: ['raw_evi', 'evi', 'enhanced_veg'],
 };
 

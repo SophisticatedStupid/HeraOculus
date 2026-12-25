@@ -2970,6 +2970,8 @@ def _modis_daily_granule_urls(
 
     import calendar
 
+    import datetime
+
 
 
     urls: list[tuple[str, str]] = []
@@ -2978,9 +2980,9 @@ def _modis_daily_granule_urls(
 
     for day in range(1, days_in_month + 1):
 
-        doy = f"{day:03d}"
+        doy = f"{datetime.date(year, month, day).timetuple().tm_yday:03d}"
 
-        date_str = f"{year:04d}{month:02d}{day:02d}"
+        date_str = f"{year:04d}{doy}"
 
         dir_url = f"{MODIS_BASE_URL}{year:04d}/{doy}/"
 
@@ -3650,7 +3652,7 @@ def fetch_lst_night_monthly(
 
             "MODIS/Terra Land Surface Temperature & Emissivity Daily (MOD11A1 "
 
-            "V061), 1 km sinusoidal grid, global, 2000â€“present. "
+            "V061), 1 km sinusoidal grid, global, 2000 to 1 December 2026. "
 
             "LST_Night_1km is stored as scaled integers (Kelvin = raw * 0.02, "
 
