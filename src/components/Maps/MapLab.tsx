@@ -8,6 +8,7 @@ import { Country, loadCountries } from '../../services/countries';
 import { RankedArea, rankAreas, TrendMap, trendMap, yearFrames, YearFrames, yearlyMeans } from '../../services/climate/maps';
 import { formatP } from '../../services/climate/trend';
 import { EARTH_VARIABLES } from '../../services/nasaData';
+import { banglaMap, banglaRanking } from '../../services/bangla';
 import { AnalysisRecord, fileName, saveFile } from '../../services/results';
 import type { EarthVariable } from '../../types/earthScience';
 import { SERIES } from '../../theme/chart';
@@ -51,6 +52,7 @@ function mapRecord(m: TrendMap, grid: CountryCells, area: Country, v: EarthVaria
       `${v.name} clearly rises in ${percent(m.rising)} of ${area.name}, clearly falls in ${percent(m.falling)}, and shows no clear trend in ${percent(m.unclear)} (${m.years[0]}-${m.years[1]}).`,
       `Average over the area: ${signed(mean)} ${v.unit} per decade; single cells go from ${signed(Math.min(...tested.map((c) => c.trend!.perDecade)))} to ${signed(Math.max(...tested.map((c) => c.trend!.perDecade)))}.`,
     ],
+    bangla: banglaMap(m, v.name, area.name),
     method: `Theil-Sen slope of the yearly means of each ${grid.gridLabel} cell, with a persistence-corrected Mann-Kendall test. A dot marks a cell that stays clear at a false discovery rate of 5% over all ${tested.length} cells.`,
     limits: ['Neighbouring cells are related, so a patch of dots is one piece of evidence and not many.', LIMIT],
     references: ['Wilks (2016), Bull. Amer. Meteor. Soc. 97, 2263-2273 (field significance).', TREND_REFERENCE, POWER_REFERENCE],
@@ -118,6 +120,7 @@ function rankRecord(rows: RankedArea[], grids: CountryCells[], v: EarthVariable)
         ? `${first.name} keeps the first place in at least 95% of simulations.`
         : `The first place is not certain: ${first.name} lands anywhere from ${first.rankRange[0]} to ${first.rankRange[1]} once the uncertainty of the trends is counted.`,
     ],
+    bangla: banglaRanking(rows, v.name, v.unit),
     method: 'Area-weighted means over each whole area, Theil-Sen trends of yearly means, persistence-corrected tests, Benjamini-Hochberg correction over all areas. Rank ranges come from 2,000 draws of each trend from its own uncertainty.',
     limits: ['Rank ranges treat areas as independent. Neighbours share weather, so their real ranks are a little more certain than shown.', LIMIT],
     references: [TREND_REFERENCE, 'Goldstein & Spiegelhalter (1996), J. R. Stat. Soc. A 159, 385-443 (uncertainty of rankings).', POWER_REFERENCE],

@@ -3,6 +3,7 @@ import { CycleId, CycleResult, CYCLES, linkToCycles, loadCycles, MAX_LAG, Season
 import { CompoundResult, hotDryMonths } from '../../services/climate/compound';
 import { DailySeries, toMonthly } from '../../services/climate/daily';
 import { formatP } from '../../services/climate/trend';
+import { banglaCompound, banglaCycles } from '../../services/bangla';
 import type { AnalysisRecord } from '../../services/results';
 import { DIVERGING, diverging, SERIES } from '../../theme/chart';
 import { Choice, Controls, Intro, RunButton } from '../ui/controls';
@@ -34,6 +35,7 @@ function cycleRecord(data: DailySeries, { target, result: r, cyclesFrom }: Cycle
           `${clear.length} of ${r.links.length} combinations of cycle and lag remain clear after correcting for trying all of them.`,
         ]
       : [`No clear link was found among ${r.links.length} combinations of cycle and lag. The best one (${CYCLES[best.cycle].name}, ${best.lag} months) could easily be luck: corrected p = ${formatP(best.pAdjusted)}.`],
+    bangla: banglaCycles(name, r, CYCLES[best.cycle].name),
     method:
       `Three-month mean for ${season} in each year against the three-month mean of each cycle 0 to ${MAX_LAG} months earlier. Both are detrended first, so shared warming does not count as a link. ` +
       'Pearson correlation; the p-value uses the number of independent years left after persistence (Bretherton et al. 1999); Benjamini-Hochberg correction over every cycle and lag.',
@@ -118,11 +120,13 @@ function compoundRecord(data: DailySeries, r: CompoundResult, place: PanelProps[
         ? `Change: ${signed(t.perDecade)} months a year per decade (95% range ${signed(t.range[0])} to ${signed(t.range[1])}, p ${t.p < 0.001 ? '' : '= '}${formatP(t.p)}).`
         : 'Too few years for a trend.',
     ],
+    bangla: banglaCompound(r),
     method:
       `A month is hot when its mean daily maximum is among the highest ${r.percent}% for that calendar month, and dry when its rain is among the lowest ${r.percent}%. ` +
       'The ratio compares months that are both with the number expected if heat and dryness were unrelated (Zscheischler & Seneviratne 2017); it uses detrended data and resamples whole years 1,000 times.',
     limits: ['Counts per year are small, so their trend is uncertain. Warming alone raises the count, because more months become hot.', DAILY_LIMIT],
     references: ['Zscheischler & Seneviratne (2017), Science Advances 3, e1700263.', TREND_REFERENCE, dataReference(place)],
+    checks: t ? [{ column: 'Hot_and_dry_months', method: 'yearly', perDecade: t.perDecade, low: t.range[0], high: t.range[1], p: t.p }] : undefined,
     table: { columns: ['Year', 'Hot_and_dry_months'], rows: r.years.map((y, i) => [y, r.perYear[i]]) },
     ...sourceOf(data),
   };

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { etccdi, EtccdiResult, findSpells, IndexRow, SpellOptions, SpellResult } from '../../services/climate/extremes';
 import { formatP } from '../../services/climate/trend';
 import type { DailySeries } from '../../services/climate/daily';
+import { banglaExtremes, banglaSpells } from '../../services/bangla';
 import type { AnalysisRecord } from '../../services/results';
 import { DIVERGING, SERIES } from '../../theme/chart';
 import { Choice, Controls, Intro, RunButton } from '../ui/controls';
@@ -16,10 +17,16 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const sentence = (r: IndexRow) =>
   `${r.name}: ${signed(r.trend!.perDecade)} ${r.unit} per decade (95% range ${signed(r.trend!.range[0])} to ${signed(r.trend!.range[1])}, corrected p ${r.trend!.pAdjusted < 0.001 ? '' : '= '}${formatP(r.trend!.pAdjusted)}).`;
 
+const columnOf = (r: IndexRow) => `${r.id} (${r.unit})`;
+
 const yearlyTable = (years: number[], rows: IndexRow[]): AnalysisRecord['table'] => ({
-  columns: ['Year', ...rows.map((r) => `${r.id} (${r.unit})`)],
-  rows: years.map((y, i) => [y, ...rows.map((r) => (isFinite(r.values[i]) ? +r.values[i].toFixed(3) : null))]),
+  columns: ['Year', ...rows.map(columnOf)],
+  // Enough digits for the exported notebook to find the same ties and slopes.
+  rows: years.map((y, i) => [y, ...rows.map((r) => (isFinite(r.values[i]) ? +r.values[i].toPrecision(9) : null))]),
 });
+
+const yearlyChecks = (rows: IndexRow[]): AnalysisRecord['checks'] =>
+  rows.flatMap((r) => (r.trend ? [{ column: columnOf(r), method: 'yearly' as const, perDecade: r.trend.perDecade, low: r.trend.range[0], high: r.trend.range[1], p: r.trend.p }] : []));
 
 function spellRecord(data: DailySeries, r: SpellResult, place: PanelProps['place']): AnalysisRecord {
   const { kind, base, percentile, minDays, seasonOnly } = r.options;
@@ -35,12 +42,14 @@ function spellRecord(data: DailySeries, r: SpellResult, place: PanelProps['place
       ...(worst ? [`The strongest ran from ${worst.start} to ${worst.end} (${worst.days} days), with a ${kind === 'heat' ? 'highest maximum' : 'lowest minimum'} of ${worst.peak.toFixed(1)} °C.`] : []),
       ...(clear.length ? clear.map(sentence) : ['None of the four yearly measures has a clear trend after correction.']),
     ],
+    bangla: banglaSpells(r, data.dates[0].slice(0, 4)),
     method:
       `A ${name} is ${minDays} or more days in a row with the daily ${kind === 'heat' ? 'maximum above' : 'minimum below'} the ${kind === 'heat' ? percentile : 100 - percentile}th percentile of that time of year ` +
       `(15-day window, ${base[0]}-${base[1]})${seasonOnly ? `, counted from ${MONTHS[r.months[0] - 1]} to ${MONTHS[r.months[4] - 1]}, the ${kind === 'heat' ? 'warmest' : 'coldest'} five months here` : ', counted all year'}. ` +
       'A spell belongs to the year in which it starts.',
     limits: [DAILY_LIMIT, 'This is a definition by rarity, not by danger to health: humidity and warm nights matter too. National weather services use their own thresholds.'],
     references: ['Perkins & Alexander (2013), J. Climate 26, 4500-4517.', TREND_REFERENCE, dataReference(place)],
+    checks: yearlyChecks(r.rows),
     table: yearlyTable(r.years, r.rows),
     ...sourceOf(data),
   };
@@ -123,11 +132,13 @@ function etccdiRecord(data: DailySeries, r: EtccdiResult, place: PanelProps['pla
       `${clear.length} of ${r.rows.filter((x) => x.trend).length} indices have a clear trend over ${r.years[0]}-${r.years[r.years.length - 1]}, after correcting for testing all of them.`,
       ...clear.slice(0, 8).map(sentence),
     ],
+    bangla: banglaExtremes(r.rows, r.years[0], r.years[r.years.length - 1]),
     method:
       `The 27 indices of the Expert Team on Climate Change Detection and Indices, per calendar year, reference period ${r.base[0]}-${r.base[1]}. ` +
       'Percentile thresholds use a 5-day window; inside the reference period each year is compared with the other years only (Zhang et al. 2005), so no false jump appears where the period ends.',
     limits: [DAILY_LIMIT, 'Counts such as frost days stay at zero in warm places and then have no trend.'],
     references: ['Zhang et al. (2011), WIREs Climate Change 2, 851-870.', 'Zhang et al. (2005), J. Climate 18, 1641-1651.', TREND_REFERENCE, dataReference(place)],
+    checks: yearlyChecks(r.rows),
     table: yearlyTable(r.years, r.rows),
     ...sourceOf(data),
   };

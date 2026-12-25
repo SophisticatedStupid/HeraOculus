@@ -7,7 +7,10 @@ import { GeeScriptModal } from './components/GeeScriptModal';
 import { useExplorer } from './hooks/useExplorer';
 import { EARTH_VARIABLES } from './services/nasaData';
 import type { Phase2SeriesHandoff } from './services/phase2Api';
-import { decodeView } from './services/viewLink';
+import { storeRecord } from './services/results';
+import { trendRecord } from './services/trendRecord';
+import { decodeView, ViewState } from './services/viewLink';
+import { hasSeenTour, markTourSeen, Tour } from './components/Tour';
 
 const DetectiveMode = React.lazy(() => import('./components/DetectiveMode').then((m) => ({ default: m.DetectiveMode })));
 const RegionalContrastView = React.lazy(() => import('./components/RegionalContrastView').then((m) => ({ default: m.RegionalContrastView })));
@@ -20,6 +23,8 @@ const ImagerySearchPanel = React.lazy(() => import('./components/ImagerySearchPa
 
 const ClimateLab = React.lazy(() => import('./components/ClimateLab/ClimateLab'));
 const MapLab = React.lazy(() => import('./components/Maps/MapLab'));
+const AskPanel = React.lazy(() => import('./components/Share/AskPanel'));
+const SharePanel = React.lazy(() => import('./components/Share/SharePanel'));
 const DataCheck = React.lazy(() => import('./components/Evidence/DataCheck'));
 
 const linkedView = () => decodeView(window.location.hash, APP_MODES, EARTH_VARIABLES.map((v) => v.id));
@@ -33,6 +38,35 @@ export const App: React.FC = () => {
   const [handoff, setHandoff] = useState<Phase2SeriesHandoff | null>(null);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isGeeOpen, setIsGeeOpen] = useState(false);
+  const [isTouring, setIsTouring] = useState(false);
+  const [offerTour, setOfferTour] = useState(() => !initial && !hasSeenTour());
+  const endTourOffer = () => {
+    markTourSeen();
+    setOfferTour(false);
+  };
+  const startTour = () => {
+    endTourOffer();
+    setIsTouring(true);
+  };
+
+  // The trend on screen is a result like any other: reports, projects and questions use it.
+  useEffect(() => {
+    const record = explorer.isLoading ? null : trendRecord(region, variable, points, stats);
+    if (record) storeRecord(record);
+  }, [explorer.isLoading, points, stats]);
+
+  // What a link or a saved project brings back. From Ask and Share that is the explorer behind them.
+  const view: ViewState = {
+    mode: mode === 'ask' || mode === 'share' ? 'explorer' : mode,
+    variable: variable.id,
+    place: region.country ? { kind: 'area', id: region.country.id, name: region.name } : { kind: 'pixel', lat: region.coordinates[0], lon: region.coordinates[1], name: region.name },
+    tab: mode === 'climate' || mode === 'maps' || mode === 'evidence' ? tab : undefined,
+  };
+  const goTo = (next: { mode: AppMode; tab?: string }) => {
+    setTab(next.tab);
+    setMode(next.mode);
+    window.scrollTo({ top: 0 });
+  };
 
   // After an upload, open the explorer at the first thing worth looking at.
   const variableSectionRef = useRef<HTMLElement | null>(null);
@@ -68,9 +102,17 @@ export const App: React.FC = () => {
         dataFeedSource={feedSource}
         selectedRegionName={region.name}
         isLoadingFeed={explorer.isLoading}
+        onStartTour={startTour}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 p-4 sm:p-6 lg:p-8">
+        {offerTour && (
+          <p className="flex flex-wrap items-center gap-3 rounded-2xl border border-gold-400/40 bg-ink-900 p-4 text-sm text-silver-100">
+            <span className="flex-1 basis-60">New here? A short tour shows the way from a place on the map to a finished report.</span>
+            <button type="button" onClick={startTour} className="rounded-lg bg-gold-400 px-3 py-1.5 font-semibold text-ink-950">Start the tour</button>
+            <button type="button" onClick={endTourOffer} className="rounded-lg px-2 py-1.5 text-silver-300 hover:text-silver-100">No, thanks</button>
+          </p>
+        )}
         <Suspense fallback={<div className="flex items-center justify-center p-16 text-sm text-silver-500">Loading...</div>}>
           {mode === 'explorer' && (
             <ExplorerView
@@ -98,6 +140,19 @@ export const App: React.FC = () => {
           {mode === 'climate' && <ClimateLab explorer={explorer} tab={tab} onTab={setTab} />}
           {mode === 'maps' && <MapLab explorer={explorer} tab={tab} onTab={setTab} />}
           {mode === 'evidence' && <DataCheck explorer={explorer} tab={tab} onTab={setTab} />}
+          {mode === 'ask' && <AskPanel onOpen={goTo} />}
+          {mode === 'share' && (
+            <SharePanel
+              explorer={explorer}
+              view={view}
+              onOpenView={(v) => {
+                void explorer.openView(v);
+                goTo(v);
+              }}
+              tab={tab}
+              onTab={setTab}
+            />
+          )}
           {mode === 'detective' && <DetectiveMode />}
           {mode === 'contrast' && <RegionalContrastView />}
           {mode === 'encyclopedia' && <VariableEncyclopedia />}
@@ -150,6 +205,7 @@ export const App: React.FC = () => {
         startDate={years ? `${years[1]}-01-01` : ''}
         endDate={years ? `${years[2]}-12-31` : ''}
       />
+      {isTouring && <Tour onMode={setMode} onClose={() => setIsTouring(false)} />}
       <AppFooter onExport={() => setIsExportOpen(true)} />
     </div>
   );

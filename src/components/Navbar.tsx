@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  CircleHelp,
+  FolderKanban,
+  MessageCircleQuestion,
   CloudSun,
   Globe2,
   ShieldCheck,
@@ -22,7 +25,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export const APP_MODES = ['explorer', 'climate', 'maps', 'evidence', 'detective', 'contrast', 'encyclopedia', 'upload', 'lab', 'phase2', 'interpolation', 'imagery'] as const;
+export const APP_MODES = ['explorer', 'climate', 'maps', 'evidence', 'ask', 'share', 'detective', 'contrast', 'encyclopedia', 'upload', 'lab', 'phase2', 'interpolation', 'imagery'] as const;
 export type AppMode = (typeof APP_MODES)[number];
 export type DataFeedSource = 'live' | 'calibrated' | 'csv' | 'satellite' | 'reanalysis';
 
@@ -74,6 +77,7 @@ interface NavbarProps {
   dataFeedSource: DataFeedSource;
   selectedRegionName: string;
   isLoadingFeed?: boolean;
+  onStartTour: () => void;
 }
 
 const navItems: { mode: AppMode; label: string; Icon: LucideIcon }[] = [
@@ -81,6 +85,8 @@ const navItems: { mode: AppMode; label: string; Icon: LucideIcon }[] = [
   { mode: 'climate', label: 'Climate lab', Icon: CloudSun },
   { mode: 'maps', label: 'Maps and ranking', Icon: MapIcon },
   { mode: 'evidence', label: 'Data check', Icon: ShieldCheck },
+  { mode: 'ask', label: 'Ask', Icon: MessageCircleQuestion },
+  { mode: 'share', label: 'Report and projects', Icon: FolderKanban },
   { mode: 'detective', label: 'Data detective', Icon: Search },
   { mode: 'contrast', label: 'Opposite trends lab', Icon: GitCompare },
   { mode: 'encyclopedia', label: 'Encyclopedia', Icon: BookOpen },
@@ -114,6 +120,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   dataFeedSource,
   selectedRegionName,
   isLoadingFeed = false,
+  onStartTour,
 }) => {
   const feedMeta = DATA_FEED_META[dataFeedSource];
   const FeedIcon = feedMeta.icon;
@@ -185,6 +192,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <button
             type="button"
+            onClick={onStartTour}
+            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-silver-100 border border-ink-700 hover:bg-ink-800 transition-colors"
+          >
+            <CircleHelp className="w-3.5 h-3.5 text-gold-400" aria-hidden />
+            <span>Tour</span>
+          </button>
+          <button
+            type="button"
             onClick={onOpenExport}
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-silver-100 border border-ink-700 hover:bg-ink-800 transition-colors"
             title={`Export dossier for ${selectedRegionName}`}
@@ -215,6 +230,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               key={mode}
               type="button"
+              data-tour={`nav-${mode}`}
               onClick={() => handleSelect(mode)}
               className={`relative flex items-center space-x-2 px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 active ? 'text-gold-400' : 'text-silver-500 hover:text-silver-100'
@@ -272,6 +288,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </>
               )}
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                onStartTour();
+                setDrawerOpen(false);
+              }}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-silver-100 border border-ink-700 hover:bg-ink-800"
+            >
+              <CircleHelp className="w-3.5 h-3.5 text-gold-400" aria-hidden />
+              <span>Tour</span>
+            </button>
             <button
               type="button"
               onClick={() => {

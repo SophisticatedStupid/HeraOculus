@@ -6,7 +6,7 @@ import { tokens } from '../../theme/tokens';
 const show = (v: string | number | null) => (v === null ? '' : typeof v === 'number' ? (Number.isFinite(v) ? String(+v.toPrecision(6)) : '') : v);
 
 /** Copies of the charts on the dark background they were drawn for. */
-function captureCharts(root: HTMLElement): string[] {
+export function captureCharts(root: HTMLElement): string[] {
   return [...root.querySelectorAll('canvas')].flatMap((source) => {
     if (source.width === 0 || source.height === 0) return [];
     const copy = document.createElement('canvas');

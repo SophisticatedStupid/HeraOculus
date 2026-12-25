@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { analyzeDrought, droughtClass, DroughtIndex, DroughtResult } from '../../services/climate/drought';
 import type { DailySeries } from '../../services/climate/daily';
+import { banglaDrought } from '../../services/bangla';
 import type { AnalysisRecord } from '../../services/results';
 import { DIVERGING } from '../../theme/chart';
 import { Choice, Controls, Intro, RunButton } from '../ui/controls';
@@ -24,6 +25,7 @@ function toRecord(data: DailySeries, r: DroughtResult, place: PanelProps['place'
       `${r.events.length} droughts since ${r.months[0]} reached -1 or lower.`,
       ...(worst ? [`The most severe lasted ${worst.months} months, ${worst.start} to ${worst.end}${worst.ended ? '' : ' (not over yet)'}, and reached ${worst.peak.toFixed(2)}.`] : []),
     ],
+    bangla: banglaDrought(r),
     method:
       (r.index === 'spi'
         ? 'Standardized Precipitation Index: rain summed over the chosen months, fitted with a gamma distribution for each calendar month, zeros included as in Stagge et al. (2015). '

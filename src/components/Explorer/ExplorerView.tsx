@@ -1,8 +1,11 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ArrowRight, BookOpen, Code2, Compass, Cpu, Database, Satellite, Sparkles } from 'lucide-react';
 import type { Explorer } from '../../hooks/useExplorer';
 import { hasGeeSupport } from '../../services/gee/datasetMap';
 import { HOTSPOT_REGIONS } from '../../services/nasaData';
+import { storeRecord } from '../../services/results';
+import { trendRecord } from '../../services/trendRecord';
+import { captureCharts } from '../ui/ResultCard';
 import { AreaSelector } from '../AreaSelector';
 import { EarthMap } from '../EarthMap';
 import { PlainEnglishSummary } from '../PlainEnglishSummary';
@@ -32,6 +35,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 }) => {
   const { region, variable, points, stats } = explorer;
   const section3Ref = useRef<HTMLElement | null>(null);
+  // Adds the chart to the filed result, once it has drawn.
+  useEffect(() => {
+    const record = explorer.isLoading ? null : trendRecord(region, variable, points, stats);
+    if (!record) return;
+    const timer = setTimeout(() => section3Ref.current && storeRecord(record, captureCharts(section3Ref.current)), 1500);
+    return () => clearTimeout(timer);
+  }, [explorer.isLoading, points, stats]);
   return (
     <div className="space-y-8">
 
@@ -81,7 +91,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       <DataStateBanner explorer={explorer} />
 
           {/* Section 2: Earth Science Variable Selector */}
-      <section ref={section2Ref} className="space-y-3 scroll-mt-24">
+      <section ref={section2Ref} data-tour="variable" className="space-y-3 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-silver-100 flex items-center space-x-2">
@@ -120,7 +130,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
       <div className="lg:col-span-2">
       {/* Section 1: Global Interactive Map */}
-        <section ref={section1Ref} className="space-y-3 scroll-mt-24">
+        <section ref={section1Ref} data-tour="place" className="space-y-3 scroll-mt-24">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-semibold text-silver-100 flex items-center space-x-2">
@@ -156,7 +166,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
       {/* Section 3 & 4: Time series + stats */}
       <div className="lg:col-span-3 space-y-6">
         {/* Section 3: Time Series Visualization */}
-        <section ref={section3Ref} className="space-y-3 scroll-mt-24">
+        <section ref={section3Ref} data-tour="result" className="space-y-3 scroll-mt-24">
           <div>
             <h2 className="text-lg font-semibold text-silver-100 flex items-center space-x-2">
               <Database className="w-5 h-5 text-gold-400" aria-hidden />

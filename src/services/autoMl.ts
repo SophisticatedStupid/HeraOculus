@@ -2,6 +2,7 @@
 import type { JobContext } from '../hooks/useJob';
 import type { ParsedTable } from './csvTable';
 import { phase2Api } from './phase2Api';
+import { banglaModel } from './bangla';
 import type { AnalysisRecord } from './results';
 import type { AutoMlRequest, AutoMlResponse, MlPrediction } from './phase2Api';
 
@@ -112,6 +113,7 @@ export function mlRecord(r: AutoMlResponse, sourceName: string): AnalysisRecord 
       `Its 90% prediction ranges held for ${pct(r.ranges.held_pct)} of the test rows.`,
       ...(r.importance[0] ? [`It relies most on ${r.importance[0].feature}.`] : []),
     ],
+    bangla: banglaModel(r),
     method: `${r.split_description} ${r.n_train} rows for training and ${r.n_test} for the test. ${r.models.filter((m) => m.kind === 'model').length} models were compared by cross-validation inside the training rows; only the winner was tested, once. Prediction ranges: split conformal prediction. Random seed ${r.seed}.`,
     limits: [...r.cautions, ...(r.trust.test_outside_pct >= 0.5 ? [`${pct(r.trust.test_outside_pct)} of the test rows are unlike the training data; the model should not be trusted in such conditions.`] : []), 'What a model relies on helps prediction. It is not proof of a cause.'],
     references: ['Pedregosa et al. (2011), J. Mach. Learn. Res. 12, 2825-2830 (scikit-learn).', 'Lei et al. (2018), J. Am. Stat. Assoc. 113, 1094-1111 (conformal prediction).', 'Meyer & Pebesma (2021), Methods Ecol. Evol. 12, 1620-1633 (area of applicability).'],

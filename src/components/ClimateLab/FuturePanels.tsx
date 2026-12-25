@@ -5,6 +5,7 @@ import { DailySeries, fetchDaily } from '../../services/climate/daily';
 import { completeYears } from '../../services/climate/extremes';
 import { loadBundled } from '../../services/areas';
 import { useJob } from '../../hooks/useJob';
+import { banglaAttribution, banglaProjections } from '../../services/bangla';
 import type { AnalysisRecord } from '../../services/results';
 import { SERIES } from '../../theme/chart';
 import { Choice, Controls, Intro, NumberBox, RunButton } from '../ui/controls';
@@ -30,6 +31,7 @@ function projectionRecord(r: ProjectionResult, place: PanelProps['place'], seaso
         p ? `; rain ${signed(p.median, 0)}% (likely ${signed(p.likely[0], 0)}% to ${signed(p.likely[1], 0)}%; ${Math.round(p.agreement * 100)}% of models agree on the direction)` : '; rain is too little in this season for percentages'
       }.`;
     }),
+    bangla: banglaProjections(r, season),
     method:
       `Change of 20-year means from the ${period(r.meta.baseline)} mean, model by model, so a model's own bias cancels. ${r.usedModels.length} CMIP6 models, one per research centre, one run each, averaged to 2.5° cells (${r.cellCount} used here). ` +
       `"Likely" is the 17% to 83% range of the models. Models: ${r.usedModels.join(', ')}.` +
@@ -133,6 +135,7 @@ function attributionRecord({ data, global, result: r }: AttributionValue, place:
         : `No clear change in likelihood compared with a world ${r.difference.toFixed(1)} °C cooler: ${times(r.ratio.value)} times (95% range ${times(r.ratio.range[0])} to ${times(r.ratio.range[1])}), a range that includes 1 (no change).`,
       `An equally rare event is now ${signed(r.intensity.value, 1)} ${change} different (95% range ${signed(r.intensity.range[0], 1)} to ${signed(r.intensity.range[1], 1)} ${change}).`,
     ],
+    bangla: banglaAttribution(r),
     method:
       `Yearly values follow a generalized extreme value distribution whose ${model === 'shift' ? 'location shifts' : 'location and scale grow together'} with the 4-year mean of global temperature, fitted by maximum likelihood with a weak prior on the shape (SD 0.2). ` +
       `The range comes from ${400} bootstrap samples of years. ${r.years.length} years, ${r.years[0]}-${r.years[r.years.length - 1]}.`,

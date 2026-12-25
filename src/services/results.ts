@@ -5,6 +5,17 @@
  */
 export type Cell = string | number | null;
 
+/** One trend that the exported notebook recomputes from the table. */
+export interface TrendCheck {
+  column: string;
+  method: 'monthly' | 'yearly';
+  perDecade: number;
+  low: number;
+  high: number;
+  /** Before any correction for testing many things. */
+  p: number;
+}
+
 export interface AnalysisRecord {
   /** Stable name of the kind of analysis, e.g. "drought". A new run of the same kind and place replaces the old one. */
   kind: string;
@@ -14,11 +25,14 @@ export interface AnalysisRecord {
   warning?: string;
   /** Plain statements with their numbers and ranges. */
   findings: string[];
+  /** The main findings in Bangla, written from the same numbers. */
+  bangla?: string[];
   method: string;
   /** What the result cannot tell. */
   limits: string[];
   references: string[];
   table: { columns: string[]; rows: Cell[][] };
+  checks?: TrendCheck[];
   source: string;
   dataVersion?: string;
   downloadedAt?: string;

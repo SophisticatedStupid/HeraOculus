@@ -5,6 +5,7 @@ import { DAILY_DATASETS, DailyDataset, DailySeries, fetchDaily } from '../../ser
 import { Agreement, compareDatasets, fetchDatasets, Verdict } from '../../services/climate/datasets';
 import { compareWithGrid, Comparison, Element, ELEMENTS, fetchStation, nearestStations, Station } from '../../services/climate/stations';
 import { formatP, YearlyTrend } from '../../services/climate/trend';
+import { banglaAgreement, banglaStation } from '../../services/bangla';
 import type { AnalysisRecord } from '../../services/results';
 import { SERIES } from '../../theme/chart';
 import { ERA5_REFERENCE, Place, placeOf, POWER_REFERENCE, signed, TREND_REFERENCE, useResetOnPlace } from '../ClimateLab/shared';
@@ -58,6 +59,7 @@ function comparisonRecord(c: Comparison, data: DailySeries, station: Station, da
       `The gridded data are ${Math.abs(c.bias.value).toFixed(2)} ${unit} ${c.bias.value >= 0 ? 'higher' : 'lower'} on average (95% range of the difference ${signed(c.bias.range[0])} to ${signed(c.bias.range[1])}). Typical monthly error: ${c.meanAbsoluteError.toFixed(2)} ${unit}.`,
       `Month-to-month changes: correlation ${c.correlation.toFixed(2)} after removing the seasons, over ${c.months.length} months.`,
     ],
+    bangla: banglaStation(c),
     method:
       'Monthly means over the days that both records have. Yearly values are means of at least 8 monthly anomalies. The trend and jump of the difference cancel out the weather that both share, so they are the most sensitive test for a fault in either record.',
     limits: [
@@ -140,13 +142,15 @@ function agreementRecord(a: Agreement, failed: string[], element: Element, place
       ...(a.weakest ? [`Weakest link: ${a.weakest.pair.join(' and ')} have a correlation of ${a.weakest.r.toFixed(2)} between their yearly values.`] : []),
       ...(a.excluded.length ? [`Left out: ${a.excluded.join('; ')}.`] : []),
     ],
+    bangla: banglaAgreement(a, unit),
     method: `Yearly means of monthly anomalies over the years that all datasets cover (${a.years[0]}-${a.years[a.years.length - 1]}), with the same trend test for each. "Overlap" means that one value lies inside every 95% range.`,
     limits: [
       'The datasets are not fully independent: reanalyses use many of the same satellites and stations, and satellite rain is adjusted to rain gauges.',
       ...(place.area ? ['This compares the data at one point of the area.'] : []),
     ],
     references: [POWER_REFERENCE, ERA5_REFERENCE, ...(element === 'rain' ? ['GPM IMERG: Huffman et al. (2023), NASA GES DISC, doi:10.5067/GPM/IMERG/3B-MONTH/07.'] : []), GHCN_REFERENCE, TREND_REFERENCE],
-    table: { columns: ['Year', ...a.rows.map((r) => r.name)], rows: a.years.map((y, i) => [y, ...a.rows.map((r) => (isFinite(r.values[i]) ? +r.values[i].toFixed(3) : null))]) },
+    checks: a.rows.flatMap((r) => (r.trend ? [{ column: r.name, method: 'yearly' as const, perDecade: r.trend.perDecade, low: r.trend.range[0], high: r.trend.range[1], p: r.trend.p }] : [])),
+    table: { columns: ['Year', ...a.rows.map((r) => r.name)], rows: a.years.map((y, i) => [y, ...a.rows.map((r) => (isFinite(r.values[i]) ? +r.values[i].toPrecision(9) : null))]) },
     source: a.rows.map((r) => r.name).join(', '),
     dataVersion: a.rows.map((r) => r.version).join('; '),
     downloadedAt: a.rows.map((r) => r.downloadedAt).sort()[0],
