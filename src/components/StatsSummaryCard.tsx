@@ -15,6 +15,7 @@ import {
   CopyIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { rateDigits } from '../services/statistics';
 import { SignificanceBadge } from './SignificanceBadge';
 import { IrisGauge } from './IrisGauge';
 
@@ -39,6 +40,7 @@ const PROVENANCE_COLORS: Record<ProvenanceTier, string> = {
 };
 
 export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => {
+  const digits = rateDigits(stats.slopePerDecade);
   const getDirectionIcon = () => {
     if (stats.direction === 'Increasing') {
       return <TrendingUp className="w-5 h-5 text-gold-400" />;
@@ -78,13 +80,13 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
                 className={`text-2xl sm:text-3xl font-semibold tabular-nums tracking-tight ${getDirectionColor()}`}
               >
                 {stats.slopePerDecade > 0 ? '+' : ''}
-                {stats.slopePerDecade.toFixed(2)}
+                {stats.slopePerDecade.toFixed(digits)}
               </span>
               <span className="text-xs text-silver-500 font-medium">{stats.unit}/decade</span>
             </div>
             <p className="text-xs text-silver-500 tabular-nums mt-0.5">
               {stats.slopeRangePerDecade
-                ? `95% range: ${stats.slopeRangePerDecade.map((v) => (v > 0 ? '+' : '') + v.toFixed(2)).join(' to ')}`
+                ? `95% range: ${stats.slopeRangePerDecade.map((v) => (v > 0 ? '+' : '') + v.toFixed(digits)).join(' to ')}`
                 : `Annual: ${stats.slopePerYear.toFixed(3)} ${stats.unit}/yr`}
             </p>
           </div>
@@ -93,7 +95,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
             <span className="text-silver-500">Theil–Sen slope</span>
             <span className="tabular-nums text-gold-400 font-semibold">
               {stats.sensSlopePerDecade > 0 ? '+' : ''}
-              {stats.sensSlopePerDecade.toFixed(2)} {stats.unit}/dec
+              {stats.sensSlopePerDecade.toFixed(digits)} {stats.unit}/dec
             </span>
           </div>
         </div>
@@ -111,7 +113,7 @@ export const StatsSummaryCard: React.FC<StatsSummaryCardProps> = ({ stats }) => 
             <div className="flex items-baseline space-x-1.5">
               <span className="text-2xl sm:text-3xl font-semibold tabular-nums text-silver-100 tracking-tight">
                 {stats.totalChange > 0 ? '+' : ''}
-                {stats.totalChange.toFixed(2)}
+                {stats.totalChange.toFixed(digits)}
               </span>
               <span className="text-xs text-silver-500 font-medium">{stats.unit}</span>
             </div>

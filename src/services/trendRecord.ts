@@ -2,6 +2,7 @@
 import { EarthVariable, HotspotRegion, PROVENANCE_META, TimeSeriesPoint, TrendAnalysisResult } from '../types/earthScience';
 import { banglaTrend } from './bangla';
 import type { AnalysisRecord } from './results';
+import { rateDigits } from './statistics';
 
 /** Null while there is nothing real to file: synthetic demonstration data never enter a report. */
 export function trendRecord(region: HotspotRegion, variable: EarthVariable, points: TimeSeriesPoint[], stats: TrendAnalysisResult): AnalysisRecord | null {
@@ -9,7 +10,8 @@ export function trendRecord(region: HotspotRegion, variable: EarthVariable, poin
   const [low, high] = stats.slopeRangePerDecade;
   const { unit } = variable;
   const column = `${variable.name} (${unit})`;
-  const signed = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`;
+  const digits = rateDigits(stats.slopePerDecade);
+  const signed = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(digits)}`;
   const p = stats.mkPValue;
   const measured = points.filter((x) => x.raw !== null);
   const [start, end] = [measured[0].date.slice(0, 7), measured[measured.length - 1].date.slice(0, 7)];
@@ -19,7 +21,7 @@ export function trendRecord(region: HotspotRegion, variable: EarthVariable, poin
     place: region.name,
     findings: [
       p < 0.05
-        ? `${variable.name} ${stats.slopePerDecade > 0 ? 'rises' : 'falls'} by ${Math.abs(stats.slopePerDecade).toFixed(2)} ${unit} per decade.`
+        ? `${variable.name} ${stats.slopePerDecade > 0 ? 'rises' : 'falls'} by ${Math.abs(stats.slopePerDecade).toFixed(rateDigits(stats.slopePerDecade))} ${unit} per decade.`
         : `${variable.name} shows no clear trend.`,
       `Best estimate: ${signed(stats.slopePerDecade)} ${unit} per decade, 95% range ${signed(low)} to ${signed(high)}, p ${p < 0.001 ? '< 0.001' : `= ${p.toFixed(3)}`}, ${start} to ${end}.`,
     ],

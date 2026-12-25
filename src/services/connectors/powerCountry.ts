@@ -6,6 +6,7 @@
  */
 import type { ConnectorFetchResult, VariableId } from './types';
 import { POWER_PARAM_MAP } from './powerConnector';
+import { fetchNdviCells } from './ndviGrid';
 import { fromPowerUnits, isImerg, powerFirstYear, powerTimeStandard } from './powerUnits';
 import { processTimeSeries } from '../statistics';
 import { downloadJson, powerVersion } from '../downloads';
@@ -49,7 +50,24 @@ export interface CountryCells {
   lonStep: number;
   dataVersion: string;
   downloadedAt: string;
+  about: {
+    /** For the corner of a map. */
+    short: string;
+    source: string;
+    limit: string;
+    reference: string;
+  };
 }
+
+const POWER_ABOUT = {
+  short: 'NASA POWER.',
+  source: 'NASA POWER monthly regional data (MERRA-2 reanalysis; satellite rain: GPM IMERG)',
+  limit: 'Reanalysis can jump when its satellites or rain gauges change. Check striking trends against stations in "Data check".',
+  reference: 'NASA POWER Project, NASA Langley Research Center, https://power.larc.nasa.gov (MERRA-2: Gelaro et al. 2017, J. Climate 30, 5419-5454).',
+};
+
+/** Variables that can be averaged over an area or mapped cell by cell. */
+export const hasGrid = (id: VariableId) => id === 'ndvi' || Boolean(POWER_PARAM_MAP[id]);
 
 const cache = new Map<string, CountryCells>();
 const CACHE_LIMIT = 12;
@@ -124,6 +142,7 @@ export async function fetchCountryCells(
   variableId: VariableId,
   options: CountryMeanOptions = {}
 ): Promise<CountryCells> {
+  if (variableId === 'ndvi') return fetchNdviCells(country, options.startYear, options.endYear, options.signal);
   const parameter = POWER_PARAM_MAP[variableId];
   if (!parameter) throw new Error('NASA POWER has no gridded data for this variable. Choose another one.');
   const startYear = powerFirstYear(parameter, options.startYear ?? 1995);
@@ -210,6 +229,7 @@ export async function fetchCountryCells(
     lonStep,
     dataVersion,
     downloadedAt,
+    about: POWER_ABOUT,
   };
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   cache.set(cacheKey, result);
@@ -222,7 +242,7 @@ export function meanOfCells(grid: CountryCells): { date: string; value: number |
   for (const cell of grid.cells) {
     grid.dates.forEach((date, i) => mean.add(cell.weight, date, isFinite(cell.values[i]) ? cell.values[i] : null));
   }
-  return mean.result(grid.totalWeight).map((m) => ({ ...m, value: m.value === null ? null : +m.value.toFixed(3) }));
+  return mean.result(grid.totalWeight).map((m) => ({ ...m, value: m.value === null ? null : +m.value.toFixed(grid.parameter === 'NDVI' ? 5 : 3) }));
 }
 
 export async function fetchCountryMean(
@@ -230,11 +250,13 @@ export async function fetchCountryMean(
   variableId: VariableId,
   options: CountryMeanOptions = {}
 ): Promise<ConnectorFetchResult> {
-  const parameter = POWER_PARAM_MAP[variableId];
+  const isNdvi = variableId === 'ndvi';
+  const parameter = isNdvi ? 'NDVI' : POWER_PARAM_MAP[variableId];
+  const provider = isNdvi ? 'MODIS NDVI' : 'NASA POWER';
   const failure = (statusMessage: string): ConnectorFetchResult => ({
     points: [],
-    provenance: 'reanalysis_model',
-    sourceLabel: 'NASA POWER',
+    provenance: isNdvi ? 'satellite_observation' : 'reanalysis_model',
+    sourceLabel: provider,
     statusMessage,
   });
   if (!parameter) {
@@ -243,16 +265,16 @@ export async function fetchCountryMean(
         'Choose another variable or a single pixel. If "Generate GEE script" is shown below, that script covers the whole country.'
     );
   }
-  const startYear = powerFirstYear(parameter, options.startYear ?? 1995);
+  const startYear = isNdvi ? Math.max(2000, options.startYear ?? 2000) : powerFirstYear(parameter, options.startYear ?? 1995);
   const endYear = options.endYear ?? new Date().getFullYear();
   let grid: CountryCells;
   try {
     grid = await fetchCountryCells(country, variableId, options);
   } catch (err) {
     options.signal?.throwIfAborted();
-    console.warn(`NASA POWER country mean failed for ${country.id}/${variableId}:`, err);
+    console.warn(`${provider} country mean failed for ${country.id}/${variableId}:`, err);
     return failure(
-      `NASA POWER did not return all the data for ${country.name} (${err instanceof Error ? err.message : String(err)}). ` +
+      `${provider} did not return all the data for ${country.name} (${err instanceof Error ? err.message : String(err)}). ` +
         'A partial average would be misleading, so none is shown. Please try again in a moment.'
     );
   }
@@ -261,17 +283,17 @@ export async function fetchCountryMean(
   const valid = months.filter((m) => m.value !== null);
   if (valid.length < 24) {
     return failure(
-      `NASA POWER has values for at least 90% of ${country.name} in only ${valid.length} months of this variable, ` +
+      `${provider} has values for at least 90% of ${country.name} in only ${valid.length} months of this variable, ` +
         'which is too few for a trend. Choose another variable or a single pixel.'
     );
   }
   return {
     points: processTimeSeries(months),
-    provenance: isImerg(parameter) ? 'satellite_observation' : 'reanalysis_model',
-    sourceLabel: `${isImerg(parameter) ? 'GPM IMERG satellite rain, through NASA POWER' : `NASA POWER (${parameter})`}, mean over ${country.name}`,
+    provenance: isNdvi || isImerg(parameter) ? 'satellite_observation' : 'reanalysis_model',
+    sourceLabel: `${isNdvi ? 'MODIS Terra NDVI (MOD13A3), through NASA GIBS' : isImerg(parameter) ? 'GPM IMERG satellite rain, through NASA POWER' : `NASA POWER (${parameter})`}, mean over ${country.name}`,
     statusMessage:
-      `Area-weighted mean of the ${grid.cells.length} NASA POWER grid cell(s) (${grid.gridLabel}) overlapping ${country.name}, ` +
-      `with ${valid.length} valid months. Months covering less than 90% of the area are left missing.`,
+      `Area-weighted mean of the ${grid.cells.length} ${provider} grid cell(s) (${grid.gridLabel}) overlapping ${country.name}, ` +
+      `with ${valid.length} valid months. Months covering less than 90% of the area are left missing.${isNdvi ? ' Water has no value and does not count.' : ''}`,
     requestedRange: `${startYear}-${endYear}`,
     actualRange: `${valid[0].date.slice(0, 4)}-${valid[valid.length - 1].date.slice(0, 4)}`,
     latestValidObservation: valid[valid.length - 1].date,

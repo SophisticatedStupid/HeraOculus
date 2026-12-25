@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { REGIONAL_CONTRASTS } from '../services/regionalContrasts';
 import { HOTSPOT_REGIONS, EARTH_VARIABLES, generateCuratedTimeSeries } from '../services/nasaData';
-import { analyzeTrend } from '../services/statistics';
+import { analyzeTrend, rateDigits } from '../services/statistics';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { SignificanceBadge } from './SignificanceBadge';
 import { SyntheticDataNotice } from './SyntheticDataNotice';
@@ -144,7 +144,7 @@ export const RegionalContrastView: React.FC = () => {
                 Rate of change in the synthetic series
               </span>
               <span className={`text-xl font-semibold tabular-nums ${slopeClass(statsA.slopePerDecade)}`}>
-                {statsA.slopePerDecade > 0 ? '+' : ''}{statsA.slopePerDecade.toFixed(2)} {variable.unit}/decade
+                {statsA.slopePerDecade > 0 ? '+' : ''}{statsA.slopePerDecade.toFixed(rateDigits(statsA.slopePerDecade))} {variable.unit}/decade
               </span>
             </div>
             <div className="text-right text-xs tabular-nums text-silver-500">
@@ -186,7 +186,7 @@ export const RegionalContrastView: React.FC = () => {
                 Rate of change in the synthetic series
               </span>
               <span className={`text-xl font-semibold tabular-nums ${slopeClass(statsB.slopePerDecade)}`}>
-                {statsB.slopePerDecade > 0 ? '+' : ''}{statsB.slopePerDecade.toFixed(2)} {variable.unit}/decade
+                {statsB.slopePerDecade > 0 ? '+' : ''}{statsB.slopePerDecade.toFixed(rateDigits(statsB.slopePerDecade))} {variable.unit}/decade
               </span>
             </div>
             <div className="text-right text-xs tabular-nums text-silver-500">

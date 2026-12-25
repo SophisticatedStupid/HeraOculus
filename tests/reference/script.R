@@ -140,8 +140,8 @@ compare <- function(table, checks) {
 }
 
 # ---- 1. Trend: Surface Air Temperature (2-Meter), Test "place" 1 ----
-# Surface Air Temperature (2-Meter) rises by 0.63 °C per decade.
-# Best estimate: +0.63 °C per decade, 95% range +0.19 to +1.06, p = 0.004, 1990-01 to 2014-12.
+# Surface Air Temperature (2-Meter) rises by 0.62 °C per decade.
+# Best estimate: +0.62 °C per decade, 95% range +0.19 to +1.06, p = 0.004, 1990-01 to 2014-12.
 # Data: Test source; version not stated
 table_1 <- read.csv(text = c(
   "Month,Surface Air Temperature (2-Meter) (°C),Difference from the usual month,Place,Data_Source,Data_Version,Downloaded_On",
@@ -447,13 +447,13 @@ table_1 <- read.csv(text = c(
   "2014-12,27.04286397864893,1.93542,\"Test \"\"place\"\" 1\",Test source,not stated by source,"
 ), check.names = FALSE)
 result_1 <- compare(table_1, list(
-  list(column = "Surface Air Temperature (2-Meter) (°C)", position = 2, method = "monthly", per_decade = 0.625, low = 0.194, high = 1.056, p = 0.0043)
+  list(column = "Surface Air Temperature (2-Meter) (°C)", position = 2, method = "monthly", per_decade = 0.62491, low = 0.19357, high = 1.05625, p = 0.0043)
 ))
 print(result_1)
 
 # ---- 2. Trend: Surface Air Temperature (2-Meter), Test "place" 2 ----
 # Surface Air Temperature (2-Meter) shows no clear trend.
-# Best estimate: -0.04 °C per decade, 95% range -0.45 to +0.38, p = 0.779, 1990-01 to 2014-03.
+# Best estimate: -0.035 °C per decade, 95% range -0.446 to +0.377, p = 0.779, 1990-01 to 2014-03.
 # Data: Test source; version not stated
 table_2 <- read.csv(text = c(
   "Month,Surface Air Temperature (2-Meter) (°C),Difference from the usual month,Place,Data_Source,Data_Version,Downloaded_On",
@@ -750,7 +750,7 @@ table_2 <- read.csv(text = c(
   "2014-03,29.303071365028934,-0.617196,\"Test \"\"place\"\" 2\",Test source,not stated by source,"
 ), check.names = FALSE)
 result_2 <- compare(table_2, list(
-  list(column = "Surface Air Temperature (2-Meter) (°C)", position = 2, method = "monthly", per_decade = -0.035, low = -0.446, high = 0.377, p = 0.7788)
+  list(column = "Surface Air Temperature (2-Meter) (°C)", position = 2, method = "monthly", per_decade = -0.03453, low = -0.44618, high = 0.37712, p = 0.7788)
 ))
 print(result_2)
 
@@ -787,7 +787,7 @@ table_3 <- read.csv(text = c(
   "2014-07,24.482962537231067,0.051068,\"Test \"\"place\"\" 3\",Test source,not stated by source,"
 ), check.names = FALSE)
 result_3 <- compare(table_3, list(
-  list(column = "Surface Air Temperature (2-Meter) (°C)", position = 2, method = "monthly", per_decade = -0.861, low = -1.654, high = -0.068, p = 0.0953)
+  list(column = "Surface Air Temperature (2-Meter) (°C)", position = 2, method = "monthly", per_decade = -0.86112, low = -1.65391, high = -0.06833, p = 0.0953)
 ))
 print(result_3)
 

@@ -23,6 +23,7 @@ import {
   Sparkles,
   Loader2
 } from 'lucide-react';
+import { rateDigits } from '../services/statistics';
 import { tokens, trendColor } from '../theme/tokens';
 
 ChartJS.register(
@@ -178,7 +179,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   // 4. Linear Trend Line
   if (showTrend) {
     datasets.push({
-      label: `OLS Trend Line (${stats.slopePerDecade > 0 ? '+' : ''}${stats.slopePerDecade.toFixed(2)} ${variable.unit}/decade)`,
+      label: `OLS Trend Line (${stats.slopePerDecade > 0 ? '+' : ''}${stats.slopePerDecade.toFixed(rateDigits(stats.slopePerDecade))} ${variable.unit}/decade)`,
       data: filteredPoints.map(p => onAxis(p.trend)),
       borderColor: trendStroke,
       backgroundColor: 'transparent',
@@ -254,7 +255,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             const label = context.dataset.label || '';
             const val = context.parsed.y;
             if (val === null || val === undefined) return '';
-            return ` ${label.split('(')[0].trim()}: ${val.toFixed(2)} ${variable.unit}`;
+            return ` ${label.split('(')[0].trim()}: ${val.toFixed(Math.abs(val) < 1 ? 3 : 2)} ${variable.unit}`;
           },
         },
       },

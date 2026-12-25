@@ -15,6 +15,7 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 - [Configuration](#configuration)
 - [Assumptions & limitations](#assumptions--limitations)
 - [Directory structure](#directory-structure)
+- [Licence and citation](#licence-and-citation)
 
 ## Features
 
@@ -24,11 +25,42 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 - One-way and Two-way ANOVA
 - Nonlinear regression (linear, exponential, logistic, quadratic)
 - GEV block maxima and GPD peak-over-threshold extreme value analysis, with automatic grouping of clustered extremes
-- Whole-country averages: switch the map from a single pixel to any of 242 countries and territories
-- Machine learning on your own table: choose a target, and ready-made models are compared, tested on unseen data and scored against a simple guess
+- Results state their uncertainty, limits, data version and references; tables of tests are corrected for multiple testing
 - Shapiro-Wilk normality test, bootstrap confidence intervals
 - Durbin-Watson lag-1 autocorrelation diagnostics
 - Bayesian changepoint MCMC and Bayesian robust AR(1) with convergence diagnostics (R-hat, ESS)
+
+### Places
+- One point, or the mean over a country (242), state or province (4,573), district (38,880 in 161 countries), river basin (4,861), or your own shapefile, GeoJSON or KML
+
+### Climate lab
+- Drought indices SPI and SPEI; heatwaves and cold spells; ETCCDI indices of extremes; hot and dry events together
+- Links with El Niño and other climate cycles
+- CMIP6 projections from 16 models, by scenario
+- Event attribution: how warming changed the odds of an extreme, from the observed record alone
+- Crop yields and weather, with a prediction only as strong as its test on unseen years
+- Daily data from NASA MERRA-2 or ECMWF ERA5
+
+### Maps
+- Trend of every grid cell in an area, with false discovery rate control
+- Comparison and ranking of areas, with the uncertainty of each rank
+- Animated yearly maps, which can be saved as a video
+- Flood mapping from radar, and a matching Earth Engine script
+- Fine particles (PM2.5) since 1998, people exposed and health risk
+
+### Data check
+- NASA data against the nearest NOAA weather stations, and agreement between datasets
+- Warnings when the input data appear to jump
+
+### Machine learning
+- Choose a target in your own table: ready-made models are compared, tested on unseen data and scored against a simple guess
+- Past values as inputs, prediction ranges, and a warning for rows unlike the training data
+- Runs in the background with a progress bar and a cancel button
+
+### Sharing
+- One-click report; Python notebook or R script that recomputes the trends; saved projects with links
+- Email alerts ([setup](docs/alerts.md))
+- Questions in plain English or Bangla, answered only from results the app has computed
 
 ### Raster analysis (user uploads)
 - DEM differencing with joint validity masking, LoD thresholding, volume in m³
@@ -95,6 +127,8 @@ Base path: `/api/v1`
 | `/earthdata/netcdf/inspect` | POST | NetCDF4/HDF5 metadata inspect |
 | `/earthdata/netcdf/extract` | POST | NetCDF4/HDF5 variable extract |
 | `/ml/auto` | POST | Automatic machine learning on a table (up to 10,000 rows and 60 columns) |
+| `/ml/jobs` | POST | The same as a background job; `/ml/jobs/{id}` gives its progress, `/ml/jobs/{id}/cancel` stops it |
+| `/rasters/flood` | POST | New water between two Sentinel-1 radar images (file upload) |
 | `/rasters/dem-diff` | POST | DEM differencing (array input) |
 | `/rasters/dem-diff/upload` | POST | DEM differencing (file upload) |
 | `/rasters/sar-change` | POST | SAR change detection (array input) |
@@ -173,7 +207,7 @@ being returned. No tokens or credentials are stored or logged.
 
 ### Prerequisites
 
-- Node.js 18+ and npm
+- Node.js 20.19+ or 22.12+, and npm
 - Python 3.10+ and pip (backend)
 - `ffmpeg`, `gdal`, `rasterio`, `netCDF4`, `xarray`, `scipy`, `numpy`, `pandas`, `pyproj` (backend)
 
@@ -218,7 +252,7 @@ docker run -p 8000:8000 --env-file .env heraoculus-backend
 
 ### Backend (Python/pytest)
 
-20 test files covering health/auth, SAR/FIRMS/Earthdata uploads, statistics, spatial FDR, raster alignment, DEM/SAR/LULC nodata handling, pixel-area audits, extreme-value temporal assumptions, Bayesian MCMC diagnostics, changepoint recovery, NASA POWER parameter-map correctness, upload size-limit streaming, STAC catalog search, and gridded climate search (CHIRPS, IMERG, ERA5-Land, SMAP, MODIS LST Night).
+Covers every endpoint, uploads, nodata handling, statistics, flood mapping and machine learning.
 
 ```bash
 cd backend
@@ -227,7 +261,7 @@ python -m pytest tests/ -v
 
 ### Frontend (TypeScript/Vitest)
 
-8 test files covering statistical algorithms, worker communication and main-thread fallback, connector geographic selection and error handling, data provenance, CSV ingestion and empty-data handling, Explorer workflow integration, and GEE script generation snapshots/validation.
+Covers the statistics, data sources, places, climate lab, maps, exports, notebooks and questions.
 
 ```bash
 npm run test
@@ -238,13 +272,13 @@ npm run test
 Every pull request also runs a validation job that compares results with SciPy, statsmodels, pymannkendall, lmoments3, scikit-learn and ArviZ, and simulates data with known answers to measure false alarms, power and interval coverage. It includes real observations (Mauna Loa CO2, 1959-2001) and needs no network.
 
 ```bash
-npm run validate                                        # about 30 s
+npm run validate                                        # about 70 s
 pip install -r backend/requirements-validation.txt -c backend/constraints.txt
 python tests/reference/generate_reference.py --check
 cd backend && python -m pytest tests/validation         # about 90 s on 4 cores
 ```
 
-Reports: [browser statistics](docs/validation-frontend.md), [backend methods](docs/validation-methods.md), [trend and GEV accuracy](docs/validation.md).
+Reports: [browser statistics](docs/validation-frontend.md), [backend methods](docs/validation-methods.md), [trend and GEV accuracy](docs/validation.md), [flood mapping on hand-labelled scenes](docs/validation-flood.md).
 
 ### Type check / lint
 
@@ -305,7 +339,8 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **MODIS LST Night (MOD11A1 V061)** requires NASA Earthdata Login credentials on the backend; without them it returns an explicit unavailable result. Stored as scaled integers (K = raw × 0.02, fill 0, valid range 7500–65535); clear-sky only, ~5-day latency. Covers global 90°S–90°N.
 - **CMR** is metadata/catalog search only; it produces no time series.
 - **GIBS** is map-tile visualization only; it produces no time series.
-- **Whole-country averages** weight every NASA POWER grid cell by its area inside the border. Months covering less than 90% of the country stay missing, and a failed download shows no data rather than a partial or synthetic average. Only NASA POWER variables are available; the Earth Engine scripts cover others.
+- **Area averages** weight every grid cell by its area inside the border. Months covering less than 90% of the area stay missing, and a failed download shows no data rather than a partial or synthetic average. NASA POWER variables and MODIS NDVI are available; the Earth Engine scripts cover others.
+  - NDVI for areas comes from a 0.5° monthly grid bundled with the app, read from the map colours of NASA GIBS in steps of 0.005. The record ends in November 2026: NASA stopped collecting Terra MODIS data on 1 December 2026 and points to VIIRS (VJ213A3) as the successor, which this app does not use yet.
   - Boundaries are Natural Earth 1:50m (version 5.1.1, public domain), as controlled on the ground. `scripts/build_countries.py` converts the shapefile in `public/data`. Some countries include distant overseas parts, such as French Guiana in France.
 - **Machine learning** tests on the latest dates, on whole map areas or on whole groups, because random rows make scores look better than they are for this kind of data. Random rows are used only when the table has no dates or coordinates.
   - The verdict compares the model with a simple guess, allowing for neighbouring dates not being independent. In simulations with unrelated data it wrongly said "better" in about 3% of runs overall, and up to 10% in the worst case (persistent series, short test period).
@@ -323,84 +358,18 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 ## Directory structure
 
 ```
-Geo-Iris-main/
-├── README.md
-├── GEO-IRIS_COMPLETE_FEATURE_CATALOG.txt
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-├── vitest.config.ts
-├── src/
-│   ├── App.tsx
-│   ├── components/
-│   │   ├── DetectiveMode.tsx
-│   │   ├── RegionalContrastView.tsx
-│   │   ├── StatisticalLab.tsx
-│   │   ├── VariableEncyclopedia.tsx
-│   │   ├── DataExportModal.tsx
-│   │   ├── CustomDataUploader.tsx
-│   │   └── ...
-│   ├── services/
-│   │   ├── statistics/          # trend, ANOVA, nonlinear, GEV, bootstrap, PCA
-│   │   ├── connectors/          # 12 EarthData connectors + registry
-│   │   ├── nasaData.ts          # CSV ingestion, variable definitions
-│   │   └── ...
-│   ├── workers/
-│   │   ├── statsWorker.ts
-│   │   └── statsWorkerClient.ts # main-thread fallback
-│   └── types/
-│       └── earthScience.ts
-├── tests/
-│   ├── statistics.test.ts
-│   ├── connector.test.ts
-│   ├── worker.test.ts
-│   ├── provenance.test.ts
-│   ├── csv-ingestion.test.ts
-│   └── explorer.integration.test.ts
-└── backend/
-    ├── app/
-    │   ├── main.py
-    │   ├── config.py
-    │   ├── schemas.py
-    │   ├── routers/
-    │   │   ├── health.py
-    │   │   ├── earthdata.py
-    │   │   ├── firms.py
-    │   │   ├── rasters.py
-    │   │   ├── stac.py
-    │   │   ├── gridded.py
-    │   │   └── stats_advanced.py
-    │   └── services/
-    │       ├── earthdata_service.py
-    │       ├── firms_service.py
-    │       ├── raster_service.py
-    │       ├── bayesian_service.py
-    │       ├── extreme_service.py
-    │       ├── spatial_fdr_service.py
-    │       ├── forecast_service.py
-    │       └── gridded_climate_service.py
-    ├── tests/
-    │   ├── test_health_and_auth.py
-    │   ├── test_earthdata_firms.py
-    │   ├── test_stats_advanced.py
-    │   ├── test_rasters.py
-    │   ├── test_lulc_nodata.py
-    │   ├── test_auth_security.py
-    │   ├── test_spatial_fdr_validation.py
-    │   ├── test_pixel_area_audit.py
-    │   ├── test_nasa_power_sst.py
-    │   ├── test_upload_validation.py
-    │   ├── test_dem_nodata.py
-    │   ├── test_sar_nodata.py
-    │   ├── test_sar_threshold_modes.py
-    │   ├── test_raster_alignment.py
-    │   ├── test_extreme_temporal.py
-    │   ├── test_bayesian_diagnostics.py
-    │   ├── test_changepoint_validation.py
-    │   ├── test_stac_service.py
-    │   ├── test_gridded_climate.py
-    │   └── validation/
-    ├── requirements.txt
-    ├── .env.example
-    └── Dockerfile
+api/                   Vercel proxy to the backend
+backend/app/           FastAPI service: routers/ and services/
+backend/tests/         pytest; validation/ holds the simulations
+docs/                  validation reports, data licences, alerts, draft paper
+public/data/           bundled boundaries and grids
+scripts/               builds public/data; flood validation; email alerts
+src/components/        ClimateLab, Maps, Evidence, Explorer, Share, ...
+src/services/          statistics/, climate/, connectors/, notebook/, gee/, ...
+src/workers/           statistics in the background
+tests/                 Vitest; reference/ holds values from other packages
 ```
+
+## Licence and citation
+
+The code is under the [MIT licence](LICENSE). The bundled data keep their own licences, one of which (Berkeley Earth) excludes commercial use: see [docs/data-licences.md](docs/data-licences.md). To cite the app, use [CITATION.cff](CITATION.cff).

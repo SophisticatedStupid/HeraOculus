@@ -66,7 +66,7 @@ export const InterpolationLab: React.FC<InterpolationLabProps> = ({ onClose }) =
   return (
     <div className="min-h-screen bg-ink-950 text-silver-100">
       <header className="border-b border-ink-700 bg-ink-950/95 backdrop-blur-md px-4 lg:px-8 py-3">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <button
             onClick={() => onClose?.()}
             className="flex items-center space-x-2 px-3 py-1.5 rounded-lg border border-ink-700 hover:bg-ink-800 text-xs font-medium text-silver-300 transition-colors"
@@ -74,9 +74,9 @@ export const InterpolationLab: React.FC<InterpolationLabProps> = ({ onClose }) =
             <X className="w-4 h-4" />
             <span>Back to Explorer</span>
           </button>
-          <div className="flex-1">
-            <h1 className="font-display text-lg font-semibold text-silver-100">
-              <Layout className="w-5 h-5 text-gold-400 mr-2" />
+          <div className="order-last basis-full sm:order-none sm:basis-0 sm:flex-1">
+            <h1 className="flex items-center font-display text-lg font-semibold text-silver-100">
+              <Layout className="w-5 h-5 shrink-0 text-gold-400 mr-2" />
               Raster Interpolation &amp; Gap-Filling Laboratory
             </h1>
             <p className="text-xs text-silver-500">
@@ -104,14 +104,14 @@ export const InterpolationLab: React.FC<InterpolationLabProps> = ({ onClose }) =
           </div>
         )}
 
-        <div className="mb-6 flex items-center gap-2">
+        <div className="mb-6 pt-2 flex items-start gap-1 sm:gap-2">
           {stageOrder.map((s, i) => {
             const isCompleted = i < currentIndex;
             const isActive = i === currentIndex;
             return (
               <div
                 key={s}
-                className={`flex-1 relative flex flex-col items-center gap-1 px-1 ${
+                className={`flex-1 min-w-0 relative flex flex-col items-center gap-1 px-1 ${
                   isActive ? 'text-gold-400' : 'text-silver-500'
                 }`}
               >
@@ -131,7 +131,7 @@ export const InterpolationLab: React.FC<InterpolationLabProps> = ({ onClose }) =
                     isCompleted ? 'bg-gold-400' : 'bg-ink-800'
                   }`} />
                 )}
-                <span className="text-xs truncate w-16 text-center">{stageLabels[s]}</span>
+                <span className="hidden sm:block text-xs truncate w-16 text-center">{stageLabels[s]}</span>
               </div>
             );
           })}

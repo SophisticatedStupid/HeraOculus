@@ -1,6 +1,7 @@
 /** Fine particles (PM2.5) in the air, who breathes them, and what that means for health. */
 import { loadBundled } from '../areas';
 import { Country, countryGrid } from '../countries';
+import { loadPacked } from '../packed';
 import { correctTogether, YearlyTrend, yearlyTrend } from './trend';
 
 interface AirMeta {
@@ -56,27 +57,9 @@ export interface AirResult {
   version: string;
 }
 
-const tiles = new Map<string, Promise<{ people: Uint32Array; pm: Uint16Array }>>();
-
-export async function unpackTile(packed: ArrayBuffer, size: number, years: number) {
-  // Some servers unpack the file on the way.
-  const isGzip = new Uint8Array(packed, 0, 2).join() === '31,139';
-  const data = isGzip ? await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : packed;
-  if (data.byteLength !== size * size * (4 + 2 * years)) throw new Error('The air quality file is damaged');
+async function loadTile(name: string, size: number, years: number) {
+  const data = await loadPacked(`air/${name}.bin`, size * size * (4 + 2 * years));
   return { people: new Uint32Array(data, 0, size * size), pm: new Uint16Array(data, size * size * 4, size * size * years) };
-}
-
-function loadTile(name: string, size: number, years: number) {
-  let pending = tiles.get(name);
-  if (!pending) {
-    pending = fetch(`${import.meta.env?.BASE_URL ?? '/'}data/air/${name}.bin`).then(async (r) => {
-      if (!r.ok || r.headers.get('content-type')?.includes('text/html')) throw new Error('The air quality data could not be loaded');
-      return unpackTile(await r.arrayBuffer(), size, years);
-    });
-    pending.catch(() => tiles.delete(name));
-    tiles.set(name, pending);
-  }
-  return pending;
 }
 
 /** Joins cells into larger ones: PM2.5 as an area mean, people as a sum. */

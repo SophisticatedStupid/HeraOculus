@@ -20,10 +20,10 @@ const DIGITS = '০১২৩৪৫৬৭৮৯';
 export const toBanglaDigits = (text: string) => text.replace(/\d/g, (d) => DIGITS[Number(d)]);
 export const fromBanglaDigits = (text: string) => text.replace(/[০-৯]/g, (d) => String(DIGITS.indexOf(d)));
 
-const num = (v: number, digits = 2) => toBanglaDigits(v.toFixed(digits));
-const signed = (v: number, digits = 2) => `${v > 0 ? '+' : ''}${num(v, digits)}`;
+const num = (v: number, digits = Math.abs(v) < 0.1 ? 3 : 2) => toBanglaDigits(v.toFixed(digits));
+const signed = (v: number, digits?: number) => `${v > 0 ? '+' : ''}${num(v, digits)}`;
 const text = (v: string | number) => toBanglaDigits(String(v));
-const range = (r: readonly [number, number], digits = 2) => `${signed(r[0], digits)} থেকে ${signed(r[1], digits)}`;
+const range = (r: readonly [number, number], digits?: number) => `${signed(r[0], digits)} থেকে ${signed(r[1], digits)}`;
 const pValue = (p: number) => (p < 0.001 ? 'p < ০.০০১' : `p = ${num(p, 3)}`);
 const percent = (share: number) => `${num(share * 100, 0)}%`;
 

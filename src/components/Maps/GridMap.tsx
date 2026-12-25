@@ -27,12 +27,14 @@ interface GridMapProps {
   corner?: string;
   caption: string;
   decimals?: number;
+  /** Blue for more instead of red: for water and plants, more is not a warning. */
+  moreIsBlue?: boolean;
   /** Fixed classes from low to high instead of the scale around zero. */
   classes?: { upTo: number; label: string; color: string }[];
 }
 
 /** Draws grid cells inside the outline of an area, with its own legend, so an exported picture stands on its own. */
-export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cells, latStep, lonStep, limit, unit, title, corner, caption, decimals = 2, classes }, ref) => {
+export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cells, latStep, lonStep, limit, unit, title, corner, caption, decimals = limit < 0.2 ? 3 : 2, moreIsBlue = false, classes }, ref) => {
   const box = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -52,7 +54,8 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
   const [spanX, spanY] = [(east - west + 2 * lonStep) * squeeze, north - south + 2 * latStep];
   const legendRows = classes ? Math.ceil(classes.length / (width < 560 ? 1 : 3)) : 0;
   const [top, bottom, side] = [34, classes ? 30 + 18 * legendRows : 62, 12];
-  const fill = (v: number) => (classes ? classes.find((c) => v <= c.upTo)!.color : diverging(v / limit));
+  const shade = (share: number) => diverging(moreIsBlue ? -share : share);
+  const fill = (v: number) => (classes ? classes.find((c) => v <= c.upTo)!.color : shade(v / limit));
   const scale = Math.min((width - 2 * side) / spanX, 460 / spanY);
   const height = Math.max(180, Math.round(spanY * scale)) + top + bottom;
   const left = (width - spanX * scale) / 2;
@@ -110,7 +113,7 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
       g.fillText(corner, width - side, 26);
       g.textAlign = 'left';
     }
-    const barWidth = Math.min(280, width - 2 * side);
+    const barWidth = Math.min(280, width - 2 * side - 140);
     const barTop = height - bottom + 14;
     if (classes) {
       const columns = Math.ceil(classes.length / legendRows);
@@ -129,7 +132,7 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
       return;
     }
     for (let i = 0; i < barWidth; i++) {
-      g.fillStyle = diverging((2 * i) / (barWidth - 1) - 1);
+      g.fillStyle = shade((2 * i) / (barWidth - 1) - 1);
       g.fillRect(side + i, barTop, 1.5, 9);
     }
     g.fillStyle = tokens.silver300;
@@ -138,12 +141,13 @@ export const GridMap = forwardRef<HTMLCanvasElement, GridMapProps>(({ area, cell
     g.textAlign = 'center';
     g.fillText('0', side + barWidth / 2, barTop + 23);
     g.textAlign = 'right';
-    g.fillText(`+${limit.toFixed(decimals)} ${unit}`, side + barWidth, barTop + 23);
+    g.fillText(`+${limit.toFixed(decimals)}`, side + barWidth, barTop + 23);
     g.textAlign = 'left';
+    g.fillText(unit, side + barWidth + 10, barTop + 9, width - 2 * side - barWidth - 10);
     g.fillStyle = tokens.silver500;
     g.font = '11px sans-serif';
     g.fillText(caption, side, barTop + 40, width - 2 * side);
-  }, [area, cells, width, height, limit, unit, title, corner, caption, classes]);
+  }, [area, cells, width, height, limit, unit, title, corner, caption, moreIsBlue, classes]);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();

@@ -447,3 +447,24 @@ describe('senSlopeExact', () => {
     expect(slope).toBeGreaterThan(0);
   });
 });
+
+describe('wording of weak trends', () => {
+  it('does not call a trend detected when p is above 0.05, and keeps small rates readable', () => {
+    let seen = 0;
+    for (let seed = 1; seed < 400 && seen < 3; seed++) {
+      let state = seed;
+      const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
+      const points = Array.from({ length: 240 }, (_, i) => {
+        const raw = 0.5 + 0.00004 * i + 0.03 * (random() + random() - 1);
+        return { date: `${2001 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`, value: raw };
+      });
+      const r = analyzeTrend(processTimeSeries(points), 'ndvi', 'NDVI', 'index', 'Test', [0, 0]);
+      if (r.significanceLevel !== 'Marginally Significant') continue;
+      seen++;
+      expect(r.scientificImplication).not.toContain('was detected');
+      expect(r.scientificImplication).toContain('hint at');
+      expect(r.scientificImplication).not.toMatch(/[+-]0\.00 /);
+    }
+    expect(seen).toBe(3);
+  });
+});

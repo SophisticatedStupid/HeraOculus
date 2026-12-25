@@ -23,6 +23,11 @@ export function yearlyMeans(dates: string[], values: (number | null)[]): { years
     years.pop();
     means.pop();
   }
+  // Nor is the first one when a satellite started in spring.
+  while (years.length && !isFinite(means[0])) {
+    years.shift();
+    means.shift();
+  }
   return { years, values: means };
 }
 
@@ -51,8 +56,9 @@ export async function trendMap(grid: CountryCells, onProgress?: (done: number, t
   for (const [i, cell] of grid.cells.entries()) {
     const yearly = yearlyMeans(grid.dates, cell.values);
     if (yearly.years.length > years.length) years = yearly.years;
-    const isWhole = yearly.values.length >= 20 && yearly.values.every(isFinite);
-    const step = isWhole ? pettittChangePoint(yearly.values, yearly.years.map(String)) : null;
+    const known = yearly.values.flatMap((v, k) => (isFinite(v) ? [k] : []));
+    const isWhole = known.length >= 20 && yearly.values.length - known.length <= 2;
+    const step = isWhole ? pettittChangePoint(known.map((k) => yearly.values[k]), known.map((k) => String(yearly.years[k]))) : null;
     rows.push({
       lat: cell.lat, lon: cell.lon, weight: cell.weight, trend: yearlyTrend(yearly.values), jump: null,
       p: step?.pValue ?? 1, warned: Boolean(step?.warnings?.length), year: Number(step?.changePointDate),

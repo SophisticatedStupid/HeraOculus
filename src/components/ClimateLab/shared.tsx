@@ -69,7 +69,7 @@ export const sourceOf = (d: DailySeries): Pick<AnalysisRecord, 'source' | 'dataV
   downloadedAt: d.downloadedAt,
 });
 
-export const signed = (v: number, digits = 2) => `${v > 0 ? '+' : ''}${v.toFixed(digits)}`;
+export const signed = (v: number, digits = Math.abs(v) < 0.1 ? 3 : 2) => `${v > 0 ? '+' : ''}${v.toFixed(digits)}`;
 
 export const ERA5_REFERENCE = 'ERA5: Hersbach et al. (2020), Q. J. R. Meteorol. Soc. 146, 1999-2049, through the Open-Meteo archive (doi:10.5281/zenodo.7970649).';
 export const dataReference = (place: Place) => (place.dataset === 'era5' ? ERA5_REFERENCE : POWER_REFERENCE);

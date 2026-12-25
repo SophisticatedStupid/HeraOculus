@@ -1,6 +1,7 @@
 import React from 'react';
 import { EarthVariable, HotspotRegion, PROVENANCE_META, TimeSeriesPoint, TrendAnalysisResult } from '../types/earthScience';
 import { COUNTRY_SOURCE } from '../services/areas';
+import { rateDigits } from '../services/statistics';
 import { buildCitation, buildCsv } from '../services/exportDataset';
 import {
   X,
@@ -147,7 +148,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
             <span className="text-silver-500">Rate of change</span>
             <span className="tabular-nums font-semibold text-silver-100">
               {stats.slopePerDecade > 0 ? '+' : ''}
-              {stats.slopePerDecade.toFixed(2)} {variable.unit}/decade
+              {stats.slopePerDecade.toFixed(rateDigits(stats.slopePerDecade))} {variable.unit}/decade
             </span>
           </div>
           <div className="flex justify-between border-b border-ink-700 pb-2">

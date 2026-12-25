@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Video } from 'lucide-react';
 import type { Explorer } from '../../hooks/useExplorer';
 import { useJob } from '../../hooks/useJob';
-import { fetchCountryCells, CountryCells, meanOfCells } from '../../services/connectors/powerCountry';
-import { POWER_PARAM_MAP } from '../../services/connectors/powerConnector';
+import { fetchCountryCells, CountryCells, hasGrid, meanOfCells } from '../../services/connectors/powerCountry';
 import { Country, loadCountries } from '../../services/countries';
 import { RankedArea, rankAreas, TrendMap, trendMap, yearFrames, YearFrames, yearlyMeans } from '../../services/climate/maps';
 import { formatP } from '../../services/climate/trend';
@@ -18,16 +17,15 @@ import { JobStatus } from '../ui/JobStatus';
 import { ResultCard } from '../ui/ResultCard';
 import { SeriesChart } from '../ui/SeriesChart';
 import { Tabs } from '../ui/Tabs';
-import { POWER_REFERENCE, signed, TREND_REFERENCE } from '../ClimateLab/shared';
+import { signed, TREND_REFERENCE } from '../ClimateLab/shared';
 import { AirPanel } from './AirPanel';
 import { FloodPanel } from './FloodPanel';
 import { GridMap } from './GridMap';
 
-const VARIABLES = EARTH_VARIABLES.filter((v) => POWER_PARAM_MAP[v.id]);
+const VARIABLES = EARTH_VARIABLES.filter((v) => hasGrid(v.id));
+const MORE_IS_BLUE = /^(precip|soil_moist|ndvi|humidity|evap|snow)/;
 const START_YEARS = [1981, 1991, 2001].map((y) => ({ value: y, label: `Since ${y}` }));
 const percent = (v: number) => `${Math.round(100 * v)}%`;
-const SOURCE = 'NASA POWER monthly regional data (MERRA-2 reanalysis; satellite rain: GPM IMERG)';
-const LIMIT = 'Reanalysis can jump when its satellites or rain gauges change. Check striking trends against stations in "Data check".';
 
 const VariableChoice: React.FC<{ value: EarthVariable; onChange: (v: EarthVariable) => void }> = ({ value, onChange }) => (
   <Choice label="Variable" value={value.id} onChange={(id) => onChange(VARIABLES.find((v) => v.id === id)!)} options={VARIABLES.map((v) => ({ value: v.id, label: `${v.name} (${v.unit})` }))} />
@@ -56,13 +54,13 @@ function mapRecord(m: TrendMap, grid: CountryCells, area: Country, v: EarthVaria
     ],
     bangla: banglaMap(m, v.name, area.name),
     method: `Theil-Sen slope of the yearly means of each ${grid.gridLabel} cell, with a persistence-corrected Mann-Kendall test. A dot marks a cell that stays clear at a false discovery rate of 5% over all ${tested.length} cells.`,
-    limits: ['Neighbouring cells are related, so a patch of dots is one piece of evidence and not many.', LIMIT],
-    references: ['Wilks (2016), Bull. Amer. Meteor. Soc. 97, 2263-2273 (field significance).', TREND_REFERENCE, POWER_REFERENCE],
+    limits: ['Neighbouring cells are related, so a patch of dots is one piece of evidence and not many.', grid.about.limit],
+    references: ['Wilks (2016), Bull. Amer. Meteor. Soc. 97, 2263-2273 (field significance).', TREND_REFERENCE, grid.about.reference],
     table: {
       columns: ['Latitude', 'Longitude', 'Area_km2', `Trend_${v.unit}_per_decade`, 'Low_95', 'High_95', 'p', 'p_corrected', 'Sudden_jump_year'],
       rows: m.cells.map((c) => [c.lat, c.lon, Math.round(c.weight), ...(c.trend ? [+c.trend.perDecade.toPrecision(4), +c.trend.range[0].toPrecision(4), +c.trend.range[1].toPrecision(4), +c.trend.p.toPrecision(3), +c.trend.pAdjusted.toPrecision(3)] : [null, null, null, null, null]), c.jump]),
     },
-    source: SOURCE, dataVersion: grid.dataVersion, downloadedAt: grid.downloadedAt,
+    source: grid.about.source, dataVersion: grid.dataVersion, downloadedAt: grid.downloadedAt,
   };
 }
 
@@ -97,7 +95,7 @@ const TrendMapPanel: React.FC<{ explorer: Explorer }> = ({ explorer }) => {
       <JobStatus job={job} />
       {r && record && (
         <ResultCard record={record}>
-          <GridMap area={r.area} cells={cells} latStep={r.grid.latStep} lonStep={r.grid.lonStep} limit={limit} decimals={limit < 0.1 ? 3 : 2} unit={`${r.variable.unit} per decade`} title={`${r.variable.name}, ${r.area.name}, ${r.map.years.join('-')}`} caption="Dots: clear trend at a 5% false discovery rate. NASA POWER." />
+          <GridMap area={r.area} cells={cells} latStep={r.grid.latStep} lonStep={r.grid.lonStep} limit={limit} moreIsBlue={MORE_IS_BLUE.test(r.variable.id)} decimals={limit < 0.1 ? 3 : 2} unit={`${r.variable.unit} per decade`} title={`${r.variable.name}, ${r.area.name}, ${r.map.years.join('-')}`} caption={`Dots: clear trend at a 5% false discovery rate. ${r.grid.about.short}`} />
         </ResultCard>
       )}
     </div>
@@ -124,13 +122,13 @@ function rankRecord(rows: RankedArea[], grids: CountryCells[], v: EarthVariable)
     ],
     bangla: banglaRanking(rows, v.name, v.unit),
     method: 'Area-weighted means over each whole area, Theil-Sen trends of yearly means, persistence-corrected tests, Benjamini-Hochberg correction over all areas. Rank ranges come from 2,000 draws of each trend from its own uncertainty.',
-    limits: ['Rank ranges treat areas as independent. Neighbours share weather, so their real ranks are a little more certain than shown.', LIMIT],
-    references: [TREND_REFERENCE, 'Goldstein & Spiegelhalter (1996), J. R. Stat. Soc. A 159, 385-443 (uncertainty of rankings).', POWER_REFERENCE],
+    limits: ['Rank ranges treat areas as independent. Neighbours share weather, so their real ranks are a little more certain than shown.', grids[0].about.limit],
+    references: [TREND_REFERENCE, 'Goldstein & Spiegelhalter (1996), J. R. Stat. Soc. A 159, 385-443 (uncertainty of rankings).', grids[0].about.reference],
     table: {
       columns: ['Area', 'Rank', 'Rank_low', 'Rank_high', `Mean_${v.unit}`, 'Trend_per_decade', 'Low_95', 'High_95', 'p_corrected'],
       rows: rows.map((r) => [r.name, r.rank, ...r.rankRange, +r.mean.toFixed(3), ...(r.trend ? [+r.trend.perDecade.toPrecision(4), +r.trend.range[0].toPrecision(4), +r.trend.range[1].toPrecision(4), +r.trend.pAdjusted.toPrecision(3)] : [null, null, null, null])]),
     },
-    source: SOURCE, dataVersion: grids[0].dataVersion, downloadedAt: grids.map((g) => g.downloadedAt).sort()[0],
+    source: grids[0].about.source, dataVersion: grids[0].dataVersion, downloadedAt: grids.map((g) => g.downloadedAt).sort()[0],
   };
 }
 
@@ -240,10 +238,10 @@ function framesRecord(f: YearFrames, grid: CountryCells, area: Country, v: Earth
     place: area.name,
     findings: [`Highest year: ${f.years[hi]} (${signed(means[hi])} ${v.unit} from normal). Lowest year: ${f.years[lo]} (${signed(means[lo])} ${v.unit}).`],
     method: `Yearly mean of each ${grid.gridLabel} cell minus its ${f.base[0]}-${f.base[1]} mean. The colour scale is the same in every year; the most extreme 2% of values share the end colours.`,
-    limits: [LIMIT],
-    references: [POWER_REFERENCE],
+    limits: [grid.about.limit],
+    references: [grid.about.reference],
     table: { columns: ['Year', `Difference_from_${f.base.join('-')}_${v.unit}`], rows: f.years.map((y, i) => [y, +means[i].toFixed(3)]) },
-    source: SOURCE, dataVersion: grid.dataVersion, downloadedAt: grid.downloadedAt,
+    source: grid.about.source, dataVersion: grid.dataVersion, downloadedAt: grid.downloadedAt,
   };
 }
 
@@ -302,7 +300,7 @@ const AnimatePanel: React.FC<{ explorer: Explorer }> = ({ explorer }) => {
       <JobStatus job={job} />
       {r && record && (
         <ResultCard record={record}>
-          <GridMap ref={canvas} area={r.area} cells={cells} latStep={r.grid.latStep} lonStep={r.grid.lonStep} limit={r.f.limit} unit={r.variable.unit} title={`${r.variable.name}, ${r.area.name}`} corner={String(r.f.years[Math.min(at, count - 1)])} caption={`Difference from the ${r.f.base.join('-')} mean. NASA POWER.`} />
+          <GridMap ref={canvas} area={r.area} cells={cells} latStep={r.grid.latStep} lonStep={r.grid.lonStep} limit={r.f.limit} moreIsBlue={MORE_IS_BLUE.test(r.variable.id)} unit={r.variable.unit} title={`${r.variable.name}, ${r.area.name}`} corner={String(r.f.years[Math.min(at, count - 1)])} caption={`Difference from the ${r.f.base.join('-')} mean. ${r.grid.about.short}`} />
           <div className="flex flex-wrap items-center gap-3">
             <RunButton disabled={isRecording} onClick={() => setIsPlaying((v) => !v)}>
               {isPlaying ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />} {isPlaying ? 'Pause' : 'Play'}

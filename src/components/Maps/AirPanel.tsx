@@ -52,7 +52,7 @@ export function airRecord(r: AirResult, place: string): AnalysisRecord {
       `The data end in ${year}. This is no forecast and no warning for today.`,
     ],
     references: [
-      'PM2.5: Shen et al. (2024), ACS ES&T Air 1, 332-345 (SatPM2.5 V6.GL.02.02, CC BY 4.0).',
+      'PM2.5: Shen et al. (2024), ACS ES&T Air, doi:10.1021/acsestair.3c00054 (SatPM2.5 V6.GL.02.02, CC BY 4.0).',
       'People: Wang, Meng & Long (2022), Scientific Data 9, 563 (CC BY 4.0).',
       'Risk: Chen & Hoek (2020), Environment International 143, 105974; WHO global air quality guidelines (2021).',
       TREND_REFERENCE,

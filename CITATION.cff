@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: If you use HeraOculus in your research, please cite it as below, together with the data sets named in your export.
+title: "HeraOculus: climate and Earth observation analysis with tested statistics"
+type: software
+authors:
+  - given-names: Khan Tahsin
+    family-names: Abrar
+version: 1.0.0
+date-released: "2026-12-25"
+license: MIT
+repository-code: https://github.com/SophisticatedStupid/HeraOculus
+keywords:
+  - climate
+  - trend analysis
+  - Mann-Kendall
+  - extreme value statistics
+  - remote sensing

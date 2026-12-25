@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterEach, afterAll, describe, expect, it } from 'vitest';
 import { analyzeTrend, processTimeSeries } from '../../src/services/statistics';
 import { shapiroWilkTest } from '../../src/services/statistics/anova';
 import { dagostinoTest, detectOutliers } from '../../src/services/statistics/diagnostics';
@@ -17,6 +17,9 @@ import { yearlyTrend } from '../../src/services/climate/trend';
 import { persistentCorrelation } from '../../src/services/climate/cycles';
 import { attribute } from '../../src/services/climate/attribution';
 import { ar1, Check, Kind, measure, toMarkdown } from './simulate';
+
+// The simulations never pause; without this, Vitest's 60 s message timeout fails the run.
+afterEach(() => new Promise<void>((resolve) => setTimeout(resolve)));
 
 type Next = () => number;
 const checks: Check[] = [];

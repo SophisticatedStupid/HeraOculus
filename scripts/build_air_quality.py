@@ -5,7 +5,7 @@
     python scripts/build_air_quality.py WORK_DIR SSP2_2020.tif
 
 PM2.5: SatPM2.5 V6.GL.02.02 yearly means at 0.1 degrees (Shen et al. 2024,
-ACS ES&T Air 1, 332-345; CC BY 4.0), read from its public bucket.
+ACS ES&T Air, doi:10.1021/acsestair.3c00054; CC BY 4.0), read from its public bucket.
 People: SSP2_2020.tif with its .tfw from SSP2.zip of Wang, Meng & Long (2022),
 Scientific Data 9, 563, https://doi.org/10.6084/m9.figshare.19608594 (CC BY 4.0).
 
