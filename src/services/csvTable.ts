@@ -13,6 +13,8 @@ export interface DataColumn {
   values: number[];
   type: 'numeric' | 'categorical';
   missing: number;
+  /** Cells as written, for columns that contain text; null where missing. */
+  text?: (string | null)[];
 }
 
 export interface TimeAxis {
@@ -33,6 +35,10 @@ export interface ParsedTable {
   time: TimeAxis | null;
   /** How time was read, or why it could not be. */
   timeNote: string;
+  /** One ISO date per row, even when several rows share a date; null if dates cannot be read. */
+  rowDates: string[] | null;
+  /** Columns the dates were read from. */
+  dateColumns: string[];
 }
 
 const MISSING = new Set(['', 'na', 'n/a', 'nan', 'null', 'none', '-', '-999', '-999.0', '-9999', '-9999.0']);
@@ -66,7 +72,14 @@ function parseNumber(cell: string, decimalComma: boolean): number {
 
 const pad = (v: number) => String(v).padStart(2, '0');
 
-function detectTime(headers: string[], rows: string[][]): { time: TimeAxis | null; note: string } {
+interface DetectedTime {
+  time: TimeAxis | null;
+  note: string;
+  rowDates: string[] | null;
+  dateColumns: string[];
+}
+
+function detectTime(headers: string[], rows: string[][]): DetectedTime {
   const find = (pattern: RegExp) => headers.findIndex(h => pattern.test(h.trim()));
   const yearCol = find(/^(year|yr|yyyy)$/i);
   const monthCol = find(/^(month|mon|mo|mm)$/i);
@@ -75,7 +88,7 @@ function detectTime(headers: string[], rows: string[][]): { time: TimeAxis | nul
   const dateCol = find(/^(date|time|datetime|timestamp|period)$/i);
 
   let read: (row: string[]) => [number, number | null, number | null] | null;
-  let source: string;
+  let dateColumns: string[];
   if (yearCol >= 0) {
     const integer = (cell: string | undefined) => (cell !== undefined && /^\d+$/.test(cell) ? Number(cell) : null);
     read = row => {
@@ -85,16 +98,17 @@ function detectTime(headers: string[], rows: string[][]): { time: TimeAxis | nul
       if (y === null || (monthCol >= 0 && m === null)) return null;
       return [y, m, d];
     };
-    source = [yearCol, monthCol, monthCol >= 0 ? dayCol : -1].filter(c => c >= 0).map(c => headers[c]).join(' + ');
+    dateColumns = [yearCol, monthCol, monthCol >= 0 ? dayCol : -1].filter(c => c >= 0).map(c => headers[c]);
   } else if (dateCol >= 0) {
     read = row => {
       const match = iso.exec(row[dateCol] ?? '');
       return match ? [Number(match[1]), match[2] ? Number(match[2]) : null, match[3] ? Number(match[3]) : null] : null;
     };
-    source = headers[dateCol];
+    dateColumns = [headers[dateCol]];
   } else {
-    return { time: null, note: 'No date column found. Add "year" and "month" columns, or a "date" column written YYYY-MM or YYYY-MM-DD.' };
+    return { time: null, note: 'No date column found. Add "year" and "month" columns, or a "date" column written YYYY-MM or YYYY-MM-DD.', rowDates: null, dateColumns: [] };
   }
+  const source = dateColumns.join(' + ');
 
   const year: number[] = [];
   const month: number[] = [];
@@ -107,7 +121,7 @@ function detectTime(headers: string[], rows: string[][]): { time: TimeAxis | nul
     const monthOk = m === null || (m >= 1 && m <= 12);
     const dayOk = d === null || (monthOk && d >= 1 && d <= new Date(Date.UTC(y, m ?? 1, 0)).getUTCDate());
     if (!parts || y < 1000 || !monthOk || !dayOk) {
-      return { time: null, note: `Data row ${i + 1} has no readable date in "${source}". Dates must be written YYYY-MM or YYYY-MM-DD.` };
+      return { time: null, note: `Data row ${i + 1} has no readable date in "${source}". Dates must be written YYYY-MM or YYYY-MM-DD.`, rowDates: null, dateColumns };
     }
     year.push(y);
     month.push(m ?? 1);
@@ -121,6 +135,7 @@ function detectTime(headers: string[], rows: string[][]): { time: TimeAxis | nul
     month: year.map((y, i) => `${y}-${pad(month[i])}`),
     day: year.map((y, i) => `${y}-${pad(month[i])}-${pad(day[i])}`),
   };
+  const rowDates = labels[hasDay ? 'day' : hasMonth ? 'month' : 'year'];
   const unique = (l: string[]) => new Set(l).size === l.length;
   const oneMonthPerYear = !hasMonth || new Set(month).size === 1;
   const step =
@@ -129,10 +144,10 @@ function detectTime(headers: string[], rows: string[][]): { time: TimeAxis | nul
     : hasDay && unique(labels.day) ? 'day'
     : null;
   if (!step) {
-    return { time: null, note: `Several rows share the same date in "${source}". Time-based results need one row per date.` };
+    return { time: null, note: `Several rows share the same date in "${source}". Time-based results need one row per date.`, rowDates, dateColumns };
   }
   const name = { year: 'annual', month: 'monthly', day: 'daily' }[step];
-  return { time: { step, labels: labels[step], year, month, day }, note: `Read as ${name} data from "${source}".` };
+  return { time: { step, labels: labels[step], year, month, day }, note: `Read as ${name} data from "${source}".`, rowDates, dateColumns };
 }
 
 export function parseTable(text: string): ParsedTable {
@@ -163,13 +178,14 @@ export function parseTable(text: string): ParsedTable {
       }
       return value;
     });
-    return { name, values, missing, type: text ? 'categorical' : 'numeric' };
+    if (!text) return { name, values, missing, type: 'numeric' };
+    return { name, values, missing, type: 'categorical', text: rows.map(row => (isMissing(row[j] ?? '') ? null : row[j])) };
   });
   if (!columns.some(c => c.type === 'numeric' && c.missing < rows.length)) {
     throw new Error('No numeric columns found in dataset.');
   }
-  const { time, note } = detectTime(headers, rows);
-  return { columns, rowCount: rows.length, time, timeNote: note };
+  const { time, note, rowDates, dateColumns } = detectTime(headers, rows);
+  return { columns, rowCount: rows.length, time, timeNote: note, rowDates, dateColumns };
 }
 
 export interface RegularSeries {

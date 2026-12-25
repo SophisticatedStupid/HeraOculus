@@ -25,6 +25,7 @@ Earth observation analytics platform: trend detection, changepoint analysis, ext
 - Nonlinear regression (linear, exponential, logistic, quadratic)
 - GEV block maxima and GPD peak-over-threshold extreme value analysis, with automatic grouping of clustered extremes
 - Whole-country averages: switch the map from a single pixel to any of 242 countries and territories
+- Machine learning on your own table: choose a target, and ready-made models are compared, tested on unseen data and scored against a simple guess
 - Shapiro-Wilk normality test, bootstrap confidence intervals
 - Durbin-Watson lag-1 autocorrelation diagnostics
 - Bayesian changepoint MCMC and Bayesian robust AR(1) with convergence diagnostics (R-hat, ESS)
@@ -93,6 +94,7 @@ Base path: `/api/v1`
 | `/earthdata/trace-gases` | POST | Trace gas column data |
 | `/earthdata/netcdf/inspect` | POST | NetCDF4/HDF5 metadata inspect |
 | `/earthdata/netcdf/extract` | POST | NetCDF4/HDF5 variable extract |
+| `/ml/auto` | POST | Automatic machine learning on a table (up to 10,000 rows and 60 columns) |
 | `/rasters/dem-diff` | POST | DEM differencing (array input) |
 | `/rasters/dem-diff/upload` | POST | DEM differencing (file upload) |
 | `/rasters/sar-change` | POST | SAR change detection (array input) |
@@ -305,6 +307,9 @@ In local development the Vite dev proxy (`/api` → `http://127.0.0.1:8000`) is 
 - **GIBS** is map-tile visualization only; it produces no time series.
 - **Whole-country averages** weight every NASA POWER grid cell by its area inside the border. Months covering less than 90% of the country stay missing, and a failed download shows no data rather than a partial or synthetic average. Only NASA POWER variables are available; the Earth Engine scripts cover others.
   - Boundaries are Natural Earth 1:50m (version 5.1.1, public domain), as controlled on the ground. `scripts/build_countries.py` converts the shapefile in `public/data`. Some countries include distant overseas parts, such as French Guiana in France.
+- **Machine learning** tests on the latest dates, on whole map areas or on whole groups, because random rows make scores look better than they are for this kind of data. Random rows are used only when the table has no dates or coordinates.
+  - The verdict compares the model with a simple guess, allowing for neighbouring dates not being independent. In simulations with unrelated data it wrongly said "better" in about 3% of runs overall, and up to 10% in the worst case (persistent series, short test period).
+  - Column importance shows what helps prediction, not what causes the target.
 - **Extreme value analysis** requires explicit dates and observation frequency; without dates, frequency is flagged as unknown and return-period assumptions are not silently inferred.
 - **Bayesian MCMC** convergence diagnostics (R-hat, ESS) are reported per parameter; unconverged chains are flagged, not hidden.
 - **Raster analysis** uses joint validity masking; nodata/NaN/Inf pixels are never zero-filled or included in volumes/areas.

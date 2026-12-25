@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ProvenanceTier = Literal[
@@ -84,6 +84,28 @@ class ExtremeValueRequest(BaseModel):
     decluster: bool = True
     return_periods: list[float] = Field(default_factory=lambda: [2, 5, 10, 20, 50, 100])
     observation_frequency: Optional[Literal["daily", "monthly", "annual", "irregular"]] = None
+
+
+class AutoMlRequest(BaseModel):
+    """A table by columns. Rows with a blank target are predicted, not trained on."""
+
+    columns: dict[str, list[Union[float, str, None]]] = Field(min_length=1, max_length=60)
+    target: str
+    features: Optional[list[str]] = Field(default=None, max_length=60)
+    dates: Optional[list[Optional[str]]] = None
+    latitude: Optional[str] = None
+    longitude: Optional[str] = None
+    group: Optional[str] = None
+    task: Literal["auto", "classification", "regression"] = "auto"
+    split: Literal["auto", "time", "spatial", "group", "random"] = "auto"
+    use_season: bool = True
+
+    @field_validator("columns")
+    @classmethod
+    def _limit_size(cls, value: dict) -> dict:
+        if max(len(v) for v in value.values()) > 10_000:
+            raise ValueError("At most 10,000 rows are supported.")
+        return value
 
 
 class SpatialFdrRequest(BaseModel):
