@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  CloudSun,
   Globe2,
   Search,
   GitCompare,
@@ -19,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export const APP_MODES = ['explorer', 'detective', 'contrast', 'encyclopedia', 'upload', 'lab', 'phase2', 'interpolation', 'imagery'] as const;
+export const APP_MODES = ['explorer', 'climate', 'detective', 'contrast', 'encyclopedia', 'upload', 'lab', 'phase2', 'interpolation', 'imagery'] as const;
 export type AppMode = (typeof APP_MODES)[number];
 export type DataFeedSource = 'live' | 'calibrated' | 'csv' | 'satellite' | 'reanalysis';
 
@@ -75,6 +76,7 @@ interface NavbarProps {
 
 const navItems: { mode: AppMode; label: string; Icon: LucideIcon }[] = [
   { mode: 'explorer', label: 'Trend explorer', Icon: Globe2 },
+  { mode: 'climate', label: 'Climate lab', Icon: CloudSun },
   { mode: 'detective', label: 'Data detective', Icon: Search },
   { mode: 'contrast', label: 'Opposite trends lab', Icon: GitCompare },
   { mode: 'encyclopedia', label: 'Encyclopedia', Icon: BookOpen },

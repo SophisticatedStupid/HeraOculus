@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseDaily, toMonthly, type DailySeries } from '../src/services/climate/daily';
+import { breakWarning, findDataBreaks } from '../src/services/climate/dataBreaks';
+import { parseDaily, parseEra5, toMonthly, type DailySeries } from '../src/services/climate/daily';
 import { accumulate, analyzeDrought, droughtEvents, extraterrestrialRadiation, gammaDistribution, hargreaves, logisticDistribution, standardize } from '../src/services/climate/drought';
 import { calendarDay, etccdi, extremeSeason, findSpells, percentileExceedance, quantile, runs } from '../src/services/climate/extremes';
 import { hotDryMonths } from '../src/services/climate/compound';
@@ -51,6 +52,28 @@ describe('daily data', () => {
     const m = toMonthly(d.dates, d.rain, 'sum');
     expect(m.values[0]).toBe(620);
     expect(m.values[23]).toBeNaN();
+  });
+});
+
+describe('jumps in the data', () => {
+  it('reports a jump in rain and a cooling, and stays quiet about steady warming', () => {
+    const clean = weather(11, 1981, 2024, { warming: 0.3 });
+    expect(breakWarning(clean)).toBeNull();
+    const at = clean.dates.indexOf('2000-01-01');
+    const broken = { ...clean, rain: clean.rain.map((v, i) => (i >= at ? v * 1.9 : v)), tmax: clean.tmax.map((v, i) => (i >= at ? v - 2.5 : v)) };
+    const found = findDataBreaks(broken);
+    expect(found.map((b) => b.field).sort()).toEqual(['rain', 'tmax']);
+    for (const b of found) expect(Math.abs(b.year - 2000)).toBeLessThanOrEqual(1);
+    expect(breakWarning(broken)).toContain('Do not trust trends');
+  });
+  it('reads the ERA5 archive', () => {
+    const d = weather(1, 2000, 2001);
+    const cut = d.dates.map((_, i) => i < 720);
+    const v = (x: number[]) => x.map((a, i) => (cut[i] ? a : null));
+    const era = parseEra5({ daily: { time: d.dates, temperature_2m_max: v(d.tmax), temperature_2m_min: v(d.tmin), temperature_2m_mean: v(d.tmean), precipitation_sum: v(d.rain), relative_humidity_2m_mean: v(d.humidity), wind_speed_10m_mean: v(d.wind) } }, 24, 90, 'now');
+    expect(era.dates).toHaveLength(720);
+    expect(era.wind[0]).toBeCloseTo(2 * 0.748, 2);
+    expect(() => parseEra5({ reason: 'Daily limit exceeded' }, 0, 0, '')).toThrow('Daily limit exceeded');
   });
 });
 

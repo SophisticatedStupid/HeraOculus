@@ -18,6 +18,8 @@ const Phase2Lab = React.lazy(() => import('./components/Phase2Lab/Phase2Lab').th
 const InterpolationLab = React.lazy(() => import('./components/InterpolationLab').then((m) => ({ default: m.InterpolationLab })));
 const ImagerySearchPanel = React.lazy(() => import('./components/ImagerySearchPanel').then((m) => ({ default: m.ImagerySearchPanel })));
 
+const ClimateLab = React.lazy(() => import('./components/ClimateLab/ClimateLab'));
+
 const linkedView = () => decodeView(window.location.hash, APP_MODES, EARTH_VARIABLES.map((v) => v.id));
 
 export const App: React.FC = () => {
@@ -25,6 +27,7 @@ export const App: React.FC = () => {
   const explorer = useExplorer(initial);
   const { region, variable, points, stats, feed } = explorer;
   const [mode, setMode] = useState<AppMode>(initial?.mode ?? 'explorer');
+  const [tab, setTab] = useState<string | undefined>(initial?.tab);
   const [handoff, setHandoff] = useState<Phase2SeriesHandoff | null>(null);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isGeeOpen, setIsGeeOpen] = useState(false);
@@ -90,6 +93,7 @@ export const App: React.FC = () => {
               }
             />
           )}
+          {mode === 'climate' && <ClimateLab explorer={explorer} tab={tab} onTab={setTab} />}
           {mode === 'detective' && <DetectiveMode />}
           {mode === 'contrast' && <RegionalContrastView />}
           {mode === 'encyclopedia' && <VariableEncyclopedia />}
