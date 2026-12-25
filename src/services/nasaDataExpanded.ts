@@ -236,7 +236,7 @@ export const ADDITIONAL_EARTH_VARIABLES: EarthVariable[] = [
     category: 'Biosphere',
     description: 'An advanced spectral greenness index optimized for high biomass canopies with reduced atmospheric aerosol sensitivity and soil background correction.',
     studentExplanation: 'An upgraded plant greenness index that stays sensitive even in super dense rainforests like the Amazon where regular NDVI gets saturated.',
-    missions: ['MODIS (Terra/Aqua MOD13Q1)', 'VIIRS VNP13A1'],
+    missions: ['VIIRS (NOAA-20)', 'MODIS (Terra)'],
     measurementType: 'Satellite Instrument',
     typicalRange: [0.02, 0.95],
     color: '#16A34A',

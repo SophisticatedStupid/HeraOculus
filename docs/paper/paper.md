@@ -50,7 +50,7 @@ The water step of the flood map was tuned on one part of the hand-labelled Sen1F
 
 # Limitations
 
-Reanalysis cells of about 50 km smooth local extremes and can jump when the satellites behind them change. The trend test assumes first-order persistence; noise with longer memory, simulated as a second-order process, raised its false alarm rate to 10.4%. <!-- Source: docs/validation-frontend.md, row "40 years, no trend, AR(2) noise (0.3, 0.2)" --> Flood maps miss water under vegetation and between buildings. The health estimates for fine particles apply to populations, not to single persons, and rest on studies made mostly in cleaner air. The app has not yet been evaluated in a study with users.
+Reanalysis cells of about 50 km smooth local extremes and can jump when the satellites behind them change. The vegetation record for areas joins MODIS on Terra, to 2019, and VIIRS on NOAA-20, from 2020; a step that remains there can shift a 25-year trend by about 0.002 NDVI per decade over a region of 10 degrees, which the intervals do not include. The trend test assumes first-order persistence; noise with longer memory, simulated as a second-order process, raised its false alarm rate to 10.4%. <!-- Source: docs/validation-frontend.md, row "40 years, no trend, AR(2) noise (0.3, 0.2)" --> Flood maps miss water under vegetation and between buildings. The health estimates for fine particles apply to populations, not to single persons, and rest on studies made mostly in cleaner air. The app has not yet been evaluated in a study with users.
 
 # AI usage disclosure
 

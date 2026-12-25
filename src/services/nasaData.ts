@@ -57,7 +57,7 @@ const CORE_EARTH_VARIABLES: EarthVariable[] = [
     category: 'Biosphere',
     description: 'A spectral ratio comparing near-infrared reflectance (reflected by healthy leaf cellular structure) to red light absorbance (absorbed by chlorophyll).',
     studentExplanation: 'A satellite "plant health detector". Healthy lush forests reflect lots of near-infrared light and absorb red light (NDVI ~0.7-0.9), while deserts, rocks, and deforested fields have low NDVI (<0.2).',
-    missions: ['MODIS (Terra/Aqua)', 'Landsat 8/9 OLI', 'VIIRS (NOAA-20)'],
+    missions: ['VIIRS (NOAA-20)', 'MODIS (Terra)', 'Landsat 8/9 OLI'],
     measurementType: 'Satellite Instrument',
     typicalRange: [0.05, 0.95],
     color: '#10B981', // emerald

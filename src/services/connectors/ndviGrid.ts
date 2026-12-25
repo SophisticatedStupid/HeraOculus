@@ -1,4 +1,4 @@
-/** Monthly MODIS NDVI for whole areas, from the grid bundled with the app (scripts/build_ndvi.py). */
+/** Monthly NDVI for whole areas, MODIS Terra to 2019 and VIIRS from 2020, from the grid bundled with the app (scripts/build_ndvi.py). */
 import { loadBundled } from '../areas';
 import { Country, countryGrid } from '../countries';
 import { loadPacked } from '../packed';
@@ -46,10 +46,10 @@ export async function fetchNdviCells(country: Country, startYear = 2000, endYear
     parameter: 'NDVI', dates: kept.map((i) => all[i]), cells: land, totalWeight: totalWeight - water,
     gridLabel: `${step}° x ${step}°`, latStep: step, lonStep: step, dataVersion: meta.version, downloadedAt: meta.downloadedAt,
     about: {
-      short: 'MODIS Terra NDVI, NASA GIBS.',
-      source: 'MODIS Terra monthly NDVI (MOD13A3, 1 km), read from NASA GIBS and averaged to 0.5°',
-      limit: 'Clouds, smoke and snow lower NDVI. Terra has passed earlier in the morning since 2020, which may affect the latest years, and stopped collecting data on 1 December 2026, so the record ends there. Months in which many pixels are missing are left out.',
-      reference: 'MODIS NDVI: Didan (2021), MOD13A3 v061, NASA LP DAAC, doi:10.5067/MODIS/MOD13A3.061.',
+      short: 'NDVI from MODIS Terra and VIIRS, NASA GIBS.',
+      source: 'Monthly NDVI at 1 km from MODIS on Terra to 2019 (MOD13A3) and VIIRS on NOAA-20 from 2020 (VJ113A3), read from NASA GIBS and averaged to 0.5°. VIIRS is adjusted to the level of MODIS for each cell and calendar month',
+      limit: 'Clouds, smoke and snow lower NDVI. The satellite changes in January 2020. A small step can remain there, typically 0.009 in one cell and 0.004 over a large region, and the confidence intervals do not include it: over 2001-2025 it can shift a trend by about 0.004 per decade in one cell and 0.002 over a large region. Months in which many pixels are missing are left out.',
+      reference: 'MODIS NDVI: Didan (2021), MOD13A3 v061, NASA LP DAAC, doi:10.5067/MODIS/MOD13A3.061. VIIRS NDVI: VJ113A3 v002, NASA LP DAAC, doi:10.5067/VIIRS/VJ113A3.002.',
     },
   };
 }

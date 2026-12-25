@@ -252,7 +252,7 @@ export async function fetchCountryMean(
 ): Promise<ConnectorFetchResult> {
   const isNdvi = variableId === 'ndvi';
   const parameter = isNdvi ? 'NDVI' : POWER_PARAM_MAP[variableId];
-  const provider = isNdvi ? 'MODIS NDVI' : 'NASA POWER';
+  const provider = isNdvi ? 'MODIS and VIIRS NDVI' : 'NASA POWER';
   const failure = (statusMessage: string): ConnectorFetchResult => ({
     points: [],
     provenance: isNdvi ? 'satellite_observation' : 'reanalysis_model',
@@ -290,10 +290,10 @@ export async function fetchCountryMean(
   return {
     points: processTimeSeries(months),
     provenance: isNdvi || isImerg(parameter) ? 'satellite_observation' : 'reanalysis_model',
-    sourceLabel: `${isNdvi ? 'MODIS Terra NDVI (MOD13A3), through NASA GIBS' : isImerg(parameter) ? 'GPM IMERG satellite rain, through NASA POWER' : `NASA POWER (${parameter})`}, mean over ${country.name}`,
+    sourceLabel: `${isNdvi ? 'NDVI from MODIS Terra to 2019 and VIIRS from 2020, through NASA GIBS' : isImerg(parameter) ? 'GPM IMERG satellite rain, through NASA POWER' : `NASA POWER (${parameter})`}, mean over ${country.name}`,
     statusMessage:
       `Area-weighted mean of the ${grid.cells.length} ${provider} grid cell(s) (${grid.gridLabel}) overlapping ${country.name}, ` +
-      `with ${valid.length} valid months. Months covering less than 90% of the area are left missing.${isNdvi ? ' Water has no value and does not count.' : ''}`,
+      `with ${valid.length} valid months. Months covering less than 90% of the area are left missing.${isNdvi ? ' Water has no value and does not count. The satellite changes in January 2020, and a small step can remain there: a trend below about 0.002 per decade may come from it.' : ''}`,
     requestedRange: `${startYear}-${endYear}`,
     actualRange: `${valid[0].date.slice(0, 4)}-${valid[valid.length - 1].date.slice(0, 4)}`,
     latestValidObservation: valid[valid.length - 1].date,
